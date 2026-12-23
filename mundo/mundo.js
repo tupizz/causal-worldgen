@@ -84,7 +84,8 @@ function planejar() {
   const agora = new Set(vistos.map((p) => p.k))
   for (const [k, p] of pedacos) if (p.r && p.grupo.visible !== agora.has(k)) { p.grupo.visible = agora.has(k); sombraVelha = true }
   visiveis = vistos.map((p) => pedacos.get(p.k)).filter((p) => p?.r)
-  const t = performance.now(); for (const p of visiveis) p.usado = t
+  // Squares of the detail that is still arriving count as used, or a wide view would throw them away before showing them.
+  const t = (plano = performance.now()); for (const p of visiveis) p.usado = t; for (const { k } of lista) { const p = pedacos.get(k); if (p) p.usado = t }
   if (nivel < 2) for (const n of nomes.values()) if (!n.gente && Math.hypot(n.x - vista.x, n.z - vista.z) < vista.alt * Math.max(1.6, camera.aspecto) + 45) { n.gente = []; pedidos.unshift({ gente: n }) }
   // Detailed buildings: those of the squares in sight. From afar they are only needed for their portraits.
   const fonte = visiveis, vao = new Map()
@@ -181,8 +182,9 @@ function receberObra(p, r) {
 const calmo = matchMedia('(prefers-reduced-motion: reduce)').matches
 let mudou = true
 // The oldest things nobody looks at go first.
+let plano = 0
 function esquecer() {
-  const velhos = (mapa, max, soltar) => { const l = [...mapa].filter(([, p]) => p.grupo || p.malha); if (l.length <= max) return; for (const [k, p] of l.filter(([, p]) => !(p.grupo ?? p.malha.grupo).visible).sort((a, b) => a[1].usado - b[1].usado).slice(0, l.length - max)) { soltar(p); mapa.delete(k) } }
+  const velhos = (mapa, max, soltar) => { const l = [...mapa].filter(([, p]) => p.grupo || p.malha); if (l.length <= max) return; for (const [k, p] of l.filter(([, p]) => p.usado < plano).sort((a, b) => a[1].usado - b[1].usado).slice(0, l.length - max)) { soltar(p); mapa.delete(k) } }
   velhos(pedacos, pequeno ? 60 : 130, soltarPedaco); velhos(obras, pequeno ? 45 : 130, soltarObra)
   if (faixas.size > 4000) faixas.clear()
 }

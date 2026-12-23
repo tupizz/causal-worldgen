@@ -1,5 +1,5 @@
 // Uses the endless world the way a person does and prints expected vs. actual for each step.
-//   node ferramentas/testar-mundo.mjs [uso] [passeio] [telefone] [longe] [sozinho] [fluidez]
+//   node ferramentas/testar-mundo.mjs [uso] [passeio] [telefone] [deitado] [faixa] [longe] [sozinho] [fluidez]
 import { mkdirSync } from 'node:fs'
 import { abrir, raiz } from './navegador.mjs'
 mkdirSync(raiz + 'fotos', { recursive: true })
@@ -106,6 +106,17 @@ const CENAS = {
     conferir('a resposta não cobre as camadas', false, bate); conferir('tela cheia', 'menos de 0,1% vazio', await buracos(), (await buracos()) < 0.001)
     await p.screenshot({ path: raiz + 'fotos/mundo-celular.png' }); await fim()
   },
+  async deitado() {
+    const { p, conferir, buracos, pronta, parada, fim } = await abrirPagina('deitado', '#m=1', { viewport: { width: 844, height: 390 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true })
+    for (const alt of [150, 45, 150]) { await p.evaluate((a) => mundo.ver(mundo.alvo.x + 90, mundo.alvo.z, a), alt); await espera(300); const t0 = Date.now(), ok = await p.waitForFunction(() => mundo.cheio(), null, { timeout: 15000 }).then(() => true, () => false); conferir(`a ${alt} m a vista fica pronta`, 'menos de 15 s', ok ? `${((Date.now() - t0) / 1000).toFixed(1)} s` : 'nunca', ok) }
+    await parada(); conferir('tela cheia', 'menos de 0,1% vazio', await buracos(), (await buracos()) < 0.001); await p.screenshot({ path: raiz + 'fotos/mundo-celular-deitado.png' }); await fim()
+  },
+  // A strip of a window sees more land to both sides than the page may keep, in two sizes at once.
+  async faixa() {
+    const { p, conferir, buracos, parada, fim } = await abrirPagina('faixa', '#m=1', { viewport: { width: 500, height: 77 }, deviceScaleFactor: 2 })
+    await p.evaluate(() => mundo.ver(mundo.alvo.x, mundo.alvo.z, 120)); await espera(300); const t0 = Date.now(), ok = await p.waitForFunction(() => mundo.cheio(), null, { timeout: 15000 }).then(() => true, () => false)
+    conferir('numa janela muito baixa a vista de longe fica pronta', 'menos de 15 s', ok ? `${((Date.now() - t0) / 1000).toFixed(1)} s` : 'nunca', ok); await parada(); conferir('tela cheia', 'menos de 0,1% vazio', await buracos(), (await buracos()) < 0.001); await fim()
+  },
   // Going up must not show: the same place at the same height, drawn with the nearer and with the farther detail, is the same picture.
   async longe() {
     const { p, conferir, ler, buracos, pronta, parada, fim } = await abrirPagina('longe', '#m=2', { viewport: { width: 1280, height: 800 } })
@@ -148,7 +159,7 @@ const CENAS = {
     await fim()
   },
 }
-const quais = process.argv.slice(2).length ? process.argv.slice(2) : ['uso', 'passeio', 'telefone', 'longe', 'sozinho']
+const quais = process.argv.slice(2).length ? process.argv.slice(2) : ['uso', 'passeio', 'telefone', 'deitado', 'faixa', 'longe', 'sozinho']
 await Promise.all(quais.map((q) => CENAS[q]().catch((e) => { falhas++; console.log([...(feitas[q] ?? []), `FALHA ${q} parou: ${e.message.slice(0, 400)}`].join('\n')) })))
 await navegador.close()
 console.log(falhas ? `${falhas} falhas` : 'tudo certo')
