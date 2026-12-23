@@ -6,9 +6,9 @@ import { SOL, ELEVACAO } from '../cena/luz.js'
 import { RUIDO } from '../cena/glsl.js'
 import { AR } from './ar.js'
 
-const RECUO = 60, PERTO = 1, FUNDO = 140, FINO = 2, MAX = 256
+const RECUO = 60, PERTO = 1, FUNDO = 140, FINO = 2, MAX = 1024
 export function criarRetratos(renderer, uni, { pequeno, semAr }) {
-  const NITIDEZ = pequeno ? 10 : 14, W = pequeno ? 2048 : 3072, H = pequeno ? 1536 : 2048, LADO = pequeno ? 512 : 768 // pixels per metre, the album, the size of the plate
+  const NITIDEZ = pequeno ? 10 : 14, W = pequeno ? 2048 : 4096, H = pequeno ? 1536 : 2048, LADO = pequeno ? 512 : 768 // pixels per metre, the album, the size of the plate
   const album = new THREE.WebGLRenderTarget(W, H, { count: 2, depthBuffer: false, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true })
   album.textures[0].colorSpace = THREE.SRGBColorSpace // darks need the steps
   const chapa = new THREE.WebGLRenderTarget(LADO, LADO, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture: new THREE.DepthTexture(LADO, LADO, THREE.UnsignedIntType) })
@@ -31,17 +31,18 @@ export function criarRetratos(renderer, uni, { pequeno, semAr }) {
   folha.frustumCulled = false; mesa.add(folha)
 
   // --- where each portrait goes: shelves of equal height ---
-  let prateleiras = [], livres = new Map(), topo = 0
+  let prateleiras = [], livres = [], topo = 0, vez = 0, arrumado = true
+  const ALTOS = [64, 96, 128, 160, 192, 256, 320, 416]
   const vaga = (w, h) => {
-    const k = `${w}x${h}`, l = livres.get(k)
-    if (l?.length) return l.pop()
-    let p = prateleiras.find((q) => q.h === h && q.x + w <= W)
+    let m = -1
+    livres.forEach((l, i) => { if (l.w >= w && l.h >= h && l.w * l.h < w * h * 1.7 && (m < 0 || l.w * l.h < livres[m].w * livres[m].h)) m = i })
+    if (m >= 0) return livres.splice(m, 1)[0]
+    let p = prateleiras.filter((q) => q.h >= h && q.h <= h * 1.5 && q.x + w <= W).sort((a, b) => a.h - b.h)[0]
     if (!p) { if (topo + h > H) return null; p = { y: topo, h, x: 0 }; topo += h; prateleiras.push(p) }
     p.x += w
-    return { x: p.x - w, y: p.y, w, h, k }
+    return { x: p.x - w, y: p.y, w, h: p.h, vez }
   }
-  const devolver = (o) => { if (!o.retrato) return; const { lugar } = o.retrato; if (lugar.vez === vez) (livres.get(lugar.k) ?? livres.set(lugar.k, []).get(lugar.k)).push(lugar); o.retrato = null }
-  let vez = 0
+  const devolver = (o) => { if (!o.retrato) return; if (o.retrato.lugar.vez === vez) { livres.push(o.retrato.lugar); arrumado = false } o.retrato = null }
   // Room the building takes in a picture, the same from every side. What turns is drawn live, so it is left out.
   function medir(o) {
     let R = 0, a = Infinity, b = -Infinity; const c = Math.cos(ELEVACAO), s = Math.sin(ELEVACAO)
@@ -50,7 +51,8 @@ export function criarRetratos(renderer, uni, { pequeno, semAr }) {
   }
   function fotografar(o, giro, ultima) {
     const { R, a, b } = (o.medida ??= medir(o)), w = Math.min(LADO / FINO, Math.ceil(2 * R * NITIDEZ)), h = Math.min(LADO / FINO, Math.ceil((b - a) * NITIDEZ)), q = (v) => Math.ceil((v + 4) / 32) * 32
-    if (!o.retrato) { const lugar = vaga(q(w), q(h)); if (!lugar) return false; lugar.vez = vez; o.retrato = { lugar, giro: null, nasce: performance.now() } }
+    if (o.retrato && o.retrato.lugar.vez !== vez) o.retrato = null
+    if (!o.retrato) { const lugar = vaga(q(w), ALTOS.find((v) => v >= h + 4) ?? q(h)); if (!lugar) return false; o.retrato = { lugar, giro: null, nasce: performance.now() } }
     const { lugar } = o.retrato, G = (R + b - a) * 0.9, { grupo } = o.malha, pai = grupo.parent, c = grupo.position
     const antes = renderer.getRenderTarget(), fundo = renderer.getClearColor(new THREE.Color()), alfa = renderer.getClearAlpha(), auto = renderer.autoClear
     cam.left = -R; cam.right = R; cam.bottom = a; cam.top = b; cam.updateProjectionMatrix()
@@ -104,14 +106,18 @@ export function criarRetratos(renderer, uni, { pequeno, semAr }) {
   malha.frustumCulled = false; malha.visible = false
   return {
     malha, album, devolver,
-    // Takes at most `quantos` new portraits; when the album is full, starts a new one with what is in sight.
-    tirar(lista, giro, quantos) {
-      const vez1 = lista.slice(0, quantos)
-      for (const [i, o] of vez1.entries()) if (!fotografar(o, giro, i === vez1.length - 1)) { vez++; prateleiras = []; livres = new Map(); topo = 0; return false }
-      return true
+    // Takes at most `quantos` new portraits. A full album starts again with what is in sight; what does not fit even then stays a building.
+    tirar(lista, giro, quantos, todas) {
+      const leva = lista.slice(0, quantos)
+      for (const [i, o] of leva.entries()) {
+        if (fotografar(o, giro, i === leva.length - 1 || topo > H * 0.8)) continue
+        if (arrumado && ![...todas].some((q) => !q.vista && q.retrato?.lugar.vez === vez)) { o.semVaga = vez; continue }
+        vez++; prateleiras = []; livres = []; topo = 0; arrumado = true
+        return
+      }
     },
+    cabe: (o) => o.semVaga !== vez,
     valido: (o, giro) => !!o.retrato?.uv && o.retrato.lugar.vez === vez && Math.abs(o.retrato.giro - giro) < 1e-4,
-    esquecer(o) { if (o.retrato && o.retrato.lugar.vez !== vez) o.retrato = null },
     // `chega(o)`: how much of the portrait is already there, from 0 to 1.
     mostrar(lista, centro, chega, corte) {
       malha.visible = lista.length > 0

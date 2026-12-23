@@ -34,7 +34,7 @@ export function materiaisDePredio(uni) {
       s.fragmentShader = 'varying float vAberto; varying vec3 vN, vNoMundo;\n' + RUIDO + AR + MATERIA + s.fragmentShader
         .replace('#include <color_fragment>', '')
         .replace('#include <normal_fragment_maps>', `
-          float alt, brilho, verniz; diffuseColor.rgb = materia(normalize(vN), alt, brilho, verniz);
+          float alt, brilho, verniz; diffuseColor.rgb = materia(normalize(vN), alt, brilho, verniz);${esboco ? ' diffuseColor.rgb *= vMat > 1.5 && vMat < 4.5 ? vec3(0.62, 0.52, 0.50) : vec3(0.82);' : ''} // a flat roof is brighter than one of tiles, each with its own shade
           { vec3 px = dFdx(vViewPosition), py = dFdy(vViewPosition); vec3 r1 = cross(py, normal), r2 = cross(normal, px); float det = dot(px, r1);
             vec3 g = sign(det) * (dFdx(alt) * r1 + dFdy(alt) * r2); normal = normalize(abs(det) * normal + g * 0.8); }`)
         .replace('#include <emissivemap_fragment>', '')

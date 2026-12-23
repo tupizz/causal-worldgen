@@ -9,7 +9,7 @@ import { dividir } from './soltar.js'
 const V1 = N + 1, FAIXA = (DIST[1] - DIST[0]).toFixed(1), BASE = DIST[0].toFixed(1)
 export const PASSOS = /* glsl */ `uniform float uRelevo, uClima, uVias, uCampos;`
 const COR = /* glsl */ `
-  uniform sampler2D uDetalhe; uniform float uPixel, uTempo, uAguas; uniform vec3 uSol;
+  uniform sampler2D uDetalhe; uniform float uPixel, uTempo, uAguas, uMata; uniform vec3 uSol;
   float nit(float f) { return 1.0 - smoothstep(0.22, 0.6, f * uPixel); }
   float fr(vec2 p, float f, float s) { float k = nit(f); return k > 0.0 ? mix(0.5, ru(vec3(p * f, s)), k) : 0.5; }
   vec3 relva(vec2 p, float a, float b, float umido, float y) {
@@ -54,7 +54,7 @@ export function materialDoTerreno(uni) {
 
       // Forest floor: shade, old leaves, less grass.
       float sombra = smoothstep(0.12, 0.7, mata), monte = sombra * (0.5 + 0.8 * b), cai = step(0.02, d1.a) * smoothstep(0.4, 0.7, monte) * perto, cai2 = step(0.02, d2.a) * smoothstep(0.25, 0.55, monte) * perto;
-      cor = mix(cor, mix(vec3(0.33, 0.35, 0.15), vec3(0.21, 0.26, 0.10), g), sombra * 0.66); cor *= mix(1.0, 0.60, sombra * l);
+      cor = mix(cor, mix(vec3(0.33, 0.35, 0.15), vec3(0.21, 0.26, 0.10), g), sombra * 0.66); cor *= mix(1.0, 0.60, sombra * l * uMata);
       cor = mix(cor, mix(vec3(0.42, 0.27, 0.12), vec3(0.72, 0.52, 0.20), d2.a), cai2 * 0.5); cor = mix(cor, mix(vec3(0.38, 0.22, 0.10), vec3(0.70, 0.50, 0.20), d1.a), cai * 0.6);
 
       // Bare rock where the slope is too steep for soil, then loose stones below it, and snow on the tops.

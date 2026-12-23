@@ -1,13 +1,14 @@
 // Uses the endless world the way a person does and prints expected vs. actual for each step.
-//   node ferramentas/testar-mundo.mjs [uso] [passeio] [telefone] [sozinho] [fluidez]
+//   node ferramentas/testar-mundo.mjs [uso] [passeio] [telefone] [longe] [sozinho] [fluidez]
 import { mkdirSync } from 'node:fs'
 import { abrir, raiz } from './navegador.mjs'
 mkdirSync(raiz + 'fotos', { recursive: true })
 const { navegador } = await abrir({ arquivo: 'mundo.html' })
 let falhas = 0
+const feitas = {}
 const espera = (ms) => new Promise((r) => setTimeout(r, ms))
 async function abrirPagina(quem, busca = '', opcoes = {}) {
-  const linhas = [], ctx = await navegador.newContext({ viewport: { width: 1280, height: 800 }, ...opcoes }), p = await ctx.newPage(), erros = []
+  const linhas = (feitas[quem] = []), ctx = await navegador.newContext({ viewport: { width: 1280, height: 800 }, ...opcoes }), p = await ctx.newPage(), erros = []
   p.on('console', (m) => ['error', 'warning'].includes(m.type()) && erros.push(m.text())); p.on('pageerror', (e) => erros.push(String(e)))
   const pronta = () => p.waitForFunction(() => window.mundo?.cheio(), null, { timeout: 60000 }), t0 = Date.now()
   await p.goto(`file://${raiz}mundo.html${busca}`); await p.waitForSelector('html[data-pronto]', { timeout: 60000 })
@@ -105,6 +106,35 @@ const CENAS = {
     conferir('a resposta não cobre as camadas', false, bate); conferir('tela cheia', 'menos de 0,1% vazio', await buracos(), (await buracos()) < 0.001)
     await p.screenshot({ path: raiz + 'fotos/mundo-celular.png' }); await fim()
   },
+  // Going up must not show: the same place at the same height, drawn with the nearer and with the farther detail, is the same picture.
+  async longe() {
+    const { p, conferir, ler, buracos, pronta, parada, fim } = await abrirPagina('longe', '#m=2', { viewport: { width: 1280, height: 800 } })
+    const casas = () => p.evaluate(() => { const l = [...mundo.obras.values()].filter((o) => o.vista && o.malha); return { vistas: l.length, inteiras: l.filter((o) => o.malha.grupo.visible && !o.com).length, retratos: l.filter((o) => o.com).length } })
+    const nitida = async () => { await espera(250); await parada(); await espera(250); await pronta(); await espera(650) }
+    const foto = async () => (await p.screenshot({ clip: { x: 0, y: 70, width: 1280, height: 640 } })).toString('base64')
+    const muda = async (a, b) => p.evaluate(async (fs) => { const d = []; for (const f of fs) { const i = new Image(); i.src = 'data:image/png;base64,' + f; await i.decode(); const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = i.width; c.height = i.height; g.drawImage(i, 0, 0); d.push(g.getImageData(0, 0, c.width, c.height).data) } let n = 0; for (let i = 0; i < d[0].length; i += 4) if (Math.abs(d[0][i] - d[1][i]) + Math.abs(d[0][i + 1] - d[1][i + 1]) + Math.abs(d[0][i + 2] - d[1][i + 2]) > 72) n++; return +((n * 400) / d[0].length).toFixed(2) }, [a, b])
+    const salto = async (nome) => {
+      const f = []
+      for (const t of [90, 40]) { await p.evaluate((t) => { mundo.troca[1] = t; mundo.ver(mundo.alvo.x + 0.01, mundo.alvo.z, 62) }, t); await p.waitForFunction((n) => mundo.nivel === n, t > 62 ? 1 : 2, { timeout: 30000 }); await nitida(); f.push(await foto()) }
+      const m = await muda(...f); conferir(nome, 'menos de 1,5% da imagem', `${m}%`, m < 1.5)
+    }
+    await p.evaluate(() => Object.defineProperty(mundo.uni.uTempo, 'value', { get: () => 30, set() {} })) // clouds and water hold still while pictures are compared
+    await salto('trocar o detalhe não se nota'); await p.evaluate(() => { mundo.troca[1] = 62 })
+    await p.mouse.move(640, 400); for (let k = 0; k < 6; k++) { await p.mouse.wheel(0, 100); await espera(50) } await nitida()
+    const a = await ler(), b = await casas()
+    conferir('a roda afasta até a vista de longe', 'mais de 100 m', a.alt.toFixed(0), a.alt > 100)
+    conferir('de longe cada construção tem o seu retrato', `${b.vistas} de ${b.vistas}`, `${b.retratos} de ${b.vistas}`, b.vistas > 20 && b.retratos === b.vistas && b.inteiras === 0)
+    // While the camera turns the portraits are of the wrong side, so the buildings themselves have to be there.
+    await p.click('#direita'); await espera(120); const c = await casas(); await nitida(); const d = await casas()
+    conferir('ao girar, aparecem as construções de verdade', c.vistas, c.inteiras, c.inteiras === c.vistas && c.vistas > 0); conferir('e depois os retratos do novo lado', d.vistas, d.retratos, d.retratos === d.vistas)
+    await p.click('#camadas button:has-text("Estradas")'); await espera(1800); const e = await casas(); await p.click('#camadas button:has-text("Plantas")'); await espera(2600); await nitida(); const g = await casas()
+    conferir('a camada das estradas não mostra casas, a das plantas sim', '0 e todas', `${e.retratos + e.inteiras} e ${g.retratos} de ${g.vistas}`, e.retratos + e.inteiras === 0 && g.retratos === g.vistas && g.vistas > 0)
+    // Many villages one after the other fill the album more than once.
+    let faltou = 0, vistas = 0
+    for (let k = 1; k <= 9; k++) { await p.evaluate(() => mundo.ver(mundo.alvo.x + 420, mundo.alvo.z + 60, 140)); await nitida(); const q = await casas(); faltou += q.vistas - q.retratos; vistas += q.vistas }
+    conferir('4 km de vilas depois, nenhuma ficou sem retrato', 0, faltou, faltou === 0 && vistas > 100); conferir('tela cheia', 'menos de 0,1% vazio', await buracos(), (await buracos()) < 0.001)
+    await p.evaluate(() => { mundo.alvo.giro += 0.3 }); await nitida(); await salto('nem com a câmera noutro ângulo'); await p.screenshot({ path: raiz + 'fotos/mundo-vista-de-longe.png' }); await fim()
+  },
   async sozinho() {
     const { p, conferir, buracos, ler, fim, abriu } = await abrirPagina('sozinho', '?sozinho&m=5')
     conferir('sem ajudantes, a página faz tudo sozinha', 'menos de 40 s', `${(abriu / 1000).toFixed(1)} s, local ${await p.evaluate(() => mundo.oficiais.local)}`, abriu < 40000 && await p.evaluate(() => mundo.oficiais.local))
@@ -114,11 +144,12 @@ const CENAS = {
     const { p, conferir, pronta, fim } = await abrirPagina('fluidez', '#m=2', { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 })
     const medir = (anda) => p.evaluate((anda) => new Promise((r) => { const t = []; let a = performance.now(); const f = (b) => { t.push(b - a); a = b; if (anda) { mundo.alvo.x += 0.25; mundo.alvo.z += 0.12 } t.length < 240 ? requestAnimationFrame(f) : r(t.slice(5).sort((x, y) => x - y)) }; requestAnimationFrame(f) }), anda)
     for (const [nome, alt, anda] of [['parado na vila', 24, false], ['andando', 40, true], ['de longe', 100, true]]) { await p.evaluate((a) => mundo.ver(mundo.alvo.x, mundo.alvo.z, a), alt); await espera(300); await pronta(); await espera(1500); const t = await medir(anda), meio = t[t.length >> 1], ruim = t[Math.floor(t.length * 0.95)]; conferir(nome, 'quadro comum em até 20 ms', `${meio.toFixed(1)} ms, os 5% piores acima de ${ruim.toFixed(1)} ms, escala ${await p.evaluate(() => mundo.escala)}`, meio <= 20) }
+    const gira = medir(false); await espera(400); await p.click('#direita'); const t = await gira, ruim = t[Math.floor(t.length * 0.95)]; conferir('girando de longe', '95% dos quadros em até 34 ms', `${ruim.toFixed(1)} ms`, ruim <= 34)
     await fim()
   },
 }
-const quais = process.argv.slice(2).length ? process.argv.slice(2) : ['uso', 'passeio', 'telefone', 'sozinho']
-await Promise.all(quais.map((q) => CENAS[q]().catch((e) => { falhas++; console.log(`FALHA ${q} parou: ${e.message.slice(0, 400)}`) })))
+const quais = process.argv.slice(2).length ? process.argv.slice(2) : ['uso', 'passeio', 'telefone', 'longe', 'sozinho']
+await Promise.all(quais.map((q) => CENAS[q]().catch((e) => { falhas++; console.log([...(feitas[q] ?? []), `FALHA ${q} parou: ${e.message.slice(0, 400)}`].join('\n')) })))
 await navegador.close()
 console.log(falhas ? `${falhas} falhas` : 'tudo certo')
 process.exit(falhas ? 1 : 0)

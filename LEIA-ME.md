@@ -32,8 +32,10 @@ mundo.vilas(x, z, 300).map(mundo.planta)   // vilas por perto e seus lotes
 - `terra.js` (relevo, rios, lagos, clima, rocha), `povo.js` (vilas, estradas, pontes, lotes), `mato.js` (plantas), `gente.js` (quem vai aonde), `porque.js` (as explicações), `construir.js` (as peças de cada construção).
 - `regras.js`: o que uma vila pode ter, onde cada coisa gosta de ficar e por quê. Para ensinar algo novo ao motor, acrescente uma entrada ali.
 - `mundo/`: a página. O cálculo pesado roda em ajudantes separados (`oficina.js`), para a tela não travar.
+- Vista de longe: `mundo/retratos.js` fotografa cada construção pronta no ângulo da câmera e mostra a foto no lugar do modelo, com a distância de cada ponto guardada, para as árvores passarem na frente e atrás.
+  `mundo/ar.js` põe a sombra das nuvens e a névoa do fundo, que crescem conforme a câmera sobe.
 - `node ferramentas/conferir-mundo.mjs 12 500` confere 12 mundos a partir do número 500: rios, pontes, estradas, casas, moradores e os números das explicações.
-- `node ferramentas/testar-mundo.mjs` usa a página como uma pessoa usaria, também em tamanho de celular. Com `fluidez` mede os quadros por segundo.
+- `node ferramentas/testar-mundo.mjs` usa a página como uma pessoa usaria, também em tamanho de celular. Com `longe` confere só a vista de longe e com `fluidez` mede os quadros por segundo.
 
 ## Vila inteira
 

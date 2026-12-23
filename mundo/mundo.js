@@ -105,9 +105,9 @@ let retratadas = [], semRetrato = 0
 function vestirObras() {
   const t = performance.now(), longe = nivel === 2, parado = Math.abs(alvo.giro - vista.giro) < 1e-4, pode = longe && uni.uCasas.value >= 1 && modelos === FICHAS.length, lista = [], faltam = []
   // The portraits are taken a little before they are needed, so nothing changes when the detail does.
-  if (parado && modelos === FICHAS.length && (longe || Math.max(alvo.alt, vista.alt) > TROCA[1] * 0.8)) for (const o of obras.values()) if (o.vista && o.malha && !o.roupa && !retratos.valido(o, vista.giro)) faltam.push(o)
-  semRetrato = faltam.length
-  if (faltam.length) { faltam.sort((a, b) => Math.hypot(a.x - vista.x, a.z - vista.z) - Math.hypot(b.x - vista.x, b.z - vista.z)); retratos.tirar(faltam, vista.giro, captura ? 12 : pequeno ? 1 : 3) }
+  if (parado && modelos === FICHAS.length && (longe || Math.max(alvo.alt, vista.alt) > TROCA[1] * 0.8)) for (const o of obras.values()) if (o.vista && o.malha && !o.roupa && !retratos.valido(o, vista.giro) && retratos.cabe(o)) faltam.push(o)
+  semRetrato = longe ? faltam.length : 0
+  if (faltam.length) { faltam.sort((a, b) => Math.hypot(a.x - vista.x, a.z - vista.z) - Math.hypot(b.x - vista.x, b.z - vista.z)); retratos.tirar(faltam, vista.giro, captura ? 12 : pequeno ? 1 : 3, obras.values()) }
   for (const o of obras.values()) {
     if (!o.malha) continue
     const com = pode && o.vista && !o.roupa && retratos.valido(o, vista.giro), inteiro = o.vista && !com && (!longe || uni.uCasas.value >= 1), g = o.malha.grupo
@@ -379,7 +379,7 @@ function quadro(agora) {
   porNomes()
   // Slow machines draw fewer pixels.
   if (!captura && document.visibilityState === 'visible' && bruta < 300) { if (bruta > 26) lento++; else if (bruta < 18) rapido++; if (++contar === 90) { if (lento > 55 && escala > 0.6) { escala -= 0.15; medir() } lento = rapido = contar = 0 } }
-  const cheio = modelos === FICHAS.length && comeco && !oficiais.ocupados && !pedidos.length && visiveis.length > 0 && nivel === quer && !semRetrato
+  const cheio = modelos === FICHAS.length && comeco && !oficiais.ocupados && !pedidos.length && visiveis.length > 0 && nivel === quer && !(nivel === 2 && semRetrato)
   if (cheio && !document.documentElement.dataset.pronto) { document.documentElement.dataset.pronto = '1'; $('espera').hidden = true }
   if (!captura) requestAnimationFrame(quadro)
 }
@@ -387,6 +387,6 @@ medir()
 mostrar(+(url.get('camada') ?? 5))
 criar(true)
 if (url.has('alt')) { vista.alt = alvo.alt = +url.get('alt') }
-window.mundo = { vista, alvo, raio, elevacao: SE, gente: () => aVista, mundo, uni, renderer, pedacos, obras, perguntar, mostrar, criar, figuras, cena, oficiais, get resposta() { return resposta }, get nivel() { return nivel }, get visiveis() { return visiveis.length }, get escala() { return escala }, cheio: () => modelos === FICHAS.length && !!comeco && !oficiais.ocupados && !pedidos.length && nivel === quer && visiveis.length > 0 && !semRetrato, retratos, get retratadas() { return retratadas.length }, troca: TROCA,
+window.mundo = { vista, alvo, raio, elevacao: SE, gente: () => aVista, mundo, uni, renderer, pedacos, obras, perguntar, mostrar, criar, figuras, cena, oficiais, get resposta() { return resposta }, get nivel() { return nivel }, get visiveis() { return visiveis.length }, get escala() { return escala }, cheio: () => modelos === FICHAS.length && !!comeco && !oficiais.ocupados && !pedidos.length && nivel === quer && visiveis.length > 0 && !(nivel === 2 && semRetrato), retratos, get retratadas() { return retratadas.length }, troca: TROCA,
   ver(x, z, alt, giro) { Object.assign(alvo, { x, z }); if (alt) alvo.alt = alt; if (giro !== undefined) alvo.giro = giro; mudou = true } }
 if (captura) { const bate = () => { mudou = true; quadro(performance.now()); setTimeout(bate, 60) }; bate() } else requestAnimationFrame(quadro)

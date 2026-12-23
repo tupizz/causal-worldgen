@@ -29,7 +29,7 @@ export function materialDaAgua(uni) {
         cor = mix(cor, cor * mix(vec3(0.80, 0.90, 0.98), vec3(1.10, 1.06, 1.03), smoothstep(0.36, 0.66, brisa)), l * (1.0 - rio * 0.6));
         cor = mix(cor, vec3(0.24, 0.50, 0.70), fundo * 0.45 * l);
         // Sparks are always about two pixels wide, so their grid changes with the distance, in whole steps.
-        float g = exp2(floor(log2(0.42 / uPixel))); vec2 q = p * g; float faisca = ru(vec3(q + uTempo * 0.5, uTempo * 1.3)) * ru(vec3(q * 0.71 - uTempo * 0.4, 5.0 + uTempo)); cor += vec3(0.40, 0.38, 0.33) * smoothstep(0.50, 0.66, faisca) * smoothstep(0.46, 0.66, brisa) * l * (1.0 - rio * 0.6);
+        float g = exp2(floor(log2(0.60 / uPixel))); vec2 q = p * g; float faisca = ru(vec3(q + uTempo * 0.5, uTempo * 1.3)) * ru(vec3(q * 0.71 - uTempo * 0.4, 5.0 + uTempo)); cor += vec3(0.30, 0.29, 0.25) * smoothstep(0.52, 0.72, faisca) * smoothstep(0.46, 0.66, brisa) * l * (1.0 - rio * 0.6);
       }
       // Foam: a thin line on the shore that breathes, and white water where the bed drops.
       float beira = 1.0 - smoothstep(0.0, 0.06 + uPixel * 0.4, vProf + (b - 0.5) * 0.06 + 0.015 * sin(uTempo * 1.2 + (p.x + p.y) * 1.4)), mar = (1.0 - rio) * smoothstep(0.42, 0.5, fract(vProf * 0.9 + uTempo * 0.07 + (a - 0.5) * 0.35)) * smoothstep(0.62, 0.5, fract(vProf * 0.9 + uTempo * 0.07 + (a - 0.5) * 0.35)) * smoothstep(0.95, 0.2, vProf) * 0.7;
