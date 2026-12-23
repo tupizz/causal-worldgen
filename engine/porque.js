@@ -18,6 +18,7 @@ export function criarPorque({ terra, povo }) {
       const e = ponte.estradas[0]
       return { nome: ponte.tipo === 'ponte' ? `Ponte sobre o ${ponte.rio}` : 'Pinguela de madeira', razoes: [`A estrada entre ${e.a.nome} e ${e.b.nome} precisa passar o ${ponte.rio}, e atravessa aqui em linha reta, pelo lado mais curto.`, ponte.tipo === 'ponte' ? `São ${um(ponte.vao)} m de água: madeira não aguentaria, por isso é de pedra, em dois arcos.` : `São só ${um(ponte.vao)} m de água: bastam troncos.`], forma: { x: ponte.x, z: ponte.z, giro: ponte.giro, L: ponte.meia * 2, D: 2.9 } }
     }
+    if (t.oFuturo && t.futuro < 0.25) return { nome: 'Lote reservado', onde: t.oFuturo.vila?.nome, razoes: ['A vila guardou este chão para uma casa que os moradores ainda vão levantar.', ...t.oFuturo.porque], forma: t.oFuturo }
     if (t.oLote && t.lote < 0.25) return { nome: t.oLote.nome ?? { 'moinho d’água': 'Moinho d’água', 'moinho de vento': 'Moinho de vento', ruína: 'Torre em ruínas' }[t.oLote.tipo], onde: t.oLote.vila?.nome, razoes: t.oLote.porque, forma: t.oLote }
     if (v.dono && v.via < 0.1 && p.rio > 0) {
       if (v.dono.tipo === 'praça') {
