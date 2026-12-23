@@ -71,9 +71,11 @@ export function montar(pecas, { sombra = true } = {}) {
 export function juntarEsbocos(lista) {
   const alvo = vazio()
   let n = 0
-  for (const { pecas, x, y, z, giro } of lista) {
+  const donos = []
+  for (const [i, { pecas, x, y, z, giro }] of lista.entries()) {
     const c = Math.cos(giro), k = Math.sin(giro)
     for (const p of pecas) for (const f of p.solidos ?? []) { const q = f.map((face) => face.map(([a, b, d]) => [a * c + d * k + x, b + y, d * c - a * k + z])); q.tinta = f.tinta; const cor = pintar(p, f); gravar(alvo, q, cor, Math.round((p.musgo ?? 0.4) * 15) * 16 + cor[3], p.liso, 0, [0, 0, 0], n++) }
+    while (donos.length < alvo.n) donos.push(Math.min(i, 63))
   }
-  return { pos: Float32Array.from(alvo.pos), nor: Int8Array.from({ length: alvo.n * 4 }, (_, i) => (i % 4 === 3 ? 120 : alvo.nor[i])), fio: Int16Array.from({ length: alvo.n * 4 }, (_, i) => (i % 4 === 3 ? 0 : Math.max(-32767, Math.min(32767, Math.round(alvo.fio[Math.floor(i / 4) * 3 + (i % 4)] * ESC_FIO))))), cor: Uint8Array.from(alvo.cor), dentro: Int8Array.from(alvo.dentro), meia: Uint8Array.from(alvo.meia), idx: Uint32Array.from(alvo.idx) }
+  return { pos: Float32Array.from(alvo.pos), nor: Int8Array.from({ length: alvo.n * 4 }, (_, i) => (i % 4 === 3 ? 120 : alvo.nor[i])), fio: Int16Array.from({ length: alvo.n * 4 }, (_, i) => (i % 4 === 3 ? donos[(i - 3) / 4] : Math.max(-32767, Math.min(32767, Math.round(alvo.fio[Math.floor(i / 4) * 3 + (i % 4)] * ESC_FIO))))), cor: Uint8Array.from(alvo.cor), dentro: Int8Array.from(alvo.dentro), meia: Uint8Array.from(alvo.meia), idx: Uint32Array.from(alvo.idx) }
 }

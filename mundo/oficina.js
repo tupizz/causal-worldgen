@@ -13,6 +13,7 @@ import { montar, juntarEsbocos } from './montar.js'
 export const N = 128, LADO = [32, 64, 128] // squares per side of a piece of land, and its size in metres for each distance
 const GRAUDAS = new Set(['moita', 'roseira', 'junco', 'toco', 'capimAlto', 'papoula', 'lavanda', 'dente', 'centaurea', 'margarida'])
 const CULTURA = { trigo: 1, horta: 2, flores: 3, pomar: 4, pasto: 5 }, V1 = N + 1, byte = (v, a, b) => Math.max(0, Math.min(255, Math.round(((v - a) / (b - a)) * 255)))
+const SOL = [-0.47, 1, 0.585].map((v, _, l) => v / Math.hypot(...l)) // the same sun as `cena/luz.js`
 export const DIST = [-3, 7] // range of the distances that travel in one byte
 
 export function criarOficina() {
@@ -53,13 +54,15 @@ export function criarOficina() {
     for (const p of m.povo.pontesPerto(x0 + lado / 2, z0 + lado / 2, lado * 0.72)) if (dentro(p)) obras.set(p.id, p)
     const vilas = m.vilas(x0 + lado / 2, z0 + lado / 2, lado).filter(dentro).map((v) => ({ id: v.id, nome: v.nome, tipo: v.tipo, casas: v.casas, i: v.i, j: v.j, x: v.x, y: v.y, z: v.z }))
 
-    const plantas = [], por = (p, sp) => plantas.push(p.x - x0, p.y, p.z - z0, p.k, fichaDe(sp, p.v), ((p.v * 0.618) % 1) * 2 - 1, (p.x * 0.35 - p.z * 0.25) % 6.28, 0.9 + ((p.v * 0.382) % 1) * 0.18)
-    let arvores = 0
-    for (const p of m.mato.arvores(x0, z0, lado)) { por(p, p.sp === 'rochedo' ? `rochedo-${p.rocha}` : p.sp); arvores++ }
-    for (const t of campos) if (nivel < 2 || t.cultura === 'pomar') for (const p of m.mato.lavoura(t)) if (dentro(p)) por(p, p.sp)
+    // The number of the picture carries, after the point, how deep in the forest the plant stands.
+    const plantas = [], por = (p, sp, luz = 1) => plantas.push(p.x - x0, p.y, p.z - z0, p.k, fichaDe(sp, p.v) + (p.mata ?? 0) * 0.45, ((p.v * 0.618) % 1) * 2 - 1, (p.x * 0.35 - p.z * 0.25) % 6.28, (0.9 + ((p.v * 0.382) % 1) * 0.18) * luz)
+    // The crowns take the light of the hill they stand on, or a forest hides the shape of the land.
+    const encosta = (x, z) => { const e = 7, { macro } = m.terra, a = macro(x - e, z) - macro(x + e, z), b = macro(x, z - e) - macro(x, z + e); return Math.max(0.72, Math.min(1.2, 1 + ((a * SOL[0] + b * SOL[2] + 2 * e * SOL[1]) / Math.hypot(a, b, 2 * e) / SOL[1] - 1) * 0.8)) }
+    for (const p of m.mato.arvores(x0, z0, lado)) por(p, p.sp === 'rochedo' ? `rochedo-${p.rocha}` : p.sp, encosta(p.x, p.z))
+    for (const t of campos) for (const p of m.mato.lavoura(t)) if (dentro(p)) por(p, p.sp)
     const grandes = plantas.length / 8
     // From a little further only bushes, reeds and stumps are worth their price.
-    if (nivel < 2) for (const p of m.mato.miudas(x0, z0, lado)) if (nivel === 0 || GRAUDAS.has(p.sp)) por(p, p.sp)
+    for (const p of m.mato.miudas(x0, z0, lado, nivel === 2)) if (nivel === 0 || GRAUDAS.has(p.sp)) por(p, p.sp)
     const r = { altura, normal, dist, clima, lavra, baixo, alto, plantas: Float32Array.from(plantas), grandes, vilas, obras: [...obras.values()].map((t) => ({ id: t.id, tipo: t.tipo, x: t.x, y: t.y, z: t.z, giro: t.giro, L: t.L ?? t.meia * 2, D: t.D ?? 3, raio: Math.hypot(t.L ?? t.meia * 2, t.D ?? 3) / 2 + 1, alto: ALTURA[t.tipo] })) }
     if (molhado.length) r.agua = { nivel: agua, prof, fluxo, idx: Uint16Array.from(molhado) }
     if (nivel === 2 && obras.size) r.esbocos = juntarEsbocos([...obras.values()].map((t) => ({ pecas: construir(t, m, { perto: false }), x: t.x - x0, y: t.y, z: t.z - z0, giro: t.giro })))

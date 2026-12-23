@@ -22,15 +22,17 @@ export function criarMato({ semente, ajustes, terra, povo }) {
     const beira = agua < 3.4 ? 0.3 * (1 - limpo * 0.5) : 0, q = r(i, j, 34), k = (0.8 + 0.5 * r(i, j, 35)) * (1 + 0.16 * b * (1 - limpo))
     let sp
     if (sorte < beira) sp = 'salgueiro'
-    else if (sorte < beira + mata) sp = h > 19 || serra > 0.5 ? (q < 0.86 ? 'pinheiro' : 'betula') : umido > 0.6 ? (terra.ruidoDe(11, x / 41, z / 41) > 0.42 ? 'bordo' : q < 0.5 ? 'carvalho' : q < 0.85 ? 'betula' : 'pinheiro') : q < 0.42 ? 'betula' : q < 0.72 ? 'carvalho' : 'pinheiro'
+    else if (sorte < beira + mata) sp = h > 19 || serra > 0.5 ? (q < 0.86 ? 'pinheiro' : 'betula') : umido > 0.6 ? (r(i, j, 40) < 0.88 * degrau(0.24, 0.62, terra.ruidoDe(11, x / 41, z / 41)) ? 'bordo' : q < 0.5 ? 'carvalho' : q < 0.85 ? 'betula' : 'pinheiro') : q < 0.42 ? 'betula' : q < 0.72 ? 'carvalho' : 'pinheiro'
     else if (sorte < beira + mata + solta) sp = h > 24 ? 'pinheiro' : limpo > 0.5 ? (q < 0.55 ? 'macieira' : q < 0.8 ? 'betula' : 'carvalho') : umido < 0.36 ? 'cipreste' : q < 0.5 ? 'carvalho' : 'betula'
     else if (sorte < beira + mata + solta + pedra) sp = 'rochedo'
     else return null
     if (h > 34) sp = 'rochedo'
+    // The wood opens a little along the water, so a stream can be seen from the hill.
+    if (sp !== 'salgueiro' && agua < 6 && r(i, j, 46) > 0.35 + 0.65 * degrau(1.4, 6, agua)) return null
     const raio = RAIO[sp] * k
     if ((sp !== 'salgueiro' && sp !== 'rochedo' && agua < 1.4) || lote < raio * 0.75 || via < raio * 0.5) return null
     if (sp !== 'rochedo' && inclina(x, z, h) > 0.95) return null
-    return { sp, x, y: h - 0.03, z, k: sp === 'rochedo' ? 0.4 + 1.1 * r(i, j, 36) ** 2 : k, raio, forca: r(i, j, 37), v: Math.floor(r(i, j, 38) * 60), rocha: sp === 'rochedo' ? terra.rocha(x, z) : null }
+    return { sp, x, y: h - 0.03, z, k: sp === 'rochedo' ? 0.4 + 1.1 * r(i, j, 36) ** 2 : k, raio, forca: r(i, j, 37), v: Math.floor(r(i, j, 38) * 60), rocha: sp === 'rochedo' ? terra.rocha(x, z) : null, mata: degrau(0.3, 0.7, b) * (1 - limpo) }
   }
   function arvores(x0, z0, lado) {
     const a0 = Math.floor(x0 / ARV) - 2, b0 = Math.floor(z0 / ARV) - 2, n = Math.ceil(lado / ARV) + 5, g = Array.from({ length: n * n }, (_, q) => candidata(a0 + (q % n), b0 + Math.floor(q / n))), saida = []
@@ -49,13 +51,14 @@ export function criarMato({ semente, ajustes, terra, povo }) {
 
   // Grass tufts, ferns, flowers and pebbles, only worth drawing from near.
   const FLORES = ['margarida', 'papoula', 'dente', 'centaurea', 'lavanda']
-  function miudas(x0, z0, lado) {
+  // `poucas` keeps only the bushes of the open country, which still count from afar.
+  function miudas(x0, z0, lado, poucas = false) {
     const a0 = Math.floor(x0 / CHAO), b0 = Math.floor(z0 / CHAO), n = Math.ceil(lado / CHAO) + 1, saida = []
     for (let j = b0; j < b0 + n; j++) for (let i = a0; i < a0 + n; i++) {
       const x = (i + r(i, j, 41)) * CHAO, z = (j + r(i, j, 42)) * CHAO
       if (x < x0 || z < z0 || x >= x0 + lado || z >= z0 + lado) continue
       const q = r(i, j, 43), w = r(i, j, 44)
-      if (q > 0.62) continue
+      if (q > 0.62 || (poucas && (q < 0.33 || q >= 0.337))) continue
       const h = solo(x, z), rio = P.rio, lago = P.lago, serra = P.serra, via = V.via, lote = T.lote, campo = T.campo
       if (via < 0.12 || lote < 0.18 || campo < 0.15 || T.futuro < 0.25 || T.acesso < 0.1) continue
       const por = (sp, k = 0.7 + 0.5 * w, y = h - 0.01) => saida.push({ sp, x, y, z, k, v: Math.floor(w * 97) })

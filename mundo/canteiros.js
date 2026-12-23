@@ -2,6 +2,8 @@
 // The house is built from the very pieces of the finished one; a piece shows while its number is inside the window of its layer.
 import * as THREE from 'three'
 import { malhaDePredio } from './predios.js'
+import { AR } from './ar.js'
+import { RUIDO } from '../cena/glsl.js'
 
 // Layers that are taken down last piece first; the others come off in the order they went up.
 const DE_TRAS = new Set(['andaime', 'vala'])
@@ -15,9 +17,27 @@ const MONTE = {
 const POR_MONTE = 36
 const quantos = (lista, t) => { let a = 0, b = lista.length; while (a < b) { const m = (a + b) >> 1; if (lista[m] <= t) a = m + 1; else b = m } return a }
 
+// People and heaps stand in the same air as the land: the same cloud shadows and the same veil towards the back.
+export function comNevoa(mat, uni) {
+  const antes = mat.onBeforeCompile, chave = mat.customProgramCacheKey()
+  mat.onBeforeCompile = (s, r) => {
+    antes.call(mat, s, r)
+    Object.assign(s.uniforms, { uRuido: uni.uRuido, uAr: uni.uAr, uMira: uni.uMira })
+    s.vertexShader = 'varying vec3 vNoMundo;\n' + s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+      vec4 noMundo = vec4(transformed, 1.0);
+      #ifdef USE_INSTANCING
+        noMundo = instanceMatrix * noMundo;
+      #endif
+      vNoMundo = (modelMatrix * noMundo).xyz;`)
+    s.fragmentShader = 'varying vec3 vNoMundo;\n' + RUIDO + AR + s.fragmentShader.replace('#include <aomap_fragment>', 'reflectedLight.directDiffuse *= nuvem(vNoMundo.xz);').replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.rgb = comAr(gl_FragColor.rgb, vNoMundo);')
+  }
+  mat.customProgramCacheKey = () => `ar-${chave}`
+  return mat
+}
+
 export function criarCanteiros({ cena, matPredio, uni }) {
   const sitios = new Map() // `${village}/${house}` -> what is drawn
-  const geos = Object.fromEntries(Object.entries(MONTE).map(([m, q]) => [m, q.g()])), matMonte = new THREE.MeshLambertMaterial(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), um = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3(), cor = new THREE.Color()
+  const geos = Object.fromEntries(Object.entries(MONTE).map(([m, q]) => [m, q.g()])), matMonte = comNevoa(new THREE.MeshLambertMaterial(), uni), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), um = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3(), cor = new THREE.Color()
 
   // The same material as a house that is rising, but each piece is shown whole or not at all.
   function roupa() {

@@ -2,10 +2,11 @@
 // The pictures are taken here, when the page opens and whenever the camera turns; a second set, seen from the sun, casts the shadows.
 import * as THREE from 'three'
 import { dividir } from './soltar.js'
-import { FICHAS } from './fichas.js'
+import { FICHAS, fichaDe } from './fichas.js'
 import { materiaisDePlanta } from '../cena/plantas-vivas.js'
 import { SOL } from '../cena/luz.js'
 import { RUIDO } from '../cena/glsl.js'
+import { AR } from './ar.js'
 
 const ELEV_SOL = Math.asin(SOL.y), GIRO_SOL = Math.atan2(SOL.x, SOL.z)
 
@@ -84,7 +85,7 @@ export function criarFiguras(renderer, uni, elevacao, { reduz = 1 } = {}) {
   mat.customProgramCacheKey = () => 'mundo-figuras'
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uni, proprios)
-    s.vertexShader = cabeca + 'uniform vec3 uDireita, uFrente, uSol; varying vec3 vTom;\n' + RUIDO + s.vertexShader
+    s.vertexShader = cabeca + 'uniform vec3 uDireita, uFrente, uSol; varying vec3 vTom, vPe; varying float vNuvem;\n' + RUIDO + AR + s.vertexShader
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0, 1.0, 0.0);')
       .replace('#include <begin_vertex>', `${CRESCE}
         vec2 q = position.xy; float sobe = q.y * q.y, vento = (sin(uTempo * 0.9 + jeito.z) + 0.4 * sin(uTempo * 2.3 + jeito.z * 2.7)) * 0.014 * (t1.z - t1.y) * sobe;
@@ -92,12 +93,22 @@ export function criarFiguras(renderer, uni, elevacao, { reduz = 1 } = {}) {
         vec3 transformed = onde.xyz + uDireita * ((q.x * 2.0 - 1.0) * t1.x + vento) * k + vec3(0.0, mix(t1.y, t1.z, q.y) * k * uCima, 0.0) + (uFrente * 0.816 + vec3(0.0, 0.577, 0.0)) * t1.x * 0.7 * k;
         vUvF = t0.xy + q * t0.zw;
         vec2 lugarNoMundo = (modelMatrix * vec4(onde.xyz, 1.0)).xz; float manto = ru(vec3(lugarNoMundo * 0.05, 60.0)) - 0.5;
-        vTom = jeito.w * vec3(1.0 + 0.16 * jeito.y + 0.25 * manto, 1.0 + 0.03 * jeito.y, 1.0 - 0.18 * jeito.y - 0.2 * manto) * (1.0 + 0.16 * manto) * mix(mix(0.95, 0.74, step(1.5, t1.z)), 1.05, smoothstep(0.05, 0.6, q.y));`)
+        vTom = jeito.w * vec3(1.0 + 0.16 * jeito.y + 0.25 * manto, 1.0 + 0.03 * jeito.y, 1.0 - 0.18 * jeito.y - 0.2 * manto) * (1.0 + 0.16 * manto) * mix(mix(0.95, 0.74, step(1.5, t1.z)), 1.05, smoothstep(0.05, 0.6, q.y));
+        // No two maples turn on the same day: wine, rust, orange, gold.
+        if (jeito.x > ${(fichaDe('bordo', 0) - 0.5).toFixed(1)} && jeito.x < ${(fichaDe('betula', 0) - 0.01).toFixed(2)}) { float dia = fract(jeito.z * 5.3 + jeito.x * 0.37); vTom *= dia < 0.5 ? mix(vec3(0.74, 0.70, 0.95), vec3(0.95, 1.05, 1.0), dia * 2.0) : mix(vec3(0.95, 1.05, 1.0), vec3(1.0, 1.85, 1.25), dia * 2.0 - 1.0); }
+        // From afar a forest is one thing: stands of different age and kind, dark between the crowns, light on their tops.
+        float l = longe(), dentro = fract(jeito.x) / 0.45; vPe = (modelMatrix * vec4(onde.xyz, 1.0)).xyz; vNuvem = nuvem(vPe.xz);
+        if (l > 0.0 && jeito.x < ${fichaDe('rochedo-granito', 0).toFixed(1)}) {
+          float talhao = ru(vec3(lugarNoMundo * 0.0085, 71.0)) * 0.62 + ru(vec3(lugarNoMundo * 0.026, 77.0)) * 0.38 - 0.5;
+          vTom *= mix(vec3(1.0), vec3(1.02, 1.10, 0.92) * (1.0 + vec3(1.00, 0.70, 0.15) * talhao) * mix(1.0, mix(0.50, 1.36, smoothstep(0.14, 0.86, q.y)), dentro), l);
+        }`)
       .replace('#include <shadowmap_vertex>', 'worldPosition.xyz = (modelMatrix * vec4(onde.xyz + vec3(0.0, mix(t1.y, t1.z, q.y) * k * uCima, 0.0), 1.0)).xyz + uSol * (0.3 + t1.x * 1.25 * k);\n#include <shadowmap_vertex>')
-    s.fragmentShader = 'uniform sampler2D uFiguras; varying vec2 vUvF; varying vec3 vTom;\n' + s.fragmentShader.replace(/gl_FragColor = [^;]+;/, `
+    s.fragmentShader = 'uniform sampler2D uFiguras; varying vec2 vUvF; varying vec3 vTom, vPe; varying float vNuvem;\n' + RUIDO + AR + s.fragmentShader.replace(/gl_FragColor = [^;]+;/, `
       vec4 t = texture2D(uFiguras, vUvF); float a = clamp((t.a - 0.42) / max(fwidth(t.a), 0.08) + 0.5, 0.0, 1.0); if (a < 0.1) discard;
+      // Leaves smaller than a pixel only flicker: the colour of a crown is read from a smaller picture, its outline is not.
+      float l = longe(); if (l > 0.0) { vec4 m = texture2D(uFiguras, vUvF, 2.0 * l); t = mix(t, m * (t.a / max(m.a, 0.05)), 0.7 * l); }
       vec3 c = t.rgb / t.a; c = c * c * vTom;
-      gl_FragColor = vec4(c * mix(vec3(0.44, 0.50, 0.58), vec3(1.0), getShadowMask()), a);`)
+      gl_FragColor = vec4(comAr(c * mix(vec3(0.44, 0.50, 0.58), vec3(1.0), getShadowMask() * vNuvem), vPe), a);`)
   }
   const sombra = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide })
   sombra.customProgramCacheKey = () => 'mundo-figuras-sombra'
