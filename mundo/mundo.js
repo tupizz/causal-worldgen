@@ -10,6 +10,9 @@ import { criarFiguras } from './figuras.js'
 import { soltar } from './soltar.js'
 import { criarEngine } from '../engine/engine.js'
 import { criarBonecos, vestir } from '../jogo/bonecos.js'
+import { criarMoradores, criarRelogio } from './moradores.js'
+import { criarCanteiros } from './canteiros.js'
+import { estadoDe } from '../engine/crescer.js'
 import { criarFumaca } from '../cena/fumaca.js'
 import { Line2 } from 'three/addons/lines/Line2.js'
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js'
@@ -35,11 +38,13 @@ cena.add(sol, sol.target, apoio, new THREE.HemisphereLight(0xdce9f6, 0xc2b698, M
 const matChao = [0, 0, 1].map((longe) => materialDoTerreno(uni, { longe })), matAgua = materialDaAgua(uni), matPredio = materiaisDePredio(uni), figuras = criarFiguras(renderer, uni, ELEVACAO, { reduz: pequeno ? 2 : 1 })
 const contorno = new Line2(new LineGeometry(), new LineMaterial({ color: 0xf2a81d, linewidth: 2.5, depthTest: false, transparent: true })); contorno.renderOrder = 9; contorno.visible = false; contorno.frustumCulled = false; cena.add(contorno)
 const bonecos = criarBonecos(uni), fumaca = criarFumaca(uni); cena.add(bonecos.grupo, fumaca.malha)
+const moradores = criarMoradores({ vestir }), canteiros = criarCanteiros({ cena, matPredio, uni })
 
 // --- which world ---
 const numero = (v) => (Number.isFinite(+v) && v !== null && v !== '' ? Math.abs(Math.floor(+v)) % 100000 : null)
 const inicio = new URLSearchParams(location.hash.slice(1)), DIAIS = ['agua', 'serra', 'mata', 'gente']
 const mundo = { semente: numero(inicio.get('m')) ?? numero(url.get('m')) ?? 1, ajustes: Object.fromEntries(DIAIS.map((k) => [k, limitar(+(inicio.get(k) ?? url.get(k) ?? 50) || 0, 0, 100) / 100])) }
+const relogio = criarRelogio(mundo)
 let versao = 0, bruto = null // `bruto` only knows the big shapes; good enough to guess which squares are in sight
 const vista = { x: 0, z: 0, y: 0, alt: 40, giro: Math.PI / 4 }, alvo = { ...vista }
 const pedacos = new Map(), obras = new Map(), oficiais = criarOficiais({ sozinho: url.has('sozinho') })
@@ -82,7 +87,8 @@ function planejar() {
   for (const [k, p] of pedacos) if (p.r && p.grupo.visible !== agora.has(k)) { p.grupo.visible = agora.has(k); sombraVelha = true }
   visiveis = vistos.map((p) => pedacos.get(p.k)).filter((p) => p?.r)
   const t = performance.now(); for (const p of visiveis) p.usado = t
-  if (nivel < 2) for (const n of nomes.values()) if (!n.gente && Math.hypot(n.x - vista.x, n.z - vista.z) < vista.alt * Math.max(1.6, camera.aspecto) + 45) { n.gente = []; pedidos.unshift({ gente: n }) }
+  // The life of each village in sight, and the houses its people have begun.
+  if (vista.alt < 90) for (const n of nomes.values()) if (Math.hypot(n.x - vista.x, n.z - vista.z) < vista.alt * Math.max(1.6, camera.aspecto) + 45 && moradores.pedir(n.id)) pedidos.unshift({ vida: n })
   // Detailed buildings: those of the squares in sight, at the two nearer distances.
   const fonte = nivel < 2 ? visiveis : quer < 2 ? lista.map((p) => pedacos.get(p.k)).filter((p) => p?.r) : [], vao = new Map()
   for (const p of fonte) for (const o of p.r.obras) if (naTela(o)) vao.set(o.id, o)
@@ -90,7 +96,7 @@ function planejar() {
   for (const [id, o] of obras) { const v = nivel < 2 && vao.has(id); if (o.malha && o.malha.grupo.visible !== v) { o.malha.grupo.visible = v; sombraVelha = true } if (v) o.usado = t }
   const perto = (o) => Math.hypot(o.x - vista.x, o.z - vista.z)
   const novas = obrasVistas.filter((o) => !obras.has(o.id)).sort((a, b) => perto(a) - perto(b))
-  const povo = pedidos.filter((p) => p.gente)
+  const povo = pedidos.filter((p) => p.vida || p.canteiro)
   pedidos = [...falta.filter((p) => !pedacos.has(p.k)), ...novas, ...(captura || oficiais.local || pequeno ? [] : emVista(quer, 0.45).filter((p) => !pedacos.has(p.k)))]
   pedidos.splice(Math.min(pedidos.length, falta.length), 0, ...povo)
   oficiais.servir()
@@ -108,7 +114,8 @@ oficiais.escolher(() => {
       pedacos.set(p.k, { ...p })
       return { pedido: { faz: 'terreno', mundo, nivel: p.n, i: p.i, j: p.j }, pronto: (r) => { if (v !== versao) return; if (!r) { pedacos.delete(p.k); return } receberPedaco(p, r) } }
     }
-    if (p.gente) return { pedido: { faz: 'gente', mundo, i: p.gente.i, j: p.gente.j }, pronto: deste((r) => { p.gente.gente = r.map((g) => ({ ...g, vila: p.gente.nome, px: g.x, pz: g.z, tipo: 'vizinho', nasceu: 0, some: null, andou: 0, ang: 0 })); for (const b of p.gente.gente) { const roupa = vestir(b); b.roupa = { ...roupa, saia: b.fem, barba: !b.fem && roupa.barba } } }) }
+    if (p.vida) return { pedido: { faz: 'vida', mundo, i: p.vida.i, j: p.vida.j }, pronto: deste((r) => { moradores.receber(p.vida.id, r); mudou = true }) }
+    if (p.canteiro) { const q = p.canteiro; return { pedido: { faz: 'canteiro', mundo, i: q.i, j: q.j, k: q.k }, pronto: deste((r) => { canteiros.receber(q.chave, q.obra, r); sombraVelha = true }) } }
     if (obras.has(p.id)) continue
     obras.set(p.id, { ...p })
     return { pedido: { faz: 'obra', mundo, id: p.id, x: p.x, z: p.z }, pronto: (r) => { if (v !== versao) return; if (!r) { obras.delete(p.id); return } receberObra(p, r) } }
@@ -164,6 +171,7 @@ function criar(leva) {
   for (const p of pedacos.values()) if (p.r) soltarPedaco(p)
   for (const o of obras.values()) if (o.malha) soltarObra(o)
   pedacos.clear(); obras.clear(); faixas.clear(); visiveis = []; obrasVistas = []; pedidos = []
+  moradores.limpar(); canteiros.limpar(); pedidas.clear(); relogio.abrir()
   for (const n of nomes.values()) n.el.remove(); nomes.clear()
   fecharCartao()
   bruto = criarEngine(mundo)
@@ -199,8 +207,28 @@ function raio(px, py) {
 }
 function perguntar(px, py) {
   const b = quemEsta(px, py)
-  if (b) { seguido = b; responder({ nome: b.nome, onde: b.vila, razoes: [b.faz], ponto: [b.x, b.y, b.z] }); return }
-  seguido = null; pergunta = { pedido: { faz: 'tocar', ...raio(px, py) }, pronto: responder }; oficiais.servir()
+  if (b) { seguido = b; olhado = null; responder(sobreAlguem(b)); return }
+  seguido = null
+  const obra = uni.uCasas.value > 0.9 ? canteiros.tocar(raio(px, py), relogio.agora) : null
+  if (obra) { olhado = obra; responder(sobreAObra(obra)); return }
+  olhado = null; pergunta = { pedido: { faz: 'tocar', ...raio(px, py) }, pronto: responder }; oficiais.servir()
+}
+// What somebody is doing now, and why.
+const sobreAlguem = (b) => ({ nome: b.cargo ? `${b.cargo}` : b.nome, onde: b.vila, razoes: [b.faz], ponto: [b.x, b.y, b.z], anel: true })
+// Where a building site stands: its stage, what is left, who is on it and what lies in the heaps.
+function sobreAObra(chave) {
+  const s = canteiros.sitios.get(chave), o = s.obra, l = o.lote, t = relogio.agora, k = canteiros.etapaEm(o, t), [id] = chave.split('/'), r = moradores.vilas.get(id), razoes = []
+  if (t >= o.t1) razoes.push('Obra terminada: já tem morador.', ...l.porque)
+  else {
+    razoes.push(`Agora: ${o.etapas[k].nome.toLowerCase()} (etapa ${k + 1} de ${o.etapas.length}).`)
+    if (k + 1 < o.etapas.length) razoes.push(`Falta: ${o.etapas.slice(k + 1).map((e) => e.nome.toLowerCase()).join('; ')}.`)
+    const quem = r.gente.filter((p) => p.obra && estadoDe(p, t)?.s.obra === o.k).map((p) => p.cargo.toLowerCase())
+    if (quem.length) razoes.push(`Trabalham aqui: ${quem.join(', ')}.`)
+    const tem = s.montes.filter((m) => m.tem > 0).map((m) => `${m.nome.toLowerCase()} ${m.tem}`)
+    razoes.push(tem.length ? `No canteiro: ${tem.join(', ')}.` : 'Sem material no canteiro agora.')
+  }
+  const c = Math.cos(l.giro), q = Math.sin(l.giro), volta = [[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, -1]].flatMap(([a, b]) => { const u = a * (l.L / 2 + 0.3), w = b * (l.D / 2 + 0.3); return [l.x + u * c + w * q, l.y + 0.08, l.z - u * q + w * c] })
+  return { nome: t >= o.t1 ? l.nome : `Obra: ${l.nome.toLowerCase()}`, onde: r.v.nome, razoes, ponto: [l.x, l.y, l.z], volta: Float32Array.from(volta) }
 }
 let resposta = null
 function responder(r) {
@@ -210,12 +238,13 @@ function responder(r) {
   $('cartao').querySelector('ul').replaceChildren(...r.razoes.map((t) => Object.assign(document.createElement('li'), { textContent: t })))
   $('cartao').hidden = false
   contorno.visible = true
+  if (r.anel) return
   const q = r.volta ?? Float32Array.from(Array.from({ length: 25 }, (_, k) => [r.ponto[0] + Math.cos((k / 24) * 6.2832) * 0.7, r.ponto[1] + 0.1, r.ponto[2] + Math.sin((k / 24) * 6.2832) * 0.7]).flat())
   tracar(q)
 }
 // Points are measured from the first one, so the line stays steady far from the centre of the world.
 function tracar(q) { const o = [q[0], q[1], q[2]]; contorno.position.set(...o); contorno.geometry.dispose(); contorno.geometry = new LineGeometry().setPositions(Array.from(q, (v, i) => v - o[i % 3])) }
-function fecharCartao() { $('cartao').hidden = true; contorno.visible = false; resposta = null; seguido = null }
+function fecharCartao() { $('cartao').hidden = true; contorno.visible = false; resposta = null; seguido = null; olhado = null }
 
 // --- layers, one cause after the other ---
 const CAMADAS = [{ uRelevo: 1, uClima: 0, uAguas: 0, uVias: 0, uCampos: 0, uCasas: 0, uMata: 0 }, { uAguas: 1 }, { uRelevo: 0, uClima: 1 }, { uClima: 0, uVias: 1 }, { uCampos: 1, uCasas: 1 }, { uMata: 1 }].reduce((l, c) => [...l, { ...l.at(-1), ...c }], []).slice(0)
@@ -278,30 +307,34 @@ function iluminar() {
   const c = sol.shadow.camera; c.left = c.bottom = -R; c.right = c.top = R; c.updateProjectionMatrix(); sol.shadow.normalBias = t * 1.1; sol.shadow.bias = -0.00012
   return true
 }
-// --- people on their errands: where each one is follows from the clock alone ---
-let seguido = null, aVista = []
-function andar(agora) {
-  aVista = []
-  if (nivel < 2 && uni.uCasas.value > 0.9 && vista.alt < 48) for (const n of nomes.values()) for (const b of n.gente ?? []) {
-    const v = 1.25 * b.vel, ida = b.comp / v, ciclo = ida * 2 + 22, t = (agora + b.fase * ciclo) % ciclo, indo = t < ida, la = t < ida + 8, volta = t < ida * 2 + 8
-    if (!volta && b !== seguido) continue // at home
-    const q = indo ? t * v : la ? b.comp : Math.max(0, b.comp - (t - ida - 8) * v), m = b.pts.length / 3, k = Math.min(m - 1.001, Math.max(0, (q / b.comp) * (m - 1))), i = Math.floor(k), f = k - i, em = (e) => b.pts[i * 3 + e] + (b.pts[i * 3 + 3 + e] - b.pts[i * 3 + e]) * f
-    b.x = b.px + em(0); b.y = em(1); b.z = b.pz + em(2); b.andando = indo || (!la && volta); b.trabalhando = false; b.andou = q
-    if (b.andando) { const dx = b.pts[i * 3 + 3] - b.pts[i * 3], dz = b.pts[i * 3 + 5] - b.pts[i * 3 + 2]; b.ang = Math.atan2(indo ? dx : -dx, indo ? dz : -dz) }
-    const { dx, dz, fx, fz } = dir(), x = b.x - vista.x, z = b.z - vista.z
-    if (Math.abs(x * dx + z * dz) < vista.alt * camera.aspecto + 2 && Math.abs(-(x * fx + z * fz) * SE + (b.y - vista.y) * CE) < vista.alt + 3) { b.d = Math.hypot(x, z); aVista.push(b) }
+// --- people on their errands and the houses they build: both follow from the world's clock ---
+let seguido = null, olhado = null, escrito = 0, aVista = []
+function viver(dt) {
+  if (!captura) relogio.andar(dt)
+  const t = relogio.agora, casas = uni.uCasas.value > 0.9
+  // Ask for a site's pieces once its work has begun.
+  for (const [id, r] of moradores.vilas) if (r) for (const obra of r.obras) {
+    const chave = `${id}/${obra.k}`
+    if (t >= obra.t0 && !pedidas.has(chave)) { pedidas.add(chave); pedidos.unshift({ canteiro: { chave, obra, i: r.v.i, j: r.v.j, k: obra.k } }); oficiais.servir() }
   }
-  if (aVista.length > 32) aVista = aVista.sort((a, b) => a.d - b.d).slice(0, 32)
+  if (canteiros.atualizar(t, casas)) sombraVelha = true
+  const { dx, dz, fx, fz } = dir()
+  aVista = nivel < 2 && casas && vista.alt < 48 ? moradores.andar(t, dt, { max: 48, centro: vista, seguido, naTela: (x, y, z) => Math.abs((x - vista.x) * dx + (z - vista.z) * dz) < vista.alt * camera.aspecto + 2 && Math.abs(-((x - vista.x) * fx + (z - vista.z) * fz) * SE + (y - vista.y) * CE) < vista.alt + 3 }) : []
   bonecos.grupo.visible = aVista.length > 0
-  if (!aVista.length) return
-  const alto = new Map(aVista.map((b) => [`${b.x},${b.z}`, b.y])); bonecos.posar(aVista, agora + 10, (x, z) => alto.get(`${x},${z}`), false)
-  if (vista.alt < 40) sombraVelha = true
+  if (aVista.length) {
+    bonecos.posar(aVista, uni.uTempo.value + 10, () => 0, false)
+    if (vista.alt < 40) sombraVelha = true
+  }
   if (seguido) tracar(Float32Array.from(Array.from({ length: 25 }, (_, k) => [seguido.x + Math.cos((k / 24) * 6.2832) * 0.55, seguido.y + 0.06, seguido.z + Math.sin((k / 24) * 6.2832) * 0.55]).flat()))
+  // The open card keeps up with what is happening.
+  if ((seguido || olhado) && !$('cartao').hidden && performance.now() - escrito > 700) { escrito = performance.now(); responder(seguido ? sobreAlguem(seguido) : sobreAObra(olhado)) }
 }
+const pedidas = new Set()
+addEventListener('pagehide', () => relogio.gravar())
 // Somebody behind a house cannot be touched.
 function escondido(b) {
   const { fx, fz } = dir()
-  for (const o of obras.values()) {
+  for (const o of [...obras.values(), ...[...canteiros.sitios.values()].filter((s) => relogio.agora >= s.obra.t1).map((s) => ({ ...s.obra.lote, malha: { grupo: { visible: true } } }))]) {
     if (!o.malha?.grupo.visible || Math.hypot(o.x - b.x, o.z - b.z) > 14 + o.raio) continue
     const c = Math.cos(o.giro), k = Math.sin(o.giro)
     for (let t = 0.5; t < 14; t += 0.5) { const x = b.x + fx * CE * t - o.x, y = b.y + 0.9 + SE * t - o.y, z = b.z + fz * CE * t - o.z; if (y > o.alto * 0.85) break; if (Math.abs(x * c - z * k) < o.L / 2 && Math.abs(x * k + z * c) < o.D / 2) return true }
@@ -313,6 +346,8 @@ let bocas = ''
 function fumegar() {
   const l = []
   if (uni.uCasas.value > 0.9 && nivel < 2) for (const o of obras.values()) if (o.malha?.grupo.visible && !o.roupa) for (const b of o.bocas) { const c = Math.cos(o.giro), k = Math.sin(o.giro); l.push({ obra: o.id, x: o.x + b[0] * c + b[2] * k, y: o.y + b[1], z: o.z + b[2] * c - b[0] * k }) }
+  // New houses smoke once somebody has moved in.
+  if (uni.uCasas.value > 0.9 && nivel < 2) for (const [chave, s] of canteiros.sitios) if (relogio.agora >= s.obra.t1) for (const b of s.bocas) { const o = s.obra.lote, c = Math.cos(o.giro), k = Math.sin(o.giro); l.push({ obra: chave, x: o.x + b[0] * c + b[2] * k, y: o.y + b[1], z: o.z + b[2] * c - b[0] * k }) }
   const c = l.map((b) => b.obra).join()
   if (c !== bocas) { bocas = c; fumaca.moldar(l.slice(0, 60)); fumaca.atualizar(() => true, uni.uTempo.value, true) }
 }
@@ -340,7 +375,7 @@ function quadro(agora) {
     for (const r of o.malha.rodas) { r.m.quaternion.setFromAxisAngle(r.eixo, uni.uTempo.value * r.vel); if (vista.alt < 40) sombraVelha = true }
   }
   if (modelos === FICHAS.length) figuras.virar(vista.giro)
-  andar(uni.uTempo.value); fumegar()
+  viver(dt); fumegar()
   if (iluminar() || sombraVelha) { renderer.shadowMap.needsUpdate = true; sombraVelha = false }
   renderer.render(cena, camera)
   porNomes()
@@ -354,6 +389,6 @@ medir()
 mostrar(+(url.get('camada') ?? 5))
 criar(true)
 if (url.has('alt')) { vista.alt = alvo.alt = +url.get('alt') }
-window.mundo = { vista, alvo, raio, elevacao: SE, gente: () => aVista, mundo, uni, renderer, pedacos, obras, perguntar, mostrar, criar, figuras, cena, oficiais, get resposta() { return resposta }, get nivel() { return nivel }, get visiveis() { return visiveis.length }, get escala() { return escala }, cheio: () => modelos === FICHAS.length && !!comeco && !oficiais.ocupados && !pedidos.length && nivel === quer && visiveis.length > 0,
+window.mundo = { vista, alvo, raio, elevacao: SE, gente: () => aVista, relogio, moradores, canteiros, mundo, uni, renderer, pedacos, obras, perguntar, mostrar, criar, figuras, cena, oficiais, get resposta() { return resposta }, get nivel() { return nivel }, get visiveis() { return visiveis.length }, get escala() { return escala }, cheio: () => modelos === FICHAS.length && !!comeco && !oficiais.ocupados && !pedidos.length && nivel === quer && visiveis.length > 0,
   ver(x, z, alt, giro) { Object.assign(alvo, { x, z }); if (alt) alvo.alt = alt; if (giro !== undefined) alvo.giro = giro; mudou = true } }
 if (captura) { const bate = () => { mudou = true; quadro(performance.now()); setTimeout(bate, 60) }; bate() } else requestAnimationFrame(quadro)

@@ -3,6 +3,8 @@ import { criarEngine } from '../engine/engine.js'
 import { construir, ALTURA } from '../engine/construir.js'
 import { paraDentro, distancia } from '../engine/povo.js'
 import { NO } from '../engine/terra.js'
+import { vidaDaVila } from '../engine/crescer.js'
+import { planoDeObra } from '../engine/obra.js'
 import { degrau } from '../engine/nucleo.js'
 import { limites } from '../gerador/base.js'
 import { FICHAS, fichaDe, moldar } from './fichas.js'
@@ -47,7 +49,7 @@ export function criarOficina() {
 
     // --- what stands on this square: each thing belongs to the square its centre is in ---
     const dentro = (t) => t.x >= x0 && t.z >= z0 && t.x < x0 + lado && t.z < z0 + lado, obras = new Map(), campos = new Set()
-    for (let u = Math.floor(x0 / NO); u * NO < x0 + lado; u++) for (let w = Math.floor(z0 / NO); w * NO < z0 + lado; w++) for (const t of m.povo.lotesPerto.em(u, w).lotes) { if (dentro(t)) obras.set(t.id, t); if (t.campo) campos.add(t) }
+    for (let u = Math.floor(x0 / NO); u * NO < x0 + lado; u++) for (let w = Math.floor(z0 / NO); w * NO < z0 + lado; w++) for (const t of m.povo.lotesPerto.em(u, w).lotes) { if (dentro(t) && !t.futuro) obras.set(t.id, t); if (t.campo) campos.add(t) }
     for (const p of m.povo.pontesPerto(x0 + lado / 2, z0 + lado / 2, lado * 0.72)) if (dentro(p)) obras.set(p.id, p)
     const vilas = m.vilas(x0 + lado / 2, z0 + lado / 2, lado).filter(dentro).map((v) => ({ id: v.id, nome: v.nome, tipo: v.tipo, casas: v.casas, i: v.i, j: v.j, x: v.x, y: v.y, z: v.z }))
 
@@ -64,13 +66,22 @@ export function criarOficina() {
     return r
   }
 
+  // A house still to be built: each layer of its plan as a mesh of its own, and where its smoke will leave.
+  function canteiro({ i, j, k }) {
+    const t = m.povo.planta.em(i, j).futuros[k], pecas = construir(t, m), plano = planoDeObra(t, pecas)
+    return { camadas: Object.fromEntries(Object.entries(plano.camadas).map(([nome, l]) => [nome, { n: l.length, partes: l.length ? montar(l).partes : [] }])), bocas: bocasDe(t, pecas) }
+  }
+
   const achar = ({ id, x, z }) => m.povo.lotesPerto.no(x, z).lotes.find((t) => t.id === id) ?? m.povo.pontesPerto(x, z, 3).find((p) => p.id === id)
-  function obra(pedido) {
-    const t = achar(pedido), pecas = construir(t, m), r = montar(pecas)
-    // Chimney mouths, so the page knows where smoke leaves.
+  // Chimney mouths, so the page knows where smoke leaves.
+  function bocasDe(t, pecas) {
     const bocas = []
     if (t.tipo === 'casa' || t.tipo === 'moinho d’água') for (const p of pecas) if (p.tipo === 'vaso' && p.solidos) { const { min, max } = limites(p.solidos.flat()); if (min[1] > 2.75) bocas.push([(min[0] + max[0]) / 2, max[1], (min[2] + max[2]) / 2]) }
-    return { ...r, bocas, plantas: r.plantas.map((p) => ({ ...p, ficha: p.sp === 'hera' ? -1 : fichaDe(p.sp, p.v ?? 0) })) }
+    return bocas
+  }
+  function obra(pedido) {
+    const t = achar(pedido), pecas = construir(t, m), r = montar(pecas)
+    return { ...r, bocas: bocasDe(t, pecas), plantas: r.plantas.map((p) => ({ ...p, ficha: p.sp === 'hera' ? -1 : fichaDe(p.sp, p.v ?? 0) })) }
   }
 
   // Walks along the line of sight until something is in the way, then asks the engine about that place.
@@ -98,9 +109,12 @@ export function criarOficina() {
   function comecar() {
     let v = null
     for (let raio = 1; raio < 5 && !v; raio++) for (const q of m.povo.vilasPerto(0, 0, raio)) if (!v || q.casas - Math.hypot(q.x, q.z) * 0.006 > v.casas - Math.hypot(v.x, v.z) * 0.006) v = q
-    return v ? { x: v.x, y: v.y, z: v.z, nome: v.nome } : { x: 0, y: m.solo(0, 0), z: 0 }
+    if (!v) return { x: 0, y: m.solo(0, 0), z: 0 }
+    // Between the square and the first house to be built, so the work is in sight on arrival.
+    const f = m.povo.planta.em(v.i, v.j).futuros[0]
+    return f ? { x: (v.x + f.x * 2) / 3, y: f.y, z: (v.z + f.z * 2) / 3, nome: v.nome } : { x: v.x, y: v.y, z: v.z, nome: v.nome }
   }
-  const FAZER = { terreno, obra, tocar, comecar, gente: ({ i, j }) => { const v = m.povo.sitios.em(i, j); return v ? m.gente(v) : [] }, modelo: ({ ficha }) => { const { pos, nor, cor, vento, fol, idx, tronco } = moldar(FICHAS[ficha]); return { pos: pos.slice(), nor: nor.slice(), cor: cor.slice(), vento: vento.slice(), fol: fol.slice(), idx: idx.slice(), tronco } } }
+  const FAZER = { terreno, obra, tocar, comecar, vida: ({ i, j }) => { const v = m.povo.sitios.em(i, j); return v ? vidaDaVila(m, v) : null }, canteiro, modelo: ({ ficha }) => { const { pos, nor, cor, vento, fol, idx, tronco } = moldar(FICHAS[ficha]); return { pos: pos.slice(), nor: nor.slice(), cor: cor.slice(), vento: vento.slice(), fol: fol.slice(), idx: idx.slice(), tronco } } }
   return {
     fazer(pedido) {
       const k = pedido.mundo && JSON.stringify(pedido.mundo)
