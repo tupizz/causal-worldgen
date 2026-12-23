@@ -38,7 +38,9 @@ export function planoDeObra(t, pecas) {
   const caibros = casa.filter((q) => q.etapa === 'caibros'), beiral = caibros.length ? Math.min(...caibros.map((q) => q.caixa.min[1])) + 0.1 : m.max[1]
   const meio = [(muro[0] + muro[1]) / 2, (muro[2] + muro[3]) / 2]
   // Walls go up course by course, walking around; everything else in the order the mason of the generator counted.
-  const chave = (q) => (q.etapa === 'paredes' ? Math.floor((q.caixa.min[1] + 0.05) / 0.3) * 100 + Math.atan2((q.caixa.min[2] + q.caixa.max[2]) / 2 - meio[1], (q.caixa.min[0] + q.caixa.max[0]) / 2 - meio[0]) : q.p.ordem)
+  const centro = (q, k) => (q.caixa.min[k] + q.caixa.max[k]) / 2, volta = (q) => Math.atan2(centro(q, 2) - meio[1], centro(q, 0) - meio[0])
+  // One slope of the roof at a time.
+  const chave = (q) => (q.etapa === 'paredes' ? Math.floor((q.caixa.min[1] + 0.05) / 0.3) * 100 + volta(q) : q.etapa === 'cobertura' || q.etapa === 'ripas' || q.etapa === 'caibros' ? (centro(q, 2) > meio[1] + 0.05 ? 0 : 1000) + q.p.ordem : q.p.ordem)
   const nova = (camada, p, etapa, extra = {}) => { const q = { camada, i: camadas[camada].length, etapa, caixa: unir(p.solidos), caixas: p.solidos.map((f) => limites(f)), unidades: p.solidos.length, ...extra }; camadas[camada].push({ ...p, ordem: q.i + 1 }); return q }
   const por = (camada, p, etapa, extra) => { const q = nova(camada, p, etapa, extra); chao.por(q.caixas); atos.push({ ...q, modo: 'poe' }); return q }
   const tirar = (q, etapa) => atos.push({ ...q, etapa, modo: 'tira', unidades: 0, material: null })
@@ -55,7 +57,6 @@ export function planoDeObra(t, pecas) {
     const x = s.entre(u0 + 0.3, u1 - 0.3), z = s.entre(v0 + 0.3, v1 - 0.3), toco = k % 5 === 0
     mato.push(nova('mato', toco ? peca('viga', [tora(s, [x, -0.05, z], [x, 0.24, z], 0.22)], 0.4) : peca('planta', Array.from({ length: 4 }, () => mover(pedra(s, 0.07, s.entre(0.2, 0.42), 0.07, { gasto: 0.4, lascas: 0 }), [x + s.mais(0.16), 0.11, z + s.mais(0.16)], [s.mais(0.4), 0, s.mais(0.4)])), 0.8, { cor: 0x7a8f45 }), 'cavar'))
   }
-  mato.sort((a, b) => a.caixa.min[2] - b.caixa.min[2])
   mato.forEach((q) => tirar(q, 'cavar'))
   const vala = [], monte = [u0 - 0.55, v0 + 0.9]
   cantos.forEach(([x, z], k) => {
