@@ -1,0 +1,77 @@
+// The residents of the villages in sight, and the clock their days and their building sites run on.
+// Where each one is follows from the clock alone; only the clock is remembered, on the person's own device.
+import { estadoDe } from '../engine/crescer.js'
+
+// A visitor arrives with the first walls already going up.
+const INICIO = 230, FOLGA = 0.55
+
+export function criarRelogio(mundo) {
+  const chave = () => `mundo-relogio:${mundo.semente}:${Object.values(mundo.ajustes).join(',')}`
+  let t = INICIO, gravado = 0, de = ''
+  const gravar = () => { try { localStorage.setItem(de, t.toFixed(1)) } catch { /* private windows may refuse */ } gravado = t }
+  return {
+    get agora() { return t },
+    abrir() { de = chave(); let v = NaN; try { v = +localStorage.getItem(de) } catch { /* as above */ } t = v > 0 ? v : INICIO; gravado = t },
+    andar(dt) { t += dt; if (Math.abs(t - gravado) > 3) gravar() },
+    por(v) { t = v; gravar() },
+    gravar,
+  }
+}
+
+export function criarMoradores({ vestir }) {
+  const vilas = new Map() // id -> what the worker answered, or null while it thinks
+  let aVista = []
+
+  function receber(id, r) {
+    for (const p of r.gente) {
+      p.vivo = { id: p.id + 1, tipo: 'vizinho', nasceu: -1, some: null, andou: 0, ang: 0, x: 0, y: 0, z: 0, ox: 0, oz: 0, nome: p.nome, vila: r.v.nome, fem: p.fem, idade: p.idade, oficio: p.cargo ? { 'Mestre pedreiro': 'pedreiro', Carpinteiro: 'carpinteiro' }[p.cargo] ?? p.papel : p.papel, cargo: p.cargo }
+      const b = p.vivo, roupa = vestir(b); b.roupa = { ...roupa, saia: p.fem && p.idade !== 'crianca', barba: !p.fem && p.idade !== 'crianca' && roupa.barba }
+    }
+    vilas.set(id, r)
+  }
+  const livreEm = (r, x, z) => { const m = r.mapa, i = Math.round((x - m.x0) / m.passo), j = Math.round((z - m.z0) / m.passo); return i >= 0 && j >= 0 && i < m.n && j < m.n && m.livre[i + j * m.n] !== 0 }
+
+  // Nobody stands inside anybody: whoever is too close steps aside, if there is ground to step on.
+  function afastar(dt) {
+    const e = 1 - Math.exp(-dt * 6), quer = aVista.map(() => [0, 0])
+    for (let i = 0; i < aVista.length; i++) for (let j = i + 1; j < aVista.length; j++) {
+      const a = aVista[i], b = aVista[j]
+      if (Math.abs(a.y - b.y) > 0.6) continue
+      let dx = a.bx - b.bx, dz = a.bz - b.bz, d = Math.hypot(dx, dz)
+      if (d >= FOLGA) continue
+      if (d < 0.01) { dx = Math.cos(a.id * 2.4); dz = Math.sin(a.id * 2.4); d = 1 } else { dx /= d; dz /= d }
+      // Whoever walks goes around whoever is at work.
+      const pa = a.andando === b.andando ? 0.5 : a.andando ? 1 : 0, q = FOLGA - Math.min(FOLGA, Math.hypot(a.bx - b.bx, a.bz - b.bz))
+      quer[i][0] += dx * q * pa; quer[i][1] += dz * q * pa; quer[j][0] -= dx * q * (1 - pa); quer[j][1] -= dz * q * (1 - pa)
+    }
+    aVista.forEach((b, i) => {
+      b.ox += (quer[i][0] - b.ox) * e; b.oz += (quer[i][1] - b.oz) * e
+      const ok = !b.alto && livreEm(b.dono, b.bx + b.ox, b.bz + b.oz)
+      b.x = b.bx + (ok ? b.ox : 0); b.z = b.bz + (ok ? b.oz : 0)
+    })
+  }
+
+  // Who is out and about at time `t` and passes `naTela`, nearest to the middle of the view first.
+  function andar(t, dt, { naTela, centro, max, seguido }) {
+    aVista = []
+    for (const r of vilas.values()) if (r) for (const p of r.gente) {
+      const s = estadoDe(p, t), b = p.vivo
+      if (!s || (s.s.some && b !== seguido)) { b.fora = true; continue }
+      b.bx = r.v.x + s.x; b.y = s.y; b.bz = r.v.z + s.z; b.alto = s.s.obra !== undefined && s.y - r.obras[s.s.obra].lote.y > 0.3
+      if (!naTela(b.bx, b.y, b.bz)) { b.fora = true; continue }
+      if (b.fora) { b.ox = b.oz = 0; b.fora = false }
+      b.dono = r; b.ang = s.ang; b.andando = !!s.s.anda; b.andou = s.andou || b.andou; b.gesto = s.s.g ?? null; b.carga = s.s.c ?? null; b.trabalhando = !!s.s.g; b.faz = s.s.f ?? ''; b.obra = s.s.obra ?? null
+      b.d = Math.hypot(b.bx - centro.x, b.bz - centro.z); aVista.push(b)
+    }
+    if (aVista.length > max) aVista = aVista.sort((a, b) => a.d - b.d).slice(0, max)
+    afastar(dt)
+    return aVista
+  }
+  return {
+    vilas, receber, andar,
+    get aVista() { return aVista },
+    pedir(id) { if (vilas.has(id)) return false; vilas.set(id, null); return true },
+    esquecer(id) { vilas.delete(id) },
+    limpar() { vilas.clear(); aVista = [] },
+  }
+}
