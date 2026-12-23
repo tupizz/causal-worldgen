@@ -22,7 +22,7 @@ async function separar(oficina, entrada, comum) {
 // node ferramentas/build.mjs [page.html ...] builds only those pages
 const so = process.argv.slice(2)
 await Promise.all(paginas.filter((p) => !so.length || so.includes(p.saida)).map(async ({ entrada, molde, saida, titulo, botoes, oficina }) => {
-  const comum = { bundle: true, minify: true, target: 'es2022', write: false }, seguro = (t) => t.replaceAll('</script', '<\\/script')
+  const comum = { bundle: true, minify: true, charset: 'utf8', target: 'es2022', write: false }, seguro = (t) => t.replaceAll('</script', '<\\/script').replace(/\n\s+/g, '\n') // the only line breaks left are inside shader strings
   const { motor, plugins } = oficina ? await separar(raiz + oficina, raiz + entrada, comum) : { motor: '', plugins: [] }
   const r = await build({ ...comum, entryPoints: [raiz + entrada], format: 'esm', plugins }), codigo = seguro(r.outputFiles[0].text)
   writeFileSync(raiz + saida, readFileSync(raiz + molde, 'utf8').replace('/*TITULO*/', titulo).replace('/*BOTOES*/', botoes.map(([id, t]) => `<button id="${id}">${t}</button>`).join('')).replace('/*MOTOR*/', () => seguro(motor)).replace('/*CODIGO*/', () => codigo))
