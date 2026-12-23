@@ -49,7 +49,7 @@ export function planoDeObra(t, pecas) {
   // --- stakes and cord around the lot ---
   const u0 = muro[0] - 0.25, u1 = muro[1] + 0.25, v0 = muro[2] - 0.25, v1 = muro[3] + 0.25, cantos = [[u0, v1], [u1, v1], [u1, v0], [u0, v0]], marcas = []
   for (const [x, z] of cantos) marcas.push(por('marca', peca('viga', [tora(s, [x, -0.1, z], [x, 0.55, z], 0.08)], 0.5), 'marcar'))
-  cantos.forEach(([x, z], k) => { const [a, b] = cantos[(k + 1) % 4]; marcas.push(por('marca', peca('painel', [viga(s, [x, 0.42, z], [a, 0.42, b], 0.025)], 1.1, { mat: 'tecido', cor: 0xb5443c }), 'marcar')) })
+  cantos.forEach(([x, z], k) => { const [a, b] = cantos[(k + 1) % 4]; marcas.push(por('marca', peca('painel', [tora(s, [x, 0.42, z], [a, 0.42, b], 0.05)], 1.1, { mat: 'tecido', cor: 0xb5443c }), 'marcar')) })
 
   // --- what grew there goes, then a trench is dug along the walls ---
   const mato = []
@@ -58,13 +58,14 @@ export function planoDeObra(t, pecas) {
     mato.push(nova('mato', toco ? peca('viga', [tora(s, [x, -0.05, z], [x, 0.24, z], 0.22)], 0.4) : peca('planta', Array.from({ length: 4 }, () => mover(pedra(s, 0.07, s.entre(0.2, 0.42), 0.07, { gasto: 0.4, lascas: 0 }), [x + s.mais(0.16), 0.11, z + s.mais(0.16)], [s.mais(0.4), 0, s.mais(0.4)])), 0.8, { cor: 0x7a8f45 }), 'cavar'))
   }
   mato.forEach((q) => tirar(q, 'cavar'))
-  const vala = [], monte = [u0 - 0.55, v0 + 0.9]
+  const vala = []
   cantos.forEach(([x, z], k) => {
     const [a, b] = cantos[(k + 1) % 4], n = Math.max(2, Math.round(Math.hypot(a - x, b - z) / 1.1))
     for (let i = 0; i < n; i++) {
       const cx = x + ((a - x) * (i + 0.5)) / n, cz = z + ((b - z) * (i + 0.5)) / n, w = Math.hypot(a - x, b - z) / n
       vala.push(por('vala', peca('bloco', [mover(bloco(w, 0.04, 0.42), [cx, 0.02, cz], [0, Math.atan2(-(b - z), a - x), 0])], 0.6, { mat: 'barro', cor: 0x5a4332 }), 'cavar'))
-      if (i % 2 === 0) vala.push(por('vala', peca('bloco', [mover(pedra(s, 0.6, 0.3, 0.5, { gasto: 0.5, lascas: 0 }), [monte[0] + s.mais(0.3), 0.08 + (vala.length % 3) * 0.05, monte[1] + s.mais(0.55)], [0, s.entre(0, 3), 0])], 0.75, { mat: 'barro', cor: 0x7d5f44 }), 'cavar'))
+      // The earth dug out is thrown just outside, where whoever dug it stands.
+      if (i % 2 === 0) { const l = Math.hypot(cx - meio[0], cz - meio[1]) || 1, ox = cx + ((cx - meio[0]) / l) * 0.5, oz = cz + ((cz - meio[1]) / l) * 0.5; vala.push(por('vala', peca('bloco', [mover(pedra(s, 0.55, 0.26, 0.42, { gasto: 0.5, lascas: 0 }), [ox + s.mais(0.1), 0.08, oz + s.mais(0.1)], [0, s.entre(0, 3), 0])], 0.75, { mat: 'barro', cor: 0x7d5f44 }), 'cavar')) }
     }
   })
 
@@ -113,6 +114,6 @@ export function planoDeObra(t, pecas) {
   // Nothing left over in any house tried; if something is, it still has to stand in the finished house.
   for (const q of resto) por('fica', q.p, 'acabamento', { material: null })
   atos.sort((a, b) => ordemDe(a.etapa) - ordemDe(b.etapa))
-  return { atos, camadas, muro, beiral, decks, monte, soltas: resto.length, flora: pecas.filter((p) => p.flora) }
+  return { atos, camadas, muro, beiral, decks, soltas: resto.length, flora: pecas.filter((p) => p.flora) }
 }
 const ordemDe = (e) => ETAPAS.findIndex((x) => x[0] === e)

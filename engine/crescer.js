@@ -181,17 +181,21 @@ export function criarObras({ mundo, chao, v, gente, moradia }) {
       andar(q, rota(e, p), { c: levando ?? ferramenta, f: texto, obra: k }); e.alto = p
       // Pieces go up in order: nobody starts before the one below is laid.
       esperar(q, livre, `Espera a vez para ${nome}.`)
-      // Earth from the trench is thrown on the mound from where one digs.
-      const onde = []
-      for (const ato of leva) onde.push(ato === a ? p : ato.camada === 'vala' && ato.modo === 'poe' && Math.hypot((ato.caixa.min[0] + ato.caixa.max[0]) / 2 - planoDaCasa.monte[0], (ato.caixa.min[2] + ato.caixa.max[2]) / 2 - planoDaCasa.monte[1]) < 1.2 ? onde.at(-1) : posto(ato))
-      const passos = onde.reduce((s, o, i) => s + (i ? Math.hypot(o.u - onde[i - 1].u, o.w - onde[i - 1].w, o.y - onde[i - 1].y) : 0), 0)
-      const dur = a.etapa === 'marcar' ? 2.5 : Math.max(passos / 2, Math.min(2.8, 0.7 + leva.length * 0.1)), t0 = e.t
-      onde.forEach((o, i) => { const c = camadas[leva[i].camada]; (leva[i].modo === 'poe' ? c.poe : c.tira)[leva[i].i] = t0 + (dur * (i + 0.6)) / leva.length })
-      // Sliding from piece to piece while working, always facing the one in hand.
-      const caminho = Float32Array.from(onde.flatMap((o) => rel(...mundoDe(o.u, o.w, o.y))))
-      const meio = onde[onde.length >> 1], [ox, oz] = paraFora(t, meio.no ? meio.cu : meio.cu * 0.9, meio.no ? meio.cw + 0.01 : meio.cw * 0.9)
-      fazer(q, dur, { p: caminho, g: gesto, c: ferramenta, olha: [ox - v.x, oz - v.z], f: texto, obra: k, poe: leva.map((ato) => [ato.camada, ato.i, ato.modo]) })
-      e.alto = onde.at(-1); livre = t0 + dur
+      const onde = leva.map((ato) => (ato === a ? p : posto(ato)))
+      // Piece by piece, round the walls when the next one is out of reach: it shows up with its maker beside it.
+      const t0 = e.t, cada = a.etapa === 'marcar' ? 0.7 : Math.min(2.8, 0.7 + leva.length * 0.1) / leva.length
+      let aqui = p
+      leva.forEach((ato, i) => {
+        const o = onde[i], caminho = rota({ alto: aqui, segs: [] }, o), longe = comprimento(caminho) > 1.2, [ox, oz] = paraFora(t, o.no ? o.cu : o.cu * 0.9, o.no ? o.cw + 0.01 : o.cw * 0.9)
+        if (longe) andar(q, caminho, { c: levando ?? ferramenta, f: texto, obra: k })
+        const dura = longe ? cada : Math.max(cada, passos(caminho))
+        fazer(q, dura, { p: longe ? caminho.slice(-3) : caminho, g: gesto, c: ferramenta, olha: [ox - v.x, oz - v.z], f: texto, obra: k, poe: [[ato.camada, ato.i, ato.modo]] })
+        const c = camadas[ato.camada]; (ato.modo === 'poe' ? c.poe : c.tira)[ato.i] = e.t - dura * 0.05
+        aqui = o
+      })
+      e.alto = onde.at(-1); livre = e.t
+      // Nobody stays inside while the walls are about to rise around them.
+      if ((a.etapa === 'marcar' || a.etapa === 'cavar' || a.etapa === 'fundacao') && dentro(e.alto.u, e.alto.w)) { const [u, w] = noAnel(e.alto.u, e.alto.w), fora = { u, w, y: 0 }; andar(q, Float32Array.from([...rel(...mundoDe(e.alto.u, e.alto.w)), ...rel(...mundoDe(u, w))]), { f: texto, obra: k }); e.alto = fora }
       const u = etapas.at(-1)
       if (u?.id === a.etapa) u.t1 = livre
       else etapas.push({ id: a.etapa, nome: ETAPAS.find((x) => x[0] === a.etapa)[1], t0: u?.t1 ?? inicio, t1: livre })
