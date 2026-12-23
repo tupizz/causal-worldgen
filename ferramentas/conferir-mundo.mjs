@@ -5,6 +5,12 @@ import { criarEngine } from '../engine/engine.js'
 import { REGRAS } from '../engine/regras.js'
 import { NO } from '../engine/terra.js'
 import { criarOficina, N, LADO } from '../mundo/oficina.js'
+import { vidaDaVila, estadoDe } from '../engine/crescer.js'
+import { planoDeObra, ETAPAS } from '../engine/obra.js'
+import { construir } from '../engine/construir.js'
+import { paraDentro } from '../engine/povo.js'
+import { DIA } from '../engine/gente.js'
+import { limites } from '../gerador/base.js'
 
 const VILA = 230, longe = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
 const canto = (t, u, v) => { const c = Math.cos(t.giro), k = Math.sin(t.giro); return [t.x + u * c + v * k, t.z - u * k + v * c] }
@@ -57,7 +63,7 @@ function conferir(semente) {
   // 3. What people built.
   const casas = []
   for (const v of vilas) {
-    const { lotes } = m.planta(v)
+    const { futuros } = m.planta(v), lotes = [...m.planta(v).lotes, ...futuros]
     for (let a = 0; a < lotes.length; a++) for (let b = a + 1; b < lotes.length; b++) {
       const A = lotes[a], B = lotes[b]
       if (longe(A, B) > 20) continue
@@ -82,15 +88,11 @@ function conferir(semente) {
       if (praca) exigir(Math.abs(longe(t, v) - praca) <= 0.51, 'os números das explicações conferem', `${t.id}: praça a ${praca}`)
       if (agua) { let d = 99; for (let q = 0; q < agua + 4 && d === 99; q += 0.5) for (let k = 0; k < 72; k++) { m.solo(t.x + Math.cos(k * 0.0873) * q, t.z + Math.sin(k * 0.0873) * q); if (m.P.rio < 0 || m.P.lago < 0) { d = q; break } } exigir(Math.abs(d - agua) <= 1.6, 'os números das explicações conferem', `${t.id}: água a ${agua}, medi ${d}`) }
     }
-    // 4. People: from the door to the place they said, without swimming or climbing walls.
-    for (const g of m.gente(v)) {
-      const casa = lotes.find((t) => t.id === g.de), a = [g.pts[0] + v.x, g.pts[2] + v.z]
-      exigir(casa && Math.hypot(a[0] - casa.x, a[1] - casa.z) < Math.hypot(casa.L, casa.D) / 2 + 5, 'morador sai da própria casa', `${g.nome} de ${v.nome}`)
-      let nada = 0, parede = 0
-      for (let k = 0; k < g.pts.length; k += 3) { const x = g.pts[k] + v.x, z = g.pts[k + 2] + v.z; m.solo(x, z); if (Math.min(m.P.rio, m.P.lago) < 0 && ![...pontes.values()].some((p) => dentroDe({ ...p, L: p.meia * 2 + 1, D: 2.6 }, x, z))) nada++; if (m.T.lote < -0.35 && !['placa', 'poço', 'barraca', 'cais'].includes(m.T.oLote.tipo)) parede++ }
-      exigir(!nada, 'morador não anda na água', `${g.nome} de ${v.nome}: ${nada} passos`); exigir(!parede, 'morador não atravessa parede', `${g.nome} de ${v.nome}: ${parede} passos`)
-    }
   }
+  // 4. People and the houses they build, in the largest and the smallest village of the world.
+  const porPorte = [...vilas].sort((a, b) => b.casas - a.casas)
+  for (const v of new Set([porPorte[0], porPorte.at(-1)].filter(Boolean))) conferirVida(m, v, exigir, conta, pontes)
+  if (vilas.length) semLote(semente, porPorte.at(-1), exigir)
   conta('casas', casas.length); conta('vilas', vilas.length); conta('trechos de rio', rios.length)
 
   // 5. Trees, all around the first village.
@@ -103,6 +105,7 @@ function conferir(semente) {
   // 6. The same world, whatever the order of the questions and whoever asks.
   const outro = criarEngine({ semente }), pontos = Array.from({ length: 300 }, (_, k) => [Math.sin(k * 12.9898) * 330, Math.sin(k * 78.233) * 330])
   const ler = (e, [x, z]) => { const h = e.solo(x, z); return [h, e.P.rio, e.P.lago, e.V.via, e.T.lote, e.terra.rocha(x, z), e.porque(x, z).nome].join() }, ida = pontos.map((p) => ler(m, p)), volta = [...pontos].reverse().map((p) => ler(outro, p)).reverse()
+  if (porPorte[0]) { const resumo = (e) => { const r = vidaDaVila(e, e.povo.sitios.em(porPorte[0].i, porPorte[0].j)); return JSON.stringify([r.obras.map((o) => [o.lote.x, o.lote.z, o.t0, o.t1, Array.from(o.camadas.fica.poe.slice(0, 40))]), r.gente.map((p) => estadoDe(p, 700)?.x)]) }; const fresca = criarEngine({ semente }); exigir(resumo(fresca) === resumo(outro), 'mesmo número, mesmas obras e mesma gente, em qualquer ordem', porPorte[0].nome) }
   exigir(ida.every((v, k) => v === volta[k]), 'mesmo número, mesmo mundo, em qualquer ordem', `${ida.findIndex((v, k) => v !== volta[k])}`)
   exigir(pontos.every((p) => { const r = m.porque(...p); return r.nome && r.razoes.length && !/undefined|NaN|null|Infinity/.test(r.razoes.join()) }), 'todo lugar tem resposta', '')
 
@@ -115,6 +118,92 @@ function conferir(semente) {
     exigir(d < 1e-6, 'quadrados vizinhos se encaixam', `nível ${nivel}: ${d}`)
   }
   return { semente, falhas, n }
+}
+
+const separados = (a, b) => Math.max(0, ...[0, 1, 2].map((k) => Math.max(a.min[k] - b.max[k], b.min[k] - a.max[k])))
+function conferirVida(m, v, exigir, conta, pontes) {
+  const r = vidaDaVila(m, v), { lotes, futuros } = m.planta(v), quem = (p) => `${p.nome} de ${v.nome}`
+  exigir(r.obras.length === futuros.length, 'cada lote reservado vira uma obra', `${v.nome}: ${r.obras.length} de ${futuros.length}`)
+  conta('obras', r.obras.length); conta('moradores', r.gente.length)
+
+  // From the first order to a full day after the village is finished, every second and a half.
+  const PASSO = 1.5, ate = r.fim + DIA, paredes = r.obras.map((o) => o.etapas.find((e) => e.id === 'paredes' || e.id === 'esqueleto')?.t1 ?? o.t1)
+  // Where the walls of each new house stand, from its own wall stones.
+  const muros = futuros.slice(0, r.obras.length).map((t) => limites(construir(t, m).filter((p) => p.parte === 'parede').flatMap((p) => p.solidos).flat()))
+  const entreParedes = (k, x, z) => { const [u, w] = paraDentro(futuros[k], x, z), b = muros[k]; return u > b.min[0] + 0.25 && u < b.max[0] - 0.25 && w > b.min[2] + 0.25 && w < b.max[2] - 0.25 }
+  for (const p of r.gente) {
+    let antes = null, agua = 0, parede = 0, salto = 0, onde = ''
+    for (let t = 0; t < ate; t += PASSO) {
+      const q = estadoDe(p, t)
+      if (!q || q.s.some) { antes = null; continue }
+      const x = v.x + q.x, z = v.z + q.z
+      if (antes && Math.hypot(x - antes[0], q.y - antes[1], z - antes[2]) > 3 * PASSO) { salto++; onde = `t=${t}` }
+      antes = [x, q.y, z]
+      const chao = m.solo(x, z)
+      if (q.y - chao > 0.35) continue // on a bridge or up on a scaffold
+      if (Math.min(m.P.rio, m.P.lago) < 0 && ![...pontes.values()].some((b) => dentroDe({ ...b, L: b.meia * 2 + 1, D: 2.6 }, x, z))) agua++
+      if (m.T.lote < -0.35 && m.T.oLote && !['placa', 'poço', 'barraca', 'cais', 'campo'].includes(m.T.oLote.tipo)) { parede++; onde = `t=${t} ${m.T.oLote.tipo} ${q.s.f}` }
+      for (let k = 0; k < r.obras.length; k++) if (t > paredes[k] && entreParedes(k, x, z)) { parede++; onde = `t=${t} casa nova ${k} ${q.s.f}` }
+    }
+    exigir(!agua, 'ninguém anda na água, o dia todo e durante a obra', `${quem(p)}: ${agua} amostras`)
+    exigir(!parede, 'ninguém atravessa parede, nem das casas novas', `${quem(p)}: ${parede} amostras ${onde}`)
+    exigir(!salto, 'ninguém salta de um lugar a outro', `${quem(p)}: ${salto} saltos ${onde}`)
+  }
+
+  for (const [k, o] of r.obras.entries()) {
+    const t = futuros[k], pecas = construir(t, m), plano = planoDeObra(t, pecas), de = `${v.nome} casa ${k}`
+    const ordem = o.etapas.map((e) => ETAPAS.findIndex((x) => x[0] === e.id))
+    exigir(ordem.every((q, i) => !i || q > ordem[i - 1]) && o.etapas.every((e, i) => e.t1 > e.t0 && (!i || Math.abs(e.t0 - o.etapas[i - 1].t1) < 1e-3)), 'etapas na ordem de uma obra, sem buraco', `${de}: ${o.etapas.map((e) => e.id)}`)
+    exigir(['marcar', 'cavar', 'fundacao', 'paredes', 'caibros', 'ripas', 'cobertura', 'esquadrias', 'desmontar', 'limpar'].every((e) => o.etapas.some((q) => q.id === e) || (e === 'desmontar' && !plano.decks.length)), 'nenhuma etapa essencial falta', `${de}: ${o.etapas.map((e) => e.id)}`)
+    exigir(o.camadas.fica.n === pecas.filter((p) => !p.flora).length, 'a casa pronta tem as mesmas peças que a regra faria', `${de}: ${o.camadas.fica.n}`)
+
+    // Replay: every piece that shows up rests on the ground or on one already there.
+    const eventos = []
+    for (const [nome, c] of Object.entries(o.camadas)) for (let i = 0; i < c.n; i++) {
+      const caixas = plano.camadas[nome][i].solidos.map((f) => limites(f)), chave = `${nome}/${i}`
+      eventos.push({ t: nome === 'mato' ? o.t0 : c.poe[i], poe: 1, caixas, chave, nome, i })
+      if (c.tira[i] < 1e8) eventos.push({ t: c.tira[i], poe: 0, chave, nome, i, caixas })
+      if (nome === 'fica') exigir(c.poe[i] >= o.t0 && c.poe[i] <= o.t1 && c.tira[i] >= 1e8, 'ao fim a casa inteira está de pé', `${de}: peça ${i} em ${c.poe[i]}`)
+      else exigir(c.tira[i] <= o.t1, 'ao fim não sobra andaime, corda, vala nem mato', `${de}: ${chave}`)
+    }
+    eventos.sort((a, b) => a.t - b.t || a.i - b.i)
+    const de_pe = new Map()
+    for (const e of eventos) {
+      if (!e.poe) { de_pe.delete(e.chave); continue }
+      if (e.nome !== 'mato') exigir(e.caixas.some((b) => b.min[1] <= 0.23) || [...de_pe.values()].some((l) => l.some((a) => e.caixas.some((b) => separados(a, b) <= 0.08))), 'nenhuma peça aparece sem apoio', `${de}: ${e.chave} a ${Math.min(...e.caixas.map((b) => b.min[1])).toFixed(2)} m, t=${e.t.toFixed(0)}`)
+      de_pe.set(e.chave, e.caixas)
+    }
+
+    // Whoever lays a piece is there, with the right tool in hand.
+    const postas = new Map()
+    for (const p of r.gente) for (const s of p.obra ?? []) if (s.obra === k && s.poe) for (const [camada, i, modo] of s.poe) postas.set(`${camada}/${i}/${modo}`, p)
+    let longeDe = 0, ninguem = 0, pior = 0
+    for (const e of eventos) {
+      if (e.nome === 'mato' && e.poe) continue
+      const quando = e.poe ? o.camadas[e.nome].poe[e.i] : o.camadas[e.nome].tira[e.i], p = postas.get(`${e.chave}/${e.poe ? 'poe' : 'tira'}`)
+      if (!p) { ninguem++; continue }
+      const q = estadoDe(p, quando), [u, w] = paraDentro(t, v.x + q.x, v.z + q.z)
+      const d = Math.min(...e.caixas.map((b) => Math.hypot(Math.max(0, b.min[0] - u, u - b.max[0]), Math.max(0, b.min[2] - w, w - b.max[2]))))
+      pior = Math.max(pior, d); if (d > 2.6) longeDe++
+    }
+    exigir(!ninguem && !longeDe, 'cada peça é posta ou tirada por alguém que está ali', `${de}: ${ninguem} sem ninguém, ${longeDe} de longe (até ${pior.toFixed(1)} m)`)
+
+    // Heaps: nothing is used before it arrived and nothing is left over.
+    const usado = {}
+    for (const a of plano.atos) if (a.material && a.modo === 'poe') usado[a.material] = (usado[a.material] ?? 0) + a.unidades
+    for (const mt of o.montes) {
+      let tem = 0, menor = 0, chegou = 0
+      for (const [, n] of mt.eventos) { tem += n; menor = Math.min(menor, tem); if (n > 0) chegou += n }
+      exigir(menor >= 0 && tem === 0 && chegou === usado[mt.m], 'o material que chega ao monte é o que entra na obra', `${de} ${mt.m}: chegou ${chegou}, usou ${usado[mt.m]}, menor ${menor}, sobrou ${tem}`)
+    }
+  }
+
+  return r
+}
+// A village with no lot to spare: nobody builds, everybody still has a day.
+function semLote(semente, v, exigir) {
+  const m = criarEngine({ semente, regras: REGRAS.map((q) => (q.nome === 'casa' ? { ...q, destinar: undefined } : q)) }), w = m.povo.sitios.em(v.i, v.j), r = vidaDaVila(m, w)
+  exigir(!r.obras.length && r.gente.length > 0 && r.gente.every((p) => [0, 100, 900].every((t) => { const q = estadoDe(p, t); return q && Number.isFinite(q.x + q.y + q.z) })), 'vila sem lote livre: ninguém constrói e a vida segue', `${w.nome}: ${r.obras.length} obras`)
 }
 
 // What does not depend on many seeds: the dials do what they say, and the engine learns a new rule.
