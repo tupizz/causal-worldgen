@@ -65,8 +65,8 @@ export function criarObras({ mundo, chao, v, gente, moradia }) {
       pedra: () => { const r = arvore(junto(true)); return r ? { ...r, que: 'Parte pedra', onde: 'num rochedo' } : { ...terreiro(), que: 'Desenterra pedra', onde: 'num afloramento' } },
       barro: () => { const r = margem(); return r ? { ...r, que: 'Cava barro', onde: `na margem (${r.nome})` } : { ...terreiro(), que: 'Cava barro', onde: 'num barreiro' } },
       cobertura: () => {
-        if (t.telhado === 'palha') { const c = plano.lotes.filter((o) => o.cultura === 'trigo').sort((a, b) => Math.hypot(a.x - t.x, a.z - t.z) - Math.hypot(b.x - t.x, b.z - t.z))[0]; if (c) return { ali: porta(c), olha: [c.x, c.z], que: 'Junta palha', onde: 'no campo de trigo' } }
-        if (t.telhado === 'telha') { const c = plano.lotes.find((o) => o.oficio === 'oleiro'); if (c) return { ali: porta(c), olha: [c.x, c.z], que: 'Busca telhas', onde: 'na olaria' }; const r = margem(); if (r) return { ...r, que: 'Cava barro e queima telhas', onde: 'na margem' } }
+        if (t.telhado === 'palha') { const c = plano.lotes.filter((o) => o.cultura === 'trigo').sort((a, b) => Math.hypot(a.x - t.x, a.z - t.z) - Math.hypot(b.x - t.x, b.z - t.z)).find((o) => chao.caminho(base, porta(o))); if (c) return { ali: porta(c), olha: [c.x, c.z], que: 'Junta palha', onde: 'no campo de trigo' } }
+        if (t.telhado === 'telha') { const c = plano.lotes.find((o) => o.oficio === 'oleiro' && chao.caminho(base, porta(o))); if (c) return { ali: porta(c), olha: [c.x, c.z], que: 'Busca telhas', onde: 'na olaria' }; const r = margem(); if (r) return { ...r, que: 'Cava barro e queima telhas', onde: 'na margem' } }
         const r = arvore(junto(true)); return r ? { ...r, que: 'Lasca ardósia', onde: 'num rochedo' } : { ...terreiro(), que: 'Lasca ardósia', onde: 'num afloramento' }
       },
     }
