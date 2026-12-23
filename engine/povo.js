@@ -8,6 +8,9 @@ export const FUTUROS = 6
 const NOMES = [['Vale', 'Ribeira', 'Monte', 'Fonte', 'Aldeia', 'Souto', 'Lapa', 'Vila', 'Casal', 'Outeiro'], ['do Moinho', 'dos Frades', 'do Sino', 'da Cruz', 'do Lobo', 'da Pedra', 'das Hortas', 'do Ferreiro', 'da Figueira', 'das Cabras', 'do Trigo', 'da Névoa', 'de Cima', 'da Rainha']]
 export const metros = (d) => `${Math.max(1, Math.round(d))} m`
 
+// The side of a field where its fence has a gate: +1 the front, -1 the back.
+export const portaDoCampo = (t) => (t.semente & 1 ? -1 : 1)
+
 // --- shapes on the plan ---
 export const paraDentro = (t, x, z) => { const dx = x - t.x, dz = z - t.z, c = Math.cos(t.giro), k = Math.sin(t.giro); return [dx * c - dz * k, dx * k + dz * c] }
 export const paraFora = (t, u, v) => { const c = Math.cos(t.giro), k = Math.sin(t.giro); return [t.x + u * c + v * k, t.z - u * k + v * c] }

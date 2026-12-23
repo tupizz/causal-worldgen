@@ -53,7 +53,7 @@ function muralha(o, r) {
       const massa = aparar(mover(bloco(x1 - x0 - (noX ? 0.01 : k * 2), y1 - y0, z1 - z0 - (noX ? k * 2 : 0.01)), [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2]), (r.recorte ?? []).map(([n, d]) => [n, d - 0.02]))
       if (massa.length > 3) solidos = [...solidos, tingir(massa, 'argamassa', o.paleta.argamassa)]
     }
-    o.por(tipo, ordem + (r.ordem ?? 0), solidos, tom, { ...extra, apoio: undefined })
+    o.por(tipo, ordem + (r.ordem ?? 0), solidos, tom, { ...extra, apoio: undefined, parte: 'parede' })
   })
   return 2 + fiadas.length + (r.ordem ?? 0)
 }
@@ -71,10 +71,10 @@ function telhado(o, { L, D, yr, ang, ordem, ov = 0.32, be = 0.38, vaos = Math.ma
   const topo = palha ? 0.12 : 0.1
   for (const lado of [1, -1]) {
     const xs = Array.from({ length: vaos + 1 }, (_, i) => -L / 2 + 0.06 + (i / vaos) * (L - 0.12))
-    xs.forEach((x, i) => { const de = em(lado, x, 0, -0.03), ate = em(lado, x, 1 - 0.06 / rampa, -0.03); de[2] = 0; o.por('viga', ordem + i * 0.04, [viga(s, de, ate, 0.11 * s.entre(0.9, 1.1), 0.1)], MADEIRA * s.entre(0.9, 1.1)) })
+    xs.forEach((x, i) => { const de = em(lado, x, 0, -0.03), ate = em(lado, x, 1 - 0.06 / rampa, -0.03); de[2] = 0; o.por('viga', ordem + i * 0.04, [viga(s, de, ate, 0.11 * s.entre(0.9, 1.1), 0.1)], MADEIRA * s.entre(0.9, 1.1), { parte: 'caibro' }) })
     for (let i = 0; i < n; i++) {
       const f = 1 - (i + 0.5) / n, abaixo = f + 0.05 / rampa, pontas = [-L / 2 - ov + 0.03, ...xs.slice(1, -1), L / 2 + ov - 0.03]
-      o.por('viga', ordem + 0.5 + i * 0.05, pontas.slice(1).map((x, k) => viga(s, em(lado, pontas[k], abaixo, 0.045), em(lado, x, abaixo, 0.045), 0.05, 0.08, chapa)), MADEIRA * 1.1)
+      o.por('viga', ordem + 0.5 + i * 0.05, pontas.slice(1).map((x, k) => viga(s, em(lado, pontas[k], abaixo, 0.045), em(lado, x, abaixo, 0.045), 0.05, 0.08, chapa)), MADEIRA * 1.1, { parte: 'ripa' })
       for (let x = -L / 2 - ov - (i % 2 ? s.entre(0.1, 0.4) : 0); x < L / 2 + ov - 0.02;) {
         const a = Math.max(x, -L / 2 - ov), fim = x + s.entre(0.5, 0.95), b = L / 2 + ov - fim < 0.24 ? L / 2 + ov : fim, partes = []
         const larg = palha ? 0.17 : canal ? 0.235 : 0.3, m = Math.max(1, Math.round((b - a) / larg)), w = (b - a) / m
@@ -93,7 +93,7 @@ function telhado(o, { L, D, yr, ang, ordem, ov = 0.32, be = 0.38, vaos = Math.ma
             partes.push(mover(s.chance(0.25) ? placa(s, w - 0.008, 0.045, (rampa / n) * 1.5, { torto: 0.03, lascas: 1, tamanhoLasca: 1.2 }) : chapa(s, w - 0.012, 0.045, (rampa / n) * 1.5, 0.018), [px, py, pz], [lado * (angEm(u) - 0.055), torta, rola(u, f)]))
           }
         }
-        if (partes.length) o.por('telha', ordem + 0.6 + i * 0.55 + ((x + L / 2) / L) * 0.4, partes, tomBase * s.entre(palha ? 0.86 : 0.78, 1.16))
+        if (partes.length) o.por('telha', ordem + 0.6 + i * 0.55 + ((x + L / 2) / L) * 0.4, partes, tomBase * s.entre(palha ? 0.86 : 0.78, 1.16), { parte: 'telha' })
         x = b
       }
     }
@@ -104,13 +104,13 @@ function telhado(o, { L, D, yr, ang, ordem, ov = 0.32, be = 0.38, vaos = Math.ma
     for (let x = -L / 2 - ov; x < L / 2 + ov - 0.05;) {
       const w = Math.min(s.entre(0.5, 0.8), L / 2 + ov - x), m = Math.max(1, Math.round(w / 0.17)), partes = []
       for (let k = 0; k < m; k++) { const u = x + ((k + 0.5) * w) / m, r = (w / m) * 0.7, y = yr - baixa(u) + 0.235 + s.mais(0.015); for (const lado of [1, -1]) partes.push(seguir([[u, y, -lado * 0.03], em(lado, u, 0.08, 0.205), em(lado, u, 0.2 + s.mais(0.025), 0.165)], [[-r, 0], [-r * 0.6, -0.06], [r * 0.6, -0.06], [r, 0], [r * 0.5, 0.06], [-r * 0.5, 0.06]])) }
-      o.por('telha', fim, partes, tomBase * s.entre(0.98, 1.16))
+      o.por('telha', fim, partes, tomBase * s.entre(0.98, 1.16), { parte: 'telha' })
       x += w
     }
-    for (const lado of [1, -1]) o.por('viga', fim + 0.2, [seguir(Array.from({ length: 7 }, (_, i) => em(lado, (i / 6 - 0.5) * (L + ov * 1.7), 0.14, 0.255 + s.mais(0.008))), [[-0.018, -0.018], [0.018, -0.018], [0.018, 0.018], [-0.018, 0.018]])], ESCURA)
+    for (const lado of [1, -1]) o.por('viga', fim + 0.2, [seguir(Array.from({ length: 7 }, (_, i) => em(lado, (i / 6 - 0.5) * (L + ov * 1.7), 0.14, 0.255 + s.mais(0.008))), [[-0.018, -0.018], [0.018, -0.018], [0.018, 0.018], [-0.018, 0.018]])], ESCURA, { parte: 'telha' })
   } else for (let x = -L / 2 - ov; x < L / 2 + ov - 0.05;) {
     const w = Math.min(canal ? s.entre(0.36, 0.44) : s.entre(0.5, 0.85), L / 2 + ov - x), u = x + w / 2, y = yr - baixa(u) + 0.075
-    o.por('telha', fim, [canal ? seguir([[x - 0.02, yr - baixa(x) + 0.09, 0], [x + w + 0.02, yr - baixa(x + w) + 0.1, 0]], [[-0.17, -0.05], [0.17, -0.05], [0.13, 0.05], [0.05, 0.1], [-0.05, 0.1], [-0.13, 0.05]]) : mover(pedra(s, w + 0.02, 0.13, 0.3, { gasto: 0.3, lascas: 0, torto: 0.03 }), [u, y, 0], [0, 0, rola(u, 0)])], tomBase * s.entre(0.92, 1.12))
+    o.por('telha', fim, [canal ? seguir([[x - 0.02, yr - baixa(x) + 0.09, 0], [x + w + 0.02, yr - baixa(x + w) + 0.1, 0]], [[-0.17, -0.05], [0.17, -0.05], [0.13, 0.05], [0.05, 0.1], [-0.05, 0.1], [-0.13, 0.05]]) : mover(pedra(s, w + 0.02, 0.13, 0.3, { gasto: 0.3, lascas: 0, torto: 0.03 }), [u, y, 0], [0, 0, rola(u, 0)])], tomBase * s.entre(0.92, 1.12), { parte: 'telha' })
     x += w
   }
   return fim + 0.3
@@ -144,19 +144,19 @@ function chamine(o, x, z, base, topo) {
   let y = base, i = 0
   while (y < topo) {
     const h = s.entre(0.26, 0.34)
-    o.por('bloco', 2 + i, [mover(pedra(s, 0.66 + s.mais(0.04), h + 0.015, 0.6 + s.mais(0.04), { gasto: 0.09, lascas: 1, tamanhoLasca: 0.25 }), [x, y + h / 2, z], [0, s.mais(0.05), 0])], s.entre(0.86, 1.04))
+    o.por('bloco', 2 + i, [mover(pedra(s, 0.66 + s.mais(0.04), h + 0.015, 0.6 + s.mais(0.04), { gasto: 0.09, lascas: 1, tamanhoLasca: 0.25 }), [x, y + h / 2, z], [0, s.mais(0.05), 0])], s.entre(0.86, 1.04), { parte: 'chamine' })
     y += h
     i++
   }
-  o.por('talhada', 2.5 + i, [mover(pedra(s, 0.86, 0.13, 0.8, { gasto: 0.2, lascas: 0 }), [x, y + 0.06, z])], 1)
-  o.por('vaso', 3 + i, [torneado([[0, 0], [0.15, 0], [0.13, 0.3], [0.16, 0.34], [0.1, 0.34], [0.09, 0.1]]).map((f) => f.map((p) => [p[0] + x, p[1] + y + 0.12, p[2] + z]))], 0.42, { liso: true })
+  o.por('talhada', 2.5 + i, [mover(pedra(s, 0.86, 0.13, 0.8, { gasto: 0.2, lascas: 0 }), [x, y + 0.06, z])], 1, { parte: 'chamine' })
+  o.por('vaso', 3 + i, [torneado([[0, 0], [0.15, 0], [0.13, 0.3], [0.16, 0.34], [0.1, 0.34], [0.09, 0.1]]).map((f) => f.map((p) => [p[0] + x, p[1] + y + 0.12, p[2] + z]))], 0.42, { liso: true, parte: 'chamine' })
 }
 
 function soleira(o, L, D, base) {
   const { s } = o
   for (let x = -L / 2 - 0.12; x < L / 2 + 0.1;) {
     const w = Math.min(s.entre(1, 1.8), L / 2 + 0.12 - x)
-    o.por('talhada', 0.6 + (x / L) * 0.3, [mover(pedra(s, w + 0.02, base, D + 0.24, { gasto: 0.12, lascas: 1, tamanhoLasca: 0.3, torto: 0.02 }), [x + w / 2, base / 2, 0])], s.entre(0.92, 1.02))
+    o.por('talhada', 0.6 + (x / L) * 0.3, [mover(pedra(s, w + 0.02, base, D + 0.24, { gasto: 0.12, lascas: 1, tamanhoLasca: 0.3, torto: 0.02 }), [x + w / 2, base / 2, 0])], s.entre(0.92, 1.02), { parte: 'fundacao' })
     x += w
   }
 }
@@ -167,8 +167,8 @@ function porta(o, caixa, lado, u, base, larg, alto, ordem, recuo = -0.2) {
   for (let i = 0; i < n; i++) partes.push(naFace(s, caixa, lado, u - larg / 2 + (i + 0.5) * (larg / n), base + alto / 2, larg / n - 0.015, alto, 0.06, recuo))
   for (const y of [0.25, 0.75]) partes.push(naFace(s, caixa, lado, u, base + alto * y, larg - 0.05, 0.09, 0.05, recuo + 0.05))
   partes.push(tingir(naFace(s, caixa, lado, u + larg * 0.34, base + alto * 0.48, 0.05, 0.12, 0.05, recuo + 0.06), 'ferro'))
-  o.por('viga', ordem, partes, MADEIRA * 0.9, o.paleta.tinta ? { cor: o.paleta.tinta } : {})
-  o.por('talhada', 0.95, [naFace(s, caixa, lado, u, base / 2, larg + 0.35, base, 0.42, 0.3, 0, { torto: 0.03, lascas: 1 })], 1)
+  o.por('viga', ordem, partes, MADEIRA * 0.9, { parte: 'esquadria', ...(o.paleta.tinta ? { cor: o.paleta.tinta } : {}) })
+  o.por('talhada', 0.95, [naFace(s, caixa, lado, u, base / 2, larg + 0.35, base, 0.42, 0.3, 0, { torto: 0.03, lascas: 1 })], 1, { parte: 'fundacao' })
 }
 
 const venezianas = (o, caixa, lado, u, y, w, h, ordem) => {
@@ -181,26 +181,26 @@ function enxaimel(o, { L, D, y0, h, ordem, yr, ang, sacada = null }) {
   const caixa = { L, D }, planos = duasAguas(yr - 0.02, ang)
   for (const lado of [0, 1, 2, 3]) {
     const comp = lado % 2 ? D : L, n = Math.max(3, Math.round(comp / 1.05)), vao = comp / n
-    o.por('viga', ordem, [naFace(s, caixa, lado, 0, y0 + 0.07, comp + 0.08, 0.15, 0.17, -0.06)], ESCURA)
-    for (let i = 0; i <= n; i++) o.por('viga', ordem + 0.4 + i * 0.03, [naFace(s, caixa, lado, -comp / 2 + i * vao + (i === 0 ? 0.06 : i === n ? -0.06 : 0), y0 + h / 2, 0.13 * s.entre(0.88, 1.18), h, 0.16, -0.06, i && i < n ? s.mais(0.014) : 0, { torto: 0.02 })], ESCURA * s.entre(0.9, 1.15))
+    o.por('viga', ordem, [naFace(s, caixa, lado, 0, y0 + 0.07, comp + 0.08, 0.15, 0.17, -0.06)], ESCURA, { parte: 'esqueleto' })
+    for (let i = 0; i <= n; i++) o.por('viga', ordem + 0.4 + i * 0.03, [naFace(s, caixa, lado, -comp / 2 + i * vao + (i === 0 ? 0.06 : i === n ? -0.06 : 0), y0 + h / 2, 0.13 * s.entre(0.88, 1.18), h, 0.16, -0.06, i && i < n ? s.mais(0.014) : 0, { torto: 0.02 })], ESCURA * s.entre(0.9, 1.15), { parte: 'esqueleto' })
     for (let i = 0; i < n; i++) {
       const u = -comp / 2 + (i + 0.5) * vao
-      o.por('painel', ordem + 1 + i * 0.05, [naFace(s, caixa, lado, u, y0 + h / 2, vao - 0.08, h - 0.1, 0.12, -0.08)], REBOCO * s.entre(0.95, 1.04))
+      o.por('painel', ordem + 1 + i * 0.05, [naFace(s, caixa, lado, u, y0 + h / 2, vao - 0.08, h - 0.1, 0.12, -0.08)], REBOCO * s.entre(0.95, 1.04), { parte: 'enchimento' })
       if (i % 2 === (lado % 2 ? 1 : 0) && lado !== 2) {
         // The bay behind the balcony gets a tall glazed door.
         const alta = lado === 0 && i === sacada, w = Math.min(alta ? 0.66 : 0.5, vao * 0.62), a = alta ? h - 0.46 : 0.62, y = alta ? y0 + 0.17 + a / 2 : y0 + h * 0.56
-        o.por('viga', ordem + 1.6, [naFace(s, caixa, lado, u, y, w, a, 0.04, 0.0)], 1, VIDRO)
+        o.por('viga', ordem + 1.6, [naFace(s, caixa, lado, u, y, w, a, 0.04, 0.0)], 1, { ...VIDRO, parte: 'esquadria' })
         o.por('viga', ordem + 1.7, [
           ...[-1, 1].map((k) => naFace(s, caixa, lado, u, y + k * (a / 2 + 0.03), w + 0.16, 0.07, 0.1, 0.02)),
           ...[-1, 1].map((k) => naFace(s, caixa, lado, u + k * (w / 2 + 0.03), y, 0.07, a, 0.1, 0.02)),
           naFace(s, caixa, lado, u, y, 0.035, a, 0.05, 0.02), naFace(s, caixa, lado, u, y + 0.08, w, 0.03, 0.05, 0.02),
-        ], ESCURA)
+        ], ESCURA, { parte: 'esquadria' })
       } else if (i === 0 || i === n - 1 || s.chance(0.35)) {
         const k = i < n / 2 ? 1 : -1, al = h - 0.25, comprido = Math.hypot(vao - 0.1, al)
-        o.por('viga', ordem + 1.5, [naFace(s, caixa, lado, u, y0 + h / 2, comprido, 0.1 * s.entre(0.85, 1.2), 0.05, 0.0, s.mais(0.03) + k * Math.atan2(al, vao - 0.1))], ESCURA)
+        o.por('viga', ordem + 1.5, [naFace(s, caixa, lado, u, y0 + h / 2, comprido, 0.1 * s.entre(0.85, 1.2), 0.05, 0.0, s.mais(0.03) + k * Math.atan2(al, vao - 0.1))], ESCURA, { parte: 'esqueleto' })
       }
     }
-    o.por('viga', ordem + 1.9, [naFace(s, caixa, lado, 0, y0 + h - 0.07, comp + 0.08, 0.15, 0.17, -0.05)], ESCURA)
+    o.por('viga', ordem + 1.9, [naFace(s, caixa, lado, 0, y0 + h - 0.07, comp + 0.08, 0.15, 0.17, -0.05)], ESCURA, { parte: 'esqueleto' })
     if (lado % 2) empena(o, { L, D, y0: y0 + h, ordem: ordem + 2.2, yr, planos, lados: [lado] })
   }
   return ordem + 3
@@ -213,11 +213,11 @@ function empena(o, { L, D, y0, ordem, yr, planos, lados = [1, 3], tabuas = false
     const n = tabuas ? Math.round(D / 0.3) : Math.max(4, 2 * Math.round(D / 2.1)), vao = D / n
     for (let i = 0; i < n; i++) {
       const u = -D / 2 + (i + 0.5) * vao
-      o.por(tabuas ? 'viga' : 'painel', ordem + i * 0.05, [aparar(naFace(s, caixa, lado, u, y0 + H / 2, vao - (tabuas ? 0.02 : 0.06), H, tabuas ? 0.07 : 0.12, -0.08), planos)], (tabuas ? MADEIRA * 1.15 : REBOCO) * s.entre(0.92, 1.05))
+      o.por(tabuas ? 'viga' : 'painel', ordem + i * 0.05, [aparar(naFace(s, caixa, lado, u, y0 + H / 2, vao - (tabuas ? 0.02 : 0.06), H, tabuas ? 0.07 : 0.12, -0.08), planos)], (tabuas ? MADEIRA * 1.15 : REBOCO) * s.entre(0.92, 1.05), { parte: tabuas ? 'esqueleto' : 'enchimento' })
     }
     if (tabuas) continue
-    for (let i = 1; i < n; i++) o.por('viga', ordem + 0.4, [aparar(naFace(s, caixa, lado, -D / 2 + i * vao, y0 + H / 2, 0.12, H, 0.16, -0.06), planos)], ESCURA)
-    o.por('viga', ordem + 0.6, [aparar(naFace(s, caixa, lado, 0, y0 + H * 0.45, D, 0.12, 0.17, -0.05), planos)], ESCURA)
+    for (let i = 1; i < n; i++) o.por('viga', ordem + 0.4, [aparar(naFace(s, caixa, lado, -D / 2 + i * vao, y0 + H / 2, 0.12, H, 0.16, -0.06), planos)], ESCURA, { parte: 'esqueleto' })
+    o.por('viga', ordem + 0.6, [aparar(naFace(s, caixa, lado, 0, y0 + H * 0.45, D, 0.12, 0.17, -0.05), planos)], ESCURA, { parte: 'esqueleto' })
   }
 }
 
@@ -229,7 +229,7 @@ export function casa(o, { L, D, terreo = 2.2, andar = 0, inclina = 1.1, empenaPe
   const planos = duasAguas(yr - 0.02, ang)
   soleira(o, L, D, base)
   const nTab = Math.round((D - 0.7) / 0.5)
-  for (let i = 0; i < nTab; i++) o.por('viga', 1.4 + i * 0.05, [mover(placa(s, L - 0.7, 0.05, 0.48), [0, base + 0.03, -D / 2 + 0.35 + (i + 0.5) * ((D - 0.7) / nTab)])], MADEIRA * s.entre(0.9, 1.15))
+  for (let i = 0; i < nTab; i++) o.por('viga', 1.4 + i * 0.05, [mover(placa(s, L - 0.7, 0.05, 0.48), [0, base + 0.03, -D / 2 + 0.35 + (i + 0.5) * ((D - 0.7) / nTab)])], MADEIRA * s.entre(0.9, 1.15), { parte: 'piso' })
 
   // One bay for the door, windows in the others; the workshop side has none.
   const nb = Math.max(L < 3.5 ? 2 : 3, Math.round(L / 1.35)), vao = L / nb, daPorta = Math.min(nb - 1, Math.floor(portaEm * nb))
@@ -248,7 +248,7 @@ export function casa(o, { L, D, terreo = 2.2, andar = 0, inclina = 1.1, empenaPe
   const caixa = { L, D }, uPorta = -L / 2 + (daPorta + 0.5) * vao, dePe = ordem
   porta(o, caixa, 0, uPorta, base, 0.88, 1.72, ordem + 0.2)
   for (const [lado, u] of janelas) {
-    o.por('viga', ordem + 0.3, [tingir(naFace(s, caixa, lado, u, base + 1.28, larg + 0.02, 0.68, 0.03, -0.22), VIDRO.mat, VIDRO.cor), naFace(s, caixa, lado, u, base + 1.28, 0.04, 0.68, 0.05, -0.2), naFace(s, caixa, lado, u, base + 1.3, larg, 0.035, 0.05, -0.2)], MADEIRA)
+    o.por('viga', ordem + 0.3, [tingir(naFace(s, caixa, lado, u, base + 1.28, larg + 0.02, 0.68, 0.03, -0.22), VIDRO.mat, VIDRO.cor), naFace(s, caixa, lado, u, base + 1.28, 0.04, 0.68, 0.05, -0.2), naFace(s, caixa, lado, u, base + 1.3, larg, 0.035, 0.05, -0.2)], MADEIRA, { parte: 'esquadria' })
     venezianas(o, caixa, lado, u, base + 1.28, larg, 0.68, ordem + 0.4)
   }
   // Flowers under some of the front windows, a sign by the door and the workshop at the side.
@@ -260,17 +260,17 @@ export function casa(o, { L, D, terreo = 2.2, andar = 0, inclina = 1.1, empenaPe
 
   // Wall plates: the roof timbers and the gable stand on these, not on single stones.
   if (!andar) {
-    for (const k of [-1, 1]) o.por('viga', ordem - 0.1, [mover(placa(s, L, 0.12, 0.2), [0, yBeiral - 0.05, k * (D / 2 - 0.17)])], ESCURA)
-    if (!empenaPedra) for (const k of [-1, 1]) o.por('viga', ordem - 0.1, [mover(placa(s, 0.2, 0.12, D), [k * (L / 2 - 0.17), yBeiral - 0.05, 0])], ESCURA)
+    for (const k of [-1, 1]) o.por('viga', ordem - 0.1, [mover(placa(s, L, 0.12, 0.2), [0, yBeiral - 0.05, k * (D / 2 - 0.17)])], ESCURA, { parte: 'frechal' })
+    if (!empenaPedra) for (const k of [-1, 1]) o.por('viga', ordem - 0.1, [mover(placa(s, 0.2, 0.12, D), [k * (L / 2 - 0.17), yBeiral - 0.05, 0])], ESCURA, { parte: 'frechal' })
   }
 
   if (andar) {
     const y = base + terreo
-    for (const k of [-1, 1]) o.por('viga', ordem, [mover(placa(s, LL, 0.14, 0.18), [0, y + 0.06, k * (D / 2 - 0.17)])], ESCURA)
+    for (const k of [-1, 1]) o.por('viga', ordem, [mover(placa(s, LL, 0.14, 0.18), [0, y + 0.06, k * (D / 2 - 0.17)])], ESCURA, { parte: 'vigamento' })
     // The balcony hangs from a window bay, away from the front door and clear of the corners.
     const n = Math.round(LL / 0.7), nv = Math.max(3, Math.round(LL / 1.05)), livres = Array.from({ length: nv }, (_, i) => i).filter((i) => i % 2 === 0 && i > 0 && i < nv - 1), longe = (i) => Math.abs(-LL / 2 + (i + 0.5) * (LL / nv) - uPorta)
     const vaoDaSacada = sacada ? (livres.length ? livres : [0]).sort((a, b) => longe(b) - longe(a))[0] : null
-    for (let i = 0; i <= n; i++) o.por('viga', ordem + 0.2 + i * 0.03, [mover(placa(s, 0.13, 0.15, DD), [-LL / 2 + 0.07 + (i / n) * (LL - 0.14), y + 0.2, 0])], ESCURA * s.entre(0.9, 1.2))
+    for (let i = 0; i <= n; i++) o.por('viga', ordem + 0.2 + i * 0.03, [mover(placa(s, 0.13, 0.15, DD), [-LL / 2 + 0.07 + (i / n) * (LL - 0.14), y + 0.2, 0])], ESCURA * s.entre(0.9, 1.2), { parte: 'vigamento' })
     ordem = enxaimel(o, { L: LL, D: DD, y0: y + 0.27, h: andar, ordem: ordem + 0.8, yr, ang, sacada: vaoDaSacada })
     if (sacada) varanda(o, { x: -LL / 2 + (vaoDaSacada + 0.5) * (LL / nv), y: y + 0.27, z: DD / 2, larg: 1.45, ordem: ordem + 0.2, flores })
   } else if (!empenaPedra) {

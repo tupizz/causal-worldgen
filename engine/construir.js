@@ -5,7 +5,7 @@ import { gerarTorre } from '../gerador/torre.js'
 import * as obras from '../gerador/obras.js'
 import { OFICIOS } from '../gerador/oficios.js'
 import { PEDRAS, REBOCOS, MADEIRAS } from '../gerador/materiais.js'
-import { paraFora } from './povo.js'
+import { paraFora, portaDoCampo } from './povo.js'
 
 const TELHADO = { palha: 0xcfae6c, telha: 0xc07a55, ardosia: 0x77838d }
 const variar = (s, hex, k = 0.05) => { const l = 1 + s.mais(k), q = s.mais(k * 0.5); return [16, 8, 0].reduce((v, d, i) => v | (Math.min(255, Math.round(((hex >> d) & 255) * (l + (i ? -q : q)))) << d), 0) }
@@ -60,7 +60,7 @@ const PERTO = {
   },
   // Around a field: loose stones where the ground gives them, wood where the forest is near. Both follow the slope.
   campo(o, t, s, { chao }) {
-    const u = t.L / 2, v = t.D / 2, lados = [[-u, v, u, v], [u, v, u, -v], [u, -v, -u, -v], [-u, -v, -u, v]], porta = s.inteiro(0, 1) * 2
+    const u = t.L / 2, v = t.D / 2, lados = [[-u, v, u, v], [u, v, u, -v], [u, -v, -u, -v], [-u, -v, -u, v]], porta = (s.r(), portaDoCampo(t) > 0 ? 0 : 2)
     lados.forEach(([a, b, c, d], l) => {
       const comp = Math.hypot(c - a, d - b), giro = Math.atan2(-(d - b), c - a), em = (q) => { const x = a + ((c - a) * q) / comp, z = b + ((d - b) * q) / comp; return [x, chao(x, z), z] }, vao = [comp * 0.5 - 0.7, comp * 0.5 + 0.7]
       if (t.muro) {
