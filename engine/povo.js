@@ -3,6 +3,8 @@ import { sorteioEm, degrau, limitar, peso } from './nucleo.js'
 import { NO } from './terra.js'
 
 export const VILA = 230
+// Houses a village still has room for, raised one after the other while somebody watches.
+export const FUTUROS = 6
 const NOMES = [['Vale', 'Ribeira', 'Monte', 'Fonte', 'Aldeia', 'Souto', 'Lapa', 'Vila', 'Casal', 'Outeiro'], ['do Moinho', 'dos Frades', 'do Sino', 'da Cruz', 'do Lobo', 'da Pedra', 'das Hortas', 'do Ferreiro', 'da Figueira', 'das Cabras', 'do Trigo', 'da Névoa', 'de Cima', 'da Rainha']]
 export const metros = (d) => `${Math.max(1, Math.round(d))} m`
 
@@ -374,8 +376,48 @@ export function criarPovo({ semente, ajustes, camada, terra, regras }) {
     }
     for (const regra of regras) regra.depois?.(contexto)
     for (const t of lotes) t.porque = regras.find((r) => r.nome === t.regra).porque(t, contexto)
-    return { v, lotes, acessos, alcance: R.alcance, entradas: R.entradas }
+    const futuros = crescimento(contexto, todas, cabe, medir, acessos)
+    return { v, lotes, futuros, acessos, alcance: R.alcance, entradas: R.entradas }
   })
+
+  // --- the next houses: the rule that made the village goes on looking, a little further along the same streets ---
+  // They come from a drawing of their own, so asking for them never moves what already stands.
+  function crescimento(contexto, todas, cabe, medir, acessos) {
+    const casa = regras.find((r) => r.nome === 'casa'), { v, lotes, alcance } = contexto
+    if (!casa?.destinar) return []
+    const s = sorteioEm(semente, 25, v.i, v.j), feitos = lotes.length, futuros = []
+    // Never into the reach of the village next door, nor over a watchtower.
+    const vizinha = Math.min(999, ...vilasPerto(v.i, v.j, 2).filter((o) => o.id !== v.id).map((o) => Math.hypot(o.x - v.x, o.z - v.z)))
+    const torres = []
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const m = marcos.em(Math.floor(v.x / MARCO) + a, Math.floor(v.z / MARCO) + b); if (m) torres.push(m) }
+    const passos = todas.flatMap((q) => aoLongo(q.pts, 1.3).filter((p) => p.s > v.r + 2.2 && p.s < alcance + 30 && Math.hypot(p.x - v.x, p.z - v.z) < Math.min(alcance + 24, vizinha * 0.45)).map((p) => [q, p]))
+    const lugares = passos.flatMap(([q, p]) => [-1, 1].flatMap((k) => [casa.recuo, casa.recuo + 3.4].map((recuo) => ({ rua: q, s: p.s, giro: Math.atan2(k * p.dir[1], -k * p.dir[0]), de: [p.x - k * p.dir[1] * (q.larg / 2 + recuo), p.z + k * p.dir[0] * (q.larg / 2 + recuo)], n: [-k * p.dir[1], k * p.dir[0]], recuo }))))
+    for (let n = 0; n < FUTUROS && v.casas + n < 24; n++) {
+      let melhor = null
+      for (const l of lugares) {
+        const [L, D] = casa.tamanho(contexto, v.casas + n, l), t = { ...l, L, D, x: l.de[0] + l.n[0] * (D / 2), z: l.de[1] + l.n[1] * (D / 2) }
+        const previa = -Math.max(0, t.s - v.r) * 0.09 - (l.recuo - casa.recuo) * 0.2
+        if (melhor && previa + 0.4 < melhor.nota) continue
+        // Room to walk all around while it goes up.
+        if (torres.some((m) => Math.hypot(m.x - t.x, m.z - t.z) < (L + D) / 2 + 5) || !cabe(t, { folga: 1.7, desnivel: casa.desnivel })) continue
+        medir(t)
+        const nota = previa + casa.nota(t, contexto)
+        if (nota > (melhor?.nota ?? -Infinity)) melhor = { nota, t }
+      }
+      if (!melhor) break
+      const t = melhor.t
+      Object.assign(t, { regra: 'casa', tipo: 'casa', nome: 'Casa', futuro: n + 1, folga: 1.7, nivela: true, vila: v, ordem: feitos + n, id: `${v.id}/f${n}`, semente: Math.floor(s.r() * 1e9), casa: null })
+      t.casa = casa.porte(contexto, v.casas + n)
+      t.y = limitar(solo2(t.de[0], t.de[1]), t.alt - 0.8, t.alt + 0.8)
+      casa.destinar(t, contexto)
+      t.porque = [t.motivo ?? `Os moradores de ${v.nome} a levantaram para a família que cresceu, no lote livre mais perto da praça.`, ...casa.porque(t, contexto).slice(1)]
+      const [ax, az] = paraFora(t, 0, t.D / 2 + 0.3), alvo = passos.map(([, p]) => [Math.hypot(p.x - ax, p.z - az), p]).sort((a, b) => a[0] - b[0])[0]
+      if (alvo && alvo[0] < 30) acessos.push([[ax, az], [(ax + alvo[1].x) / 2 + s.mais(0.5), (az + alvo[1].z) / 2 + s.mais(0.5)], [alvo[1].x, alvo[1].z]])
+      lotes.push(t); futuros.push(t)
+    }
+    lotes.length = feitos
+    return futuros
+  }
 
   // --- old things far from the villages: a watchtower on the hill that saw the road ---
   const MARCO = 190
@@ -404,7 +446,7 @@ export function criarPovo({ semente, ajustes, camada, terra, regras }) {
     for (const v of vilasPerto(Math.floor(x / VILA), Math.floor(z / VILA), 1)) {
       if (Math.hypot(v.x - x, v.z - z) > 150) continue
       const p = planta.em(v.i, v.j)
-      for (const t of p.lotes) if (distancia(t, x, z) < alcance) r.push(t)
+      for (const t of [...p.lotes, ...p.futuros]) if (distancia(t, x, z) < alcance) r.push(t)
       for (const a of p.acessos) if (a.some(([u, w]) => Math.hypot(u - x, w - z) < alcance + 14)) acessos.push(a)
     }
     const a = Math.floor(x / MARCO), b = Math.floor(z / MARCO)
@@ -413,20 +455,20 @@ export function criarPovo({ semente, ajustes, camada, terra, regras }) {
   })
 
   // --- the final ground: terraces under the houses ---
-  // T: distance to the nearest building lot and to the nearest field
-  const T = { lote: 99, oLote: null, campo: 99, oCampo: null, acesso: 99 }
+  // T: distance to the nearest building lot, to the nearest field and to the nearest lot still to be built on
+  const T = { lote: 99, oLote: null, campo: 99, oCampo: null, futuro: 99, oFuturo: null, acesso: 99 }
   let li = NaN, lj = NaN, ll = null
   const solo = (x, z) => {
     const i = Math.floor(x / NO), j = Math.floor(z / NO)
     if (i !== li || j !== lj) { ll = lotesPerto.em(i, j); li = i; lj = j }
     const h = solo2(x, z)
-    T.lote = T.campo = T.acesso = 99; T.oLote = T.oCampo = null
+    T.lote = T.campo = T.futuro = T.acesso = 99; T.oLote = T.oCampo = T.oFuturo = null
     if (!ll.lotes.length && !ll.acessos.length) return h
     let soma = 0, W = 0, B = 0
     const livre = degrau(0.05, 0.9, P.rio) * degrau(-0.1, 0.7, V.via)
     for (const t of ll.lotes) {
       const d = distancia(t, x, z)
-      if (t.campo) { if (d < T.campo) { T.campo = d; T.oCampo = t } } else if (d < T.lote) { T.lote = d; T.oLote = t }
+      if (t.futuro) { if (d < T.futuro) { T.futuro = d; T.oFuturo = t } } else if (t.campo) { if (d < T.campo) { T.campo = d; T.oCampo = t } } else if (d < T.lote) { T.lote = d; T.oLote = t }
       if (!t.nivela || d > 6) continue
       const b = (1 - degrau(0.3, 1.2 + 1.35 * Math.abs(h - t.y), d)) * (d < 0 ? degrau(0.05, 0.9, P.rio) : livre)
       if (b <= 0) continue

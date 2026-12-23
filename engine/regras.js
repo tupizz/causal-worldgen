@@ -37,6 +37,13 @@ const DONOS = {
   apicultora: (t, c) => { const p = perto(c, t, (o) => ['flores', 'pomar'].includes(o.cultura)); return p ? [1.9 - p[0] * 0.025, `As abelhas trabalham no ${p[1].nome.toLowerCase()}, a ${metros(p[0])}.`] : null },
 }
 
+function cobrir(t, c) {
+  const palha = t.casa.porte === 'baixa' && perto(c, t, (o) => o.cultura === 'trigo'), barro = t.agua && t.agua.d < 60 && t.serra < 0.35
+  if (palha) { t.telhado = 'palha'; t.cobre = `O telhado é de palha: sobra do trigo colhido a ${metros(palha[0])}.` }
+  else if (['granito', 'xisto'].includes(t.rocha) || !barro) { t.telhado = 'ardosia'; t.cobre = 'O telhado é de ardósia, pedra que abre em placas.' }
+  else { t.telhado = 'telha'; t.cobre = 'O telhado é de telha: há barro na beira da água.' }
+}
+
 const porteDe = (c, n) => (c.portes ??= Array.from({ length: 24 }, (_, k) => { const h = (q) => misturar(c.v.i * 91 + c.v.j, k, q) / 4294967296, alta = k < 3 && c.v.casas > 6, baixa = k > c.v.casas * 0.55; return { porte: alta ? 'alta' : baixa ? 'baixa' : 'media', L: alta ? 5.4 + h(1) * 0.6 : baixa ? 4.8 + h(1) * 0.7 : 5.2 + h(1) * 0.8, D: alta ? 3.6 + h(2) * 0.5 : 3.3 + h(2) * 0.6, andar: alta ? 1.8 + h(3) * 0.3 : !baixa && h(3) < 0.5 ? 1.7 : 0 } }))[n]
 
 export const REGRAS = [
@@ -76,6 +83,7 @@ export const REGRAS = [
     previa: (t, c) => -Math.max(0, t.s - c.v.r) * 0.09, teto: 0.4,
     nota: (t) => -t.desnivel * 0.45 - (t.agua && t.agua.d < 4 ? 0.8 : 0),
     planejar(t, c, n) { t.casa = porteDe(c, n); t.nome = 'Casa' },
+    porte: porteDe,
     // Trades are handed out once everything else stands, best match first.
     depois(c) {
       const casas = c.lotes.filter((t) => t.tipo === 'casa'), pares = []
@@ -83,12 +91,13 @@ export const REGRAS = [
       pares.sort((a, b) => b[0] - a[0])
       const vagos = Math.max(2, Math.round(casas.length * 0.75)), usados = new Set()
       for (const [, k, t, motivo] of pares) { if (t.oficio || usados.has(k) || usados.size >= vagos) continue; t.oficio = k; t.motivo = motivo; t.nome = OFICIOS[k].nome; usados.add(k) }
-      for (const t of casas) {
-        const palha = t.casa.porte === 'baixa' && perto(c, t, (o) => o.cultura === 'trigo'), barro = t.agua && t.agua.d < 60 && t.serra < 0.35
-        if (palha) { t.telhado = 'palha'; t.cobre = `O telhado é de palha: sobra do trigo colhido a ${metros(palha[0])}.` }
-        else if (['granito', 'xisto'].includes(t.rocha) || !barro) { t.telhado = 'ardosia'; t.cobre = 'O telhado é de ardósia, pedra que abre em placas.' }
-        else { t.telhado = 'telha'; t.cobre = 'O telhado é de telha: há barro na beira da água.' }
-      }
+      for (const t of casas) cobrir(t, c)
+    },
+    // A house raised later, one at a time: whichever free trade would want it most, and the roof the land around it gives.
+    destinar(t, c) {
+      const usados = new Set(c.lotes.map((o) => o.oficio)), quer = Object.entries(DONOS).filter(([k]) => !usados.has(k)).map(([k, f]) => [f(t, c), k]).filter(([q]) => q && q[0] > 0.35).sort((a, b) => b[0][0] - a[0][0])[0]
+      if (quer) { t.oficio = quer[1]; t.motivo = quer[0][1]; t.nome = OFICIOS[quer[1]].nome }
+      cobrir(t, c)
     },
     porque: (t) => [t.motivo ?? (t.rua.tipo === 'estrada' ? `Dá de frente para a estrada que vai a ${t.rua.destino.nome}.` : 'Dá de frente para a viela, que acompanha o morro sem subir.'), `As paredes são de ${PEDRA[t.rocha]}, a pedra deste chão.`, t.cobre],
   },

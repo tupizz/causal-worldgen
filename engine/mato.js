@@ -18,7 +18,7 @@ export function criarMato({ semente, ajustes, terra, povo }) {
     const h = solo(x, z), agua = Math.min(P.rio, P.lago), via = V.via, lote = T.lote, campo = T.campo
     // Above the tree line only stones stand in the snow.
     if (h > 29 && sorte < (h > 35 ? 1 : (h - 29) / 6) && !(pedra > 0.05 && r(i, j, 39) < 0.25)) return null
-    if (h < 0.7 || agua < 0.5 || via < 1.1 || campo < 0.6 || lote < (T.oLote?.livre ?? 1.3) || T.acesso < 0.6) return null
+    if (h < 0.7 || agua < 0.5 || via < 1.1 || campo < 0.6 || lote < (T.oLote?.livre ?? 1.3) || T.futuro < 1.6 || T.acesso < 0.6) return null
     const beira = agua < 3.4 ? 0.3 * (1 - limpo * 0.5) : 0, q = r(i, j, 34), k = (0.8 + 0.5 * r(i, j, 35)) * (1 + 0.16 * b * (1 - limpo))
     let sp
     if (sorte < beira) sp = 'salgueiro'
@@ -57,7 +57,7 @@ export function criarMato({ semente, ajustes, terra, povo }) {
       const q = r(i, j, 43), w = r(i, j, 44)
       if (q > 0.62) continue
       const h = solo(x, z), rio = P.rio, lago = P.lago, serra = P.serra, via = V.via, lote = T.lote, campo = T.campo
-      if (via < 0.12 || lote < 0.18 || campo < 0.15 || T.acesso < 0.1) continue
+      if (via < 0.12 || lote < 0.18 || campo < 0.15 || T.futuro < 0.25 || T.acesso < 0.1) continue
       const por = (sp, k = 0.7 + 0.5 * w, y = h - 0.01) => saida.push({ sp, x, y, z, k, v: Math.floor(w * 97) })
       if (rio < 0 || lago < 0 || h < 0) {
         const nivel = rio < 0 ? P.nivel : lago < 0 ? P.oLago.nivel : 0, fundo = nivel - h
