@@ -29,13 +29,27 @@ mundo.vilas(x, z, 300).map(mundo.planta)   // vilas por perto e seus lotes
 ```
 
 - `nucleo.js`: sorteio pelo lugar e as camadas, calculadas só quando alguém pergunta.
-- `terra.js` (relevo, rios, lagos, clima, rocha), `povo.js` (vilas, estradas, pontes, lotes), `mato.js` (plantas), `gente.js` (quem vai aonde), `porque.js` (as explicações), `construir.js` (as peças de cada construção).
+- `terra.js` (relevo, rios, lagos, clima, rocha), `povo.js` (vilas, estradas, pontes, lotes), `mato.js` (plantas), `gente.js` (o dia de cada morador), `andar.js` (por onde se pode andar), `obra.js` (as etapas de uma obra), `crescer.js` (a vila que aumenta), `porque.js` (as explicações), `construir.js` (as peças de cada construção).
 - `regras.js`: o que uma vila pode ter, onde cada coisa gosta de ficar e por quê. Para ensinar algo novo ao motor, acrescente uma entrada ali.
 - `mundo/`: a página. O cálculo pesado roda em ajudantes separados (`oficina.js`), para a tela não travar.
 - Vista de longe: `mundo/retratos.js` fotografa cada construção pronta no ângulo da câmera e mostra a foto no lugar do modelo, com a distância de cada ponto guardada, para as árvores passarem na frente e atrás.
   `mundo/ar.js` põe a sombra das nuvens e a névoa do fundo, que crescem conforme a câmera sobe.
 - `node ferramentas/conferir-mundo.mjs 12 500` confere 12 mundos a partir do número 500: rios, pontes, estradas, casas, moradores e os números das explicações.
 - `node ferramentas/testar-mundo.mjs` usa a página como uma pessoa usaria, também em tamanho de celular. Com `longe` confere só a vista de longe e com `fluidez` mede os quadros por segundo.
+
+### Moradores e obras
+
+- Cada morador tem casa, ofício e um dia: sai, trabalha com o gesto do ofício, busca e leva coisas, para para conversar e descansa.
+  Toque nele para saber o que está fazendo agora e por quê.
+- A vila cresce nos lotes que a semente e `regras.js` reservam, até seis por vila.
+  Os moradores buscam madeira, pedra, barro, areia e palha onde existem, levam ao canteiro e constroem em 15 etapas, do lote marcado ao canteiro limpo.
+  Uma casa leva de 10 a 20 minutos, e a pronta ganha morador antes de a próxima começar.
+- Toque na obra para ver a etapa, o que falta, o que há no monte e quem trabalha nela.
+- Os dias e as obras são calculados pela semente e pelo relógio do mundo, então o mesmo endereço dá o mesmo resultado.
+  Só o tempo passado fica guardado, no próprio aparelho; se o navegador não deixar, a página começa do início.
+- O desenho está em `mundo/moradores.js` e `mundo/canteiros.js`, e os bonecos em `jogo/bonecos.js`.
+- `node ferramentas/testar-mundo.mjs obra` acompanha uma casa inteira subir na página, e `semGuardar` abre sem poder guardar nada.
+  O que pode dar errado nas obras está em `ferramentas/FALHAS-OBRA.md`.
 
 ## Vila inteira
 
@@ -58,7 +72,7 @@ Nada disso usa imagem pronta: toda textura é calculada.
 Você anda pelo mapa, as obras sobem quando você chega perto, os vizinhos ajudam por 20 segundos e os contratados ficam para sempre.
 
 - `jogo/simulacao.js` e `jogo/mapa.js` são as regras (ritmo, moedas, caminhos) e não dependem do Three.js. Os números para calibrar estão em `REGRAS`.
-- `jogo/jogo.js` desenha, `jogo/bonecos.js` são os moradores e construtores (cada um com altura, roupa, chapéu e ferramenta próprios) e `jogo/canteiro.js` são as pilhas de material, que diminuem conforme a obra sobe.
+- `jogo/jogo.js` desenha, `jogo/bonecos.js` são os moradores e construtores (corpo articulado, com roupa, rosto, cabelo, ferramenta e carga de cada ofício, em adultos, idosos e crianças) e `jogo/canteiro.js` são as pilhas de material, que diminuem conforme a obra sobe.
 - `node ferramentas/conferir-jogo.mjs 32` joga partidas inteiras sem tela e confere as regras a cada passo.
 - `node ferramentas/testar-jogo.mjs` joga a página com teclado, mouse e toque. Com `uso` roda só os passos e com `fluidez` só a medida de quadros por segundo; `testar-vila.mjs` aceita o mesmo.
 - `node ferramentas/video-jogo.mjs 3` grava uma partida.
