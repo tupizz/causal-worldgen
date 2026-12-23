@@ -91,13 +91,10 @@ function planejar() {
   for (const [k, p] of pedacos) if (p.r && p.grupo.visible !== agora.has(k)) { p.grupo.visible = agora.has(k); sombraVelha = true }
   visiveis = vistos.map((p) => pedacos.get(p.k)).filter((p) => p?.r)
   const t = performance.now(); for (const p of visiveis) p.usado = t
-  if (nivel < 2) for (const n of nomes.values()) if (!n.gente && Math.hypot(n.x - vista.x, n.z - vista.z) < vista.alt * Math.max(1.6, camera.aspecto) + 45) { n.gente = []; pedidos.unshift({ gente: n }) }
-  // Detailed buildings: those of the squares in sight. From afar they are only needed for their portraits.
-  const fonte = visiveis, vao = new Map()
   // The life of each village in sight, and the houses its people have begun.
   if (vista.alt < 90) for (const n of nomes.values()) if (Math.hypot(n.x - vista.x, n.z - vista.z) < vista.alt * Math.max(1.6, camera.aspecto) + 45 && moradores.pedir(n.id)) pedidos.unshift({ vida: n })
-  // Detailed buildings: those of the squares in sight, at the two nearer distances.
-  const fonte = nivel < 2 ? visiveis : quer < 2 ? lista.map((p) => pedacos.get(p.k)).filter((p) => p?.r) : [], vao = new Map()
+  // Detailed buildings: those of the squares in sight. From afar they are only needed for their portraits.
+  const fonte = visiveis, vao = new Map()
   for (const p of fonte) for (const o of p.r.obras) if (naTela(o)) vao.set(o.id, o)
   obrasVistas = [...vao.values()]
   for (const [id, o] of obras) { o.vista = vao.has(id); if (o.vista) o.usado = t }
@@ -381,7 +378,6 @@ let bocas = ''
 function fumegar() {
   const l = []
   if (uni.uCasas.value > 0.9) for (const o of obras.values()) if (o.malha && (o.malha.grupo.visible || o.com) && !o.roupa) for (const b of o.bocas) { const c = Math.cos(o.giro), k = Math.sin(o.giro); l.push({ obra: o.id, x: o.x + b[0] * c + b[2] * k, y: o.y + b[1], z: o.z + b[2] * c - b[0] * k }) }
-  if (uni.uCasas.value > 0.9 && nivel < 2) for (const o of obras.values()) if (o.malha?.grupo.visible && !o.roupa) for (const b of o.bocas) { const c = Math.cos(o.giro), k = Math.sin(o.giro); l.push({ obra: o.id, x: o.x + b[0] * c + b[2] * k, y: o.y + b[1], z: o.z + b[2] * c - b[0] * k }) }
   // New houses smoke once somebody has moved in.
   if (uni.uCasas.value > 0.9 && nivel < 2) for (const [chave, s] of canteiros.sitios) if (relogio.agora >= s.obra.t1) for (const b of s.bocas) { const o = s.obra.lote, c = Math.cos(o.giro), k = Math.sin(o.giro); l.push({ obra: chave, x: o.x + b[0] * c + b[2] * k, y: o.y + b[1], z: o.z + b[2] * c - b[0] * k }) }
   const c = l.map((b) => b.obra).join()
@@ -413,7 +409,6 @@ function quadro(agora) {
   if (modelos === FICHAS.length) figuras.virar(vista.giro)
   ar.respirar(vista)
   if (nivel === 2 || vista.alt > TROCA[1] * 0.75) vestirObras()
-  andar(uni.uTempo.value); fumegar()
   viver(dt); fumegar()
   if (iluminar() || sombraVelha) { renderer.shadowMap.needsUpdate = true; sombraVelha = false }
   renderer.render(cena, camera)
@@ -428,7 +423,6 @@ medir()
 mostrar(+(url.get('camada') ?? 5))
 criar(true)
 if (url.has('alt')) { vista.alt = alvo.alt = +url.get('alt') }
-window.mundo = { vista, alvo, raio, elevacao: SE, gente: () => aVista, mundo, uni, renderer, pedacos, obras, perguntar, mostrar, criar, figuras, cena, oficiais, get resposta() { return resposta }, get nivel() { return nivel }, get visiveis() { return visiveis.length }, get escala() { return escala }, cheio: () => modelos === FICHAS.length && !!comeco && !oficiais.ocupados && !pedidos.length && nivel === quer && visiveis.length > 0 && !(nivel === 2 && semRetrato), retratos, get retratadas() { return retratadas.length }, troca: TROCA,
-window.mundo = { vista, alvo, raio, elevacao: SE, gente: () => aVista, relogio, moradores, canteiros, mundo, uni, renderer, pedacos, obras, perguntar, mostrar, criar, figuras, cena, oficiais, get resposta() { return resposta }, get nivel() { return nivel }, get visiveis() { return visiveis.length }, get escala() { return escala }, cheio: () => modelos === FICHAS.length && !!comeco && !oficiais.ocupados && !pedidos.length && nivel === quer && visiveis.length > 0,
+window.mundo = { vista, alvo, raio, elevacao: SE, gente: () => aVista, relogio, moradores, canteiros, mundo, uni, renderer, pedacos, obras, perguntar, mostrar, criar, figuras, cena, oficiais, get resposta() { return resposta }, get nivel() { return nivel }, get visiveis() { return visiveis.length }, get escala() { return escala }, cheio: () => modelos === FICHAS.length && !!comeco && !oficiais.ocupados && !pedidos.length && nivel === quer && visiveis.length > 0 && !(nivel === 2 && semRetrato), retratos, get retratadas() { return retratadas.length }, troca: TROCA,
   ver(x, z, alt, giro) { Object.assign(alvo, { x, z }); if (alt) alvo.alt = alt; if (giro !== undefined) alvo.giro = giro; mudou = true } }
 if (captura) { const bate = () => { mudou = true; quadro(performance.now()); setTimeout(bate, 60) }; bate() } else requestAnimationFrame(quadro)
