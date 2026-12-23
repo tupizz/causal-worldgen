@@ -7,6 +7,8 @@ import { materialDoTerreno, malhaDoTerreno } from './terreno.js'
 import { materialDaAgua, malhaDaAgua } from './aguas.js'
 import { materiaisDePredio, malhaDePredio, malhaDeEsbocos } from './predios.js'
 import { criarFiguras } from './figuras.js'
+import { criarRetratos } from './retratos.js'
+import { criarAr } from './ar.js'
 import { soltar } from './soltar.js'
 import { criarEngine } from '../engine/engine.js'
 import { criarBonecos, vestir } from '../jogo/bonecos.js'
@@ -32,9 +34,10 @@ const sol = new THREE.DirectionalLight(0xfff0d9, Math.PI * 0.92), apoio = new TH
 sol.castShadow = true; sol.shadow.mapSize.setScalar(pequeno ? 2048 : 4096); sol.shadow.radius = 1.6; sol.shadow.camera.near = 1; sol.shadow.camera.far = 1400
 apoio.position.set(1, 0.35, 0.6)
 cena.add(sol, sol.target, apoio, new THREE.HemisphereLight(0xdce9f6, 0xc2b698, Math.PI * 0.4))
-const matChao = [0, 0, 1].map((longe) => materialDoTerreno(uni, { longe })), matAgua = materialDaAgua(uni), matPredio = materiaisDePredio(uni), figuras = criarFiguras(renderer, uni, ELEVACAO, { reduz: pequeno ? 2 : 1 })
+const ar = criarAr(uni), matChao = materialDoTerreno(uni), matAgua = materialDaAgua(uni), matPredio = materiaisDePredio(uni), figuras = criarFiguras(renderer, uni, ELEVACAO, { reduz: pequeno ? 2 : 1 })
 const contorno = new Line2(new LineGeometry(), new LineMaterial({ color: 0xf2a81d, linewidth: 2.5, depthTest: false, transparent: true })); contorno.renderOrder = 9; contorno.visible = false; contorno.frustumCulled = false; cena.add(contorno)
 const bonecos = criarBonecos(uni), fumaca = criarFumaca(uni); cena.add(bonecos.grupo, fumaca.malha)
+const retratos = criarRetratos(renderer, uni, { pequeno, semAr: ar.semAr }); cena.add(retratos.malha)
 
 // --- which world ---
 const numero = (v) => (Number.isFinite(+v) && v !== null && v !== '' ? Math.abs(Math.floor(+v)) % 100000 : null)
@@ -83,11 +86,12 @@ function planejar() {
   visiveis = vistos.map((p) => pedacos.get(p.k)).filter((p) => p?.r)
   const t = performance.now(); for (const p of visiveis) p.usado = t
   if (nivel < 2) for (const n of nomes.values()) if (!n.gente && Math.hypot(n.x - vista.x, n.z - vista.z) < vista.alt * Math.max(1.6, camera.aspecto) + 45) { n.gente = []; pedidos.unshift({ gente: n }) }
-  // Detailed buildings: those of the squares in sight, at the two nearer distances.
-  const fonte = nivel < 2 ? visiveis : quer < 2 ? lista.map((p) => pedacos.get(p.k)).filter((p) => p?.r) : [], vao = new Map()
+  // Detailed buildings: those of the squares in sight. From afar they are only needed for their portraits.
+  const fonte = visiveis, vao = new Map()
   for (const p of fonte) for (const o of p.r.obras) if (naTela(o)) vao.set(o.id, o)
   obrasVistas = [...vao.values()]
-  for (const [id, o] of obras) { const v = nivel < 2 && vao.has(id); if (o.malha && o.malha.grupo.visible !== v) { o.malha.grupo.visible = v; sombraVelha = true } if (v) o.usado = t }
+  for (const [id, o] of obras) { o.vista = vao.has(id); if (o.vista) o.usado = t }
+  vestirObras()
   const perto = (o) => Math.hypot(o.x - vista.x, o.z - vista.z)
   const novas = obrasVistas.filter((o) => !obras.has(o.id)).sort((a, b) => perto(a) - perto(b))
   const povo = pedidos.filter((p) => p.gente)
@@ -95,6 +99,32 @@ function planejar() {
   pedidos.splice(Math.min(pedidos.length, falta.length), 0, ...povo)
   oficiais.servir()
 }
+// Each building in one of three ways: the building itself, its portrait, or (until the workers finish it) a sketch.
+const CHEGA = 420
+let retratadas = [], semRetrato = 0
+function vestirObras() {
+  const t = performance.now(), longe = nivel === 2, parado = Math.abs(alvo.giro - vista.giro) < 1e-4, pode = longe && uni.uCasas.value >= 1 && modelos === FICHAS.length, lista = [], faltam = []
+  // The portraits are taken a little before they are needed, so nothing changes when the detail does.
+  if (parado && modelos === FICHAS.length && (longe || Math.max(alvo.alt, vista.alt) > TROCA[1] * 0.8)) for (const o of obras.values()) if (o.vista && o.malha && !o.roupa && !retratos.valido(o, vista.giro)) faltam.push(o)
+  semRetrato = faltam.length
+  if (faltam.length) { faltam.sort((a, b) => Math.hypot(a.x - vista.x, a.z - vista.z) - Math.hypot(b.x - vista.x, b.z - vista.z)); retratos.tirar(faltam, vista.giro, captura ? 12 : pequeno ? 1 : 3) }
+  for (const o of obras.values()) {
+    if (!o.malha) continue
+    const com = pode && o.vista && !o.roupa && retratos.valido(o, vista.giro), inteiro = o.vista && !com && (!longe || uni.uCasas.value >= 1), g = o.malha.grupo
+    if (com && !o.com) o.desde = o.cedeu === 2 || captura || calmo ? -1e9 : t // only a sketch needs time to give way
+    o.com = com
+    if (com) lista.push(o)
+    const ve = inteiro || (com && o.malha.rodas.length > 0)
+    if (inteiro && (!g.visible || o.cedeu !== 2)) sombraVelha = true
+    if (g.visible !== ve) { g.visible = ve; if (!longe) sombraVelha = true }
+    o.malha.modo(com ? 'rodas' : 'inteiro')
+    o.cedeu = com ? (t - o.desde > CHEGA ? 1 : 0) : inteiro ? 2 : 0
+    if (longe) { const e = esbocoDe.get(o.id); if (e && matPredio.ceder(e.fila, e.i, o.cedeu)) sombraVelha = true }
+  }
+  retratadas = lista
+  retratos.mostrar(lista, vista, (o) => Math.min(1, (t - o.desde) / CHEGA), [camera.near, camera.far])
+}
+const esbocoDe = new Map() // which sketch stands for each building
 const naTela = (o) => { const { dx, dz, fx, fz } = dir(), x = o.x - vista.x, z = o.z - vista.z, H = vista.alt, R = o.raio + 3; return Math.abs(x * dx + z * dz) < H * camera.aspecto + R && Math.abs(-(x * fx + z * fz) * SE + (o.y - vista.y + o.alto / 2) * CE) < H + R + o.alto }
 oficiais.escolher(() => {
   const v = versao, deste = (f) => (r) => { if (v === versao && r) f(r) }
@@ -120,15 +150,16 @@ let modelos = 0, comecando = false, pergunta = null
 function receberPedaco(p, r) {
   const L = LADO[p.n], g = new THREE.Group(), x0 = p.i * L, z0 = p.j * L, meio = (r.baixo + r.alto) / 2, esfera = new THREE.Sphere(new THREE.Vector3(L / 2, meio, L / 2), L * 0.72 + (r.alto - r.baixo) / 2 + 6)
   g.position.set(x0, 0, z0)
-  g.add(malhaDoTerreno(r, matChao[p.n], L))
+  g.add(malhaDoTerreno(r, matChao, L))
   if (r.agua) g.add(malhaDaAgua(r.agua, matAgua, L))
   const c = r.grandes * 8
   if (c) g.add(figuras.malha(r.plantas.subarray(0, c), { esfera }))
   if (c < r.plantas.length) g.add(figuras.malha(r.plantas.slice(c), { esfera, comSombra: false }))
-  if (r.esbocos) g.add(malhaDeEsbocos(r.esbocos, matPredio))
+  let fila = null
+  if (r.esbocos) { fila = matPredio.reservar(); g.add(malhaDeEsbocos(r.esbocos, matPredio, fila)); r.obras.forEach((o, i) => esbocoDe.set(o.id, { fila, i: Math.min(i, 63) })) }
   g.visible = false
   cena.add(g)
-  pedacos.set(p.k, { ...p, r, grupo: g, faixa: [r.baixo, r.alto], usado: performance.now() })
+  pedacos.set(p.k, { ...p, r, fila, grupo: g, faixa: [r.baixo, r.alto], usado: performance.now() })
   for (const v of r.vilas) nomear(v)
   mudou = true
   esquecer()
@@ -140,7 +171,7 @@ function receberObra(p, r) {
   const c = Math.cos(p.giro), k = Math.sin(p.giro), lugar = (f) => [f.x * c + f.z * k, f.y, f.z * c - f.x * k]
   if (flor.length) { const d = new Float32Array(flor.length * 8); flor.forEach((f, i) => d.set([...lugar(f), f.k ?? 1, f.ficha, f.tom ?? 0, i, f.brilho ?? 1], i * 8)); const s = figuras.malha(d, { comSombra: false }); s.rotation.y = -p.giro; m.grupo.add(s); o.flores = s }
   for (const h of r.plantas) if (h.ficha < 0) { const a = FICHAS.findIndex((f) => f.sp === 'hera' && f.v === (h.v ?? 0) % 4), q = figuras.malhas[a]; if (!q) continue; const e = new THREE.InstancedMesh(q.geometry, figuras.vivos.folha, 1); e.setMatrixAt(0, new THREE.Matrix4().compose(new THREE.Vector3(h.x, h.y, h.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), h.giro ?? 0), new THREE.Vector3().setScalar(h.k ?? 1))); e.receiveShadow = true; m.grupo.add(e) }
-  if (captura || calmo) o.nasce = -1e9
+  if (captura || calmo || nivel === 2) o.nasce = -1e9
   else m.vestir(o.roupa = matPredio.nascendo())
   m.grupo.visible = false
   cena.add(m.grupo)
@@ -155,8 +186,8 @@ function esquecer() {
   velhos(pedacos, pequeno ? 60 : 130, soltarPedaco); velhos(obras, pequeno ? 45 : 130, soltarObra)
   if (faixas.size > 4000) faixas.clear()
 }
-const soltarPedaco = (p) => { cena.remove(p.grupo); p.grupo.traverse((o) => { if (o.geometry) soltar(o.geometry) }) }
-const soltarObra = (o) => { cena.remove(o.malha.grupo); o.malha.liberar(); if (o.flores) soltar(o.flores.geometry) }
+const soltarPedaco = (p) => { if (p.fila !== null) { matPredio.soltar(p.fila); for (const o of p.r.obras) esbocoDe.delete(o.id) } cena.remove(p.grupo); p.grupo.traverse((o) => { if (o.geometry) soltar(o.geometry) }) }
+const soltarObra = (o) => { retratos.devolver(o); cena.remove(o.malha.grupo); o.malha.liberar(); if (o.flores) soltar(o.flores.geometry) }
 
 // --- a new world ---
 function criar(leva) {
@@ -312,7 +343,7 @@ function quemEsta(px, py) { let m = null, e = matchMedia('(pointer: coarse)').ma
 let bocas = ''
 function fumegar() {
   const l = []
-  if (uni.uCasas.value > 0.9 && nivel < 2) for (const o of obras.values()) if (o.malha?.grupo.visible && !o.roupa) for (const b of o.bocas) { const c = Math.cos(o.giro), k = Math.sin(o.giro); l.push({ obra: o.id, x: o.x + b[0] * c + b[2] * k, y: o.y + b[1], z: o.z + b[2] * c - b[0] * k }) }
+  if (uni.uCasas.value > 0.9) for (const o of obras.values()) if (o.malha && (o.malha.grupo.visible || o.com) && !o.roupa) for (const b of o.bocas) { const c = Math.cos(o.giro), k = Math.sin(o.giro); l.push({ obra: o.id, x: o.x + b[0] * c + b[2] * k, y: o.y + b[1], z: o.z + b[2] * c - b[0] * k }) }
   const c = l.map((b) => b.obra).join()
   if (c !== bocas) { bocas = c; fumaca.moldar(l.slice(0, 60)); fumaca.atualizar(() => true, uni.uTempo.value, true) }
 }
@@ -340,13 +371,15 @@ function quadro(agora) {
     for (const r of o.malha.rodas) { r.m.quaternion.setFromAxisAngle(r.eixo, uni.uTempo.value * r.vel); if (vista.alt < 40) sombraVelha = true }
   }
   if (modelos === FICHAS.length) figuras.virar(vista.giro)
+  ar.respirar(vista)
+  if (nivel === 2 || vista.alt > TROCA[1] * 0.75) vestirObras()
   andar(uni.uTempo.value); fumegar()
   if (iluminar() || sombraVelha) { renderer.shadowMap.needsUpdate = true; sombraVelha = false }
   renderer.render(cena, camera)
   porNomes()
   // Slow machines draw fewer pixels.
   if (!captura && document.visibilityState === 'visible' && bruta < 300) { if (bruta > 26) lento++; else if (bruta < 18) rapido++; if (++contar === 90) { if (lento > 55 && escala > 0.6) { escala -= 0.15; medir() } lento = rapido = contar = 0 } }
-  const cheio = modelos === FICHAS.length && comeco && !oficiais.ocupados && !pedidos.length && visiveis.length > 0 && nivel === quer
+  const cheio = modelos === FICHAS.length && comeco && !oficiais.ocupados && !pedidos.length && visiveis.length > 0 && nivel === quer && !semRetrato
   if (cheio && !document.documentElement.dataset.pronto) { document.documentElement.dataset.pronto = '1'; $('espera').hidden = true }
   if (!captura) requestAnimationFrame(quadro)
 }
@@ -354,6 +387,6 @@ medir()
 mostrar(+(url.get('camada') ?? 5))
 criar(true)
 if (url.has('alt')) { vista.alt = alvo.alt = +url.get('alt') }
-window.mundo = { vista, alvo, raio, elevacao: SE, gente: () => aVista, mundo, uni, renderer, pedacos, obras, perguntar, mostrar, criar, figuras, cena, oficiais, get resposta() { return resposta }, get nivel() { return nivel }, get visiveis() { return visiveis.length }, get escala() { return escala }, cheio: () => modelos === FICHAS.length && !!comeco && !oficiais.ocupados && !pedidos.length && nivel === quer && visiveis.length > 0,
+window.mundo = { vista, alvo, raio, elevacao: SE, gente: () => aVista, mundo, uni, renderer, pedacos, obras, perguntar, mostrar, criar, figuras, cena, oficiais, get resposta() { return resposta }, get nivel() { return nivel }, get visiveis() { return visiveis.length }, get escala() { return escala }, cheio: () => modelos === FICHAS.length && !!comeco && !oficiais.ocupados && !pedidos.length && nivel === quer && visiveis.length > 0 && !semRetrato, retratos, get retratadas() { return retratadas.length }, troca: TROCA,
   ver(x, z, alt, giro) { Object.assign(alvo, { x, z }); if (alt) alvo.alt = alt; if (giro !== undefined) alvo.giro = giro; mudou = true } }
 if (captura) { const bate = () => { mudou = true; quadro(performance.now()); setTimeout(bate, 60) }; bate() } else requestAnimationFrame(quadro)

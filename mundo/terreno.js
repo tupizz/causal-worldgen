@@ -3,12 +3,13 @@ import * as THREE from 'three'
 import { RUIDO } from '../cena/glsl.js'
 import { LADRILHO } from '../cena/texturas.js'
 import { N, DIST } from './oficina.js'
+import { AR } from './ar.js'
 import { dividir } from './soltar.js'
 
 const V1 = N + 1, FAIXA = (DIST[1] - DIST[0]).toFixed(1), BASE = DIST[0].toFixed(1)
 export const PASSOS = /* glsl */ `uniform float uRelevo, uClima, uVias, uCampos;`
 const COR = /* glsl */ `
-  uniform sampler2D uDetalhe; uniform float uPixel, uTempo, uLonge; uniform vec3 uSol;
+  uniform sampler2D uDetalhe; uniform float uPixel, uTempo, uAguas; uniform vec3 uSol;
   float nit(float f) { return 1.0 - smoothstep(0.22, 0.6, f * uPixel); }
   float fr(vec2 p, float f, float s) { float k = nit(f); return k > 0.0 ? mix(0.5, ru(vec3(p * f, s)), k) : 0.5; }
   vec3 relva(vec2 p, float a, float b, float umido, float y) {
@@ -24,6 +25,8 @@ const COR = /* glsl */ `
     vec3 c = mix(mix(vec3(0.335, 0.35, 0.375), vec3(0.67, 0.61, 0.49), smoothstep(-0.27, -0.17, geo)), vec3(0.62, 0.47, 0.315), smoothstep(0.15, 0.25, geo));
     return mix(c, vec3(0.40, 0.405, 0.40), smoothstep(0.37, 0.47, serra));
   }
+  // Gullies and broken faces, in metres, for mountains seen whole: the grid of the land is too wide to hold them.
+  float quebras(vec2 p) { float a = 1.0 - abs(ru(vec3(p * 0.15, 5.0)) * 2.0 - 1.0), b = 1.0 - abs(ru(vec3(p * 0.36 + a * 0.35, 11.0)) * 2.0 - 1.0), c = 1.0 - abs(ru(vec3(p * 0.83, 17.0)) * 2.0 - 1.0); return a * a * 2.3 + b * b * 1.15 + c * c * 0.42; }
   // Paving stones: distance to the nearest joint and one number per stone.
   vec2 calcamento(vec2 p) {
     vec2 i = floor(p), f = fract(p); float d1 = 9.0, d2 = 9.0, id = 0.0;
@@ -31,40 +34,41 @@ const COR = /* glsl */ `
     return vec2(sqrt(d2) - sqrt(d1), id);
   }
 `
-export function materialDoTerreno(uni, { longe = 0 } = {}) {
+export function materialDoTerreno(uni) {
   const mat = new THREE.ShadowMaterial({ transparent: false })
   mat.customProgramCacheKey = () => 'mundo-chao'
   mat.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, uni, { uLonge: { value: longe } })
+    Object.assign(s.uniforms, uni)
     s.vertexShader = 'attribute float altura; attribute vec4 nor, dist, clima, lavra; varying vec3 vMundo, vNor; varying vec4 vDist, vClima, vLavra;\n' + s.vertexShader
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0, 1.0, 0.0);')
       .replace('#include <begin_vertex>', `vec3 transformed = vec3(position.x, altura, position.z); vMundo = (modelMatrix * vec4(transformed, 1.0)).xyz; vNor = nor.xyz; vDist = dist * ${FAIXA} + ${BASE}; vClima = clima; vLavra = lavra;`)
-    s.fragmentShader = 'varying vec3 vMundo, vNor; varying vec4 vDist, vClima, vLavra;\n' + PASSOS + RUIDO + COR + s.fragmentShader.replace(/gl_FragColor = [^;]+;/, `
+    s.fragmentShader = 'varying vec3 vMundo, vNor; varying vec4 vDist, vClima, vLavra;\n' + PASSOS + RUIDO + AR + COR + s.fragmentShader.replace(/gl_FragColor = [^;]+;/, `
       vec2 p = vMundo.xz; float y = vMundo.y, via = vDist.x + (1.0 - uVias) * 12.0, agua = vDist.y, lote = vDist.z + (1.0 - uCampos) * 12.0, campo = vDist.w + (1.0 - uCampos) * 12.0;
       float umido = vClima.x, serra = vClima.y, geo = vClima.z * 2.0 - 1.0, mata = vClima.w;
       float a = fr(p, 0.7, 1.0), b = fr(p, 2.6, 5.0), f = fr(p, 9.0, 9.0), g = ru(vec3(p * 0.16, 3.0));
-      vec3 n = normalize(vNor); float ladeira = 1.0 - n.y;
+      vec3 n = normalize(vNor); float ladeira = 1.0 - n.y, talude = ladeira, l = longe(), serrano = l * smoothstep(0.12, 0.42, serra) * max(smoothstep(0.05, 0.17, ladeira), smoothstep(27.0, 34.0, y) * 0.8) * (1.0 - uRelevo), quebra = 0.0;
+      if (serrano > 0.0) { float e = 0.55 + uPixel * 0.5; quebra = quebras(p); vec2 d = (vec2(quebras(p + vec2(e, 0.0)), quebras(p + vec2(0.0, e))) - quebra) / e; n = normalize(n - vec3(d.x, 0.0, d.y) * 0.62 * serrano * n.y); talude = 1.0 - n.y; }
       vec4 d1 = texture2D(uDetalhe, p / ${LADRILHO}), d2 = texture2D(uDetalhe, mat2(0.8, 0.6, -0.6, 0.8) * p / ${(LADRILHO * 1.7).toFixed(3)} + 0.37);
       float perto = nit(9.0), fio = mix(d1.b, d2.b, smoothstep(0.4, 0.6, b));
       vec3 cor = relva(p, a, b, umido, y) * mix(0.93, 0.62 + 0.72 * fio, perto); float alt = fio * 0.012;
 
       // Forest floor: shade, old leaves, less grass.
       float sombra = smoothstep(0.12, 0.7, mata), monte = sombra * (0.5 + 0.8 * b), cai = step(0.02, d1.a) * smoothstep(0.4, 0.7, monte) * perto, cai2 = step(0.02, d2.a) * smoothstep(0.25, 0.55, monte) * perto;
-      cor = mix(cor, mix(vec3(0.33, 0.35, 0.15), vec3(0.21, 0.26, 0.10), g), sombra * 0.66);
+      cor = mix(cor, mix(vec3(0.33, 0.35, 0.15), vec3(0.21, 0.26, 0.10), g), sombra * 0.66); cor *= mix(1.0, 0.60, sombra * l);
       cor = mix(cor, mix(vec3(0.42, 0.27, 0.12), vec3(0.72, 0.52, 0.20), d2.a), cai2 * 0.5); cor = mix(cor, mix(vec3(0.38, 0.22, 0.10), vec3(0.70, 0.50, 0.20), d1.a), cai * 0.6);
 
       // Bare rock where the slope is too steep for soil, then loose stones below it, and snow on the tops.
       vec3 rocha = rochaDe(serra, geo); float camada = ru(vec3(p * 0.35, y * 1.7)), veio = fr(p, 4.0, y * 2.6);
       vec3 pedra = rocha * (0.70 + 0.34 * camada + 0.26 * veio) * (0.86 + 0.28 * g); // Beds of stone: bands that follow the height, seen only where the slope cuts through them.
       float talho = smoothstep(0.05, 0.22, ladeira), leitoY = y * 0.62 + ru(vec3(p * 0.06, 2.0)) * 5.0 + b * 0.5, faixa = ru(vec3(floor(leitoY) * 7.3, 1.0, 4.0)), junta = smoothstep(0.16, 0.0, abs(fract(leitoY) - 0.78) * 2.0);
-      pedra *= mix(1.0, (0.80 + 0.34 * mix(faixa, ru(vec3(floor(leitoY + 1.0) * 7.3, 1.0, 4.0)), smoothstep(0.55, 1.0, fract(leitoY)))) * (1.0 - 0.16 * junta * nit(1.6)), talho); pedra *= mix(1.10, 0.80, smoothstep(0.08, 0.42, ladeira));
+      pedra *= mix(1.0, (0.80 + 0.34 * mix(faixa, ru(vec3(floor(leitoY + 1.0) * 7.3, 1.0, 4.0)), smoothstep(0.55, 1.0, fract(leitoY)))) * (1.0 - 0.16 * junta * nit(1.6)), talho); pedra *= mix(1.10, 0.80, smoothstep(0.08, 0.42, ladeira)); pedra = mix(pedra, rocha * (0.78 + 0.13 * quebra) * (0.90 + 0.2 * g), serrano * 0.7);
       float nua = smoothstep(0.13, 0.25, ladeira + (b - 0.5) * 0.10 + (g - 0.5) * 0.10 + (serra - 0.5) * 0.12 + smoothstep(20.0, 33.0, y + (g - 0.5) * 9.0) * 0.15) * smoothstep(0.05, 0.3, serra + (ladeira - 0.2) * 0.8);
       float cascalho = smoothstep(0.35, 0.8, serra) * smoothstep(0.55, 0.75, g * 0.5 + b * 0.35 + ladeira * 1.2) * (1.0 - nua);
       cor = mix(cor, rocha * (0.72 + 0.5 * max(d1.r, 0.35 * f)), cascalho * 0.75); cor = mix(cor, pedra, nua); alt = mix(alt, veio * 0.05 + camada * 0.08, nua);
       // Lower down a steep cut shows earth.
       float corte = smoothstep(0.12, 0.30, ladeira + (b - 0.5) * 0.12) * (1.0 - smoothstep(0.05, 0.3, serra + (ladeira - 0.2) * 0.8)) * smoothstep(-0.3, 0.1, agua);
       cor = mix(cor, mix(vec3(0.36, 0.26, 0.16), vec3(0.54, 0.43, 0.29), ru(vec3(p * 2.0, y * 13.0))) * (0.85 + 0.3 * f), corte * 0.8);
-      float neve = smoothstep(38.0, 43.5, y + (ru(vec3(p * 0.035, 8.0)) - 0.5) * 9.0 + (b - 0.5) * 4.0 + (f - 0.5) * 2.0 - smoothstep(0.06, 0.40, ladeira) * 17.0); cor = mix(cor, vec3(0.735, 0.775, 0.845) * (0.95 + 0.1 * g), neve); alt *= 1.0 - neve;
+      float neve = smoothstep(38.0, 43.5, y + (ru(vec3(p * 0.035, 8.0)) - 0.5) * 9.0 + (b - 0.5) * 4.0 + (f - 0.5) * 2.0 - smoothstep(0.06, 0.40, talude) * mix(17.0, 13.0, serrano) - (quebra - 1.5) * 3.2 * serrano); cor = mix(cor, vec3(0.735, 0.775, 0.845) * (0.95 + 0.1 * g), neve); alt *= 1.0 - neve;
 
       // Shore: sand by the sea, dark wet soil by rivers and lakes, gravel on the bed.
       float praia = smoothstep(1.15, 0.55, y + (b - 0.5) * 0.35 + (g - 0.5) * 0.5) * smoothstep(-0.2, 0.7, 2.4 - ladeira * 9.0); vec3 areia = mix(vec3(0.80, 0.71, 0.52), vec3(0.70, 0.60, 0.42), g * 0.6 + f * 0.4);
@@ -75,13 +79,15 @@ export function materialDoTerreno(uni, { longe = 0 } = {}) {
       float rede = 1.0 - abs(ru(vec3(p * 4.6 + vec2(0.0, uTempo * 0.5), uTempo * 0.5)) - ru(vec3(p * 4.1 + vec2(9.0, uTempo * 0.7), uTempo * 0.4 + 7.0))) * 3.2;
       bed *= 0.86 + 0.5 * smoothstep(0.45, 1.0, rede) * smoothstep(-0.1, -0.5, agua) * nit(4.6); cor = mix(cor, bed, leito); alt = mix(alt, grao * 0.02, leito);
 
+      // A stream narrower than a couple of pixels is still a line across the land.
+      if (l > 0.0) { float risco = smoothstep(uPixel * 0.9, -uPixel * 0.2, agua) * l * uAguas * step(0.0, y); cor = mix(cor, vec3(0.42, 0.66, 0.82), risco * 0.85); }
+
       // Fields: ploughed rows along the lot, and from afar the colour of what grows on them.
       float dentro = smoothstep(0.02, -0.22, campo + (b - 0.5) * 0.12), qual = floor(vLavra.x * 255.0 / 40.0 + 0.5), v = vLavra.y * 16.0 - 8.0;
       if (dentro > 0.0) {
         float passo = qual < 1.5 ? 0.46 : 0.56, fila = abs(fract(v / passo) - 0.5) * 2.0, k = nit(1.0 / passo * 1.4);
         vec3 solo = mix(vec3(0.42, 0.30, 0.19), vec3(0.31, 0.215, 0.13), fila * k + 0.5 * (1.0 - k)) * (0.84 + 0.32 * f), planta = qual < 1.5 ? vec3(0.80, 0.63, 0.27) : qual < 2.5 ? vec3(0.32, 0.43, 0.17) : vec3(0.50, 0.41, 0.66), grama = qual < 4.5 ? vec3(0.42, 0.51, 0.19) : vec3(0.50, 0.57, 0.24);
-        float cobre = qual < 1.5 ? 0.85 : 0.62;
-        vec3 roca = mix(solo, planta * (0.86 + 0.28 * g + 0.1 * b), max(uLonge * mix(cobre, 1.0 - fila * 0.75, k), qual < 1.5 ? 0.5 : 0.0)); vec3 capim = grama * mix(0.94, 0.66 + 0.6 * fio, perto) * (0.88 + 0.24 * g);
+        vec3 roca = mix(solo, planta * (0.86 + 0.28 * g + 0.1 * b), max(l * (qual < 1.5 ? 0.7 : qual < 2.5 ? 0.25 : 0.55), qual < 1.5 ? 0.5 : 0.0)); vec3 capim = grama * mix(0.94, 0.66 + 0.6 * fio, perto) * (0.88 + 0.24 * g);
         cor = mix(cor, qual > 3.5 ? capim : roca, dentro); alt = mix(alt, qual > 3.5 ? fio * 0.008 : (1.0 - fila) * 0.05 * k, dentro);
       }
 
@@ -102,9 +108,9 @@ export function materialDoTerreno(uni, { longe = 0 } = {}) {
       if (uRelevo > 0.0) { float q = clamp(y / 38.0, 0.0, 1.0); vec3 m = y < 0.0 ? mix(vec3(0.62, 0.70, 0.74), vec3(0.40, 0.52, 0.60), clamp(-y / 9.0, 0.0, 1.0)) : mix(mix(vec3(0.56, 0.66, 0.45), vec3(0.86, 0.79, 0.55), smoothstep(0.0, 0.35, q)), mix(vec3(0.66, 0.50, 0.36), vec3(0.95), smoothstep(0.65, 1.0, q)), smoothstep(0.3, 0.72, q)); float l = y * 0.5, w = fwidth(l); m *= 1.0 - 0.32 * (1.0 - smoothstep(0.6, 1.5, abs(fract(l + 0.5) - 0.5) / max(w, 1e-4))) * (1.0 - smoothstep(0.25, 0.6, w)); cor = mix(cor, m, uRelevo); }
       if (uClima > 0.0) { float q = floor(umido * 14.0) / 14.0; vec3 m = mix(mix(vec3(0.86, 0.66, 0.36), vec3(0.80, 0.82, 0.52), smoothstep(0.12, 0.45, q)), mix(vec3(0.38, 0.66, 0.44), vec3(0.13, 0.44, 0.52), smoothstep(0.6, 0.95, q)), smoothstep(0.42, 0.66, q)); cor = mix(cor, m, uClima * step(0.0, agua) * step(0.0, y)); }
 
-      float bate = clamp(dot(n, uSol) / uSol.y, 0.0, 1.32), luz = getShadowMask() * bate, ab = mix(0.62, 1.0, smoothstep(-0.15, 0.85, lote)) * (1.0 - 0.28 * sombra * (1.0 - uRelevo) * (1.0 - uClima));
+      float bate = clamp(dot(n, uSol) / uSol.y, 0.0, 1.32), luz = getShadowMask() * bate * nuvem(p), ab = mix(0.62, 1.0, smoothstep(-0.15, 0.85, lote)) * (1.0 - 0.28 * sombra * (1.0 - uRelevo) * (1.0 - uClima));
       cor *= mix(vec3(0.40, 0.45, 0.54), vec3(1.0), luz) * ab;
-      gl_FragColor = vec4(cor, 1.0);`)
+      gl_FragColor = vec4(comAr(cor, vMundo), 1.0);`)
   }
   return mat
 }
