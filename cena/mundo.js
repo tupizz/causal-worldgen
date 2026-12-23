@@ -1,0 +1,68 @@
+// Everything the village page and the game share: light, ground, river, pieces and plants, drawn together.
+import * as THREE from 'three'
+import { iluminarDia, SOL, FUNDO } from './luz.js'
+import { criarAgua, AZUL } from './agua.js'
+import { criarChao } from './chao.js'
+import { criarMundoDePecas } from './materia.js'
+import { texturaDeRuido } from './texturas.js'
+import { criarFumaca } from './fumaca.js'
+import { limites } from '../gerador/base.js'
+
+// Where smoke comes out: the pots on the chimneys, and the flues of the forge and of the baker's oven.
+function bocasDe(vila) {
+  const forno = new Set(vila.terrenos.filter((t) => ['Ferraria', 'Padaria'].includes(t.nome)).map((t) => t.id)), altos = new Map(), r = []
+  for (const p of vila.pecas) {
+    if (p.tipo !== 'vaso' || !p.obra || p.pende) continue
+    const { min, max } = limites(p.solidos.flat()), boca = { obra: p.obra, x: (min[0] + max[0]) / 2, y: max[1], z: (min[2] + max[2]) / 2 }
+    if (min[1] > 2.75) r.push(boca)
+    else if (forno.has(p.obra) && max[1] > 2.2 && max[1] > (altos.get(p.obra)?.y ?? 0)) altos.set(p.obra, { ...boca, escura: true })
+  }
+  return [...r, ...altos.values()]
+}
+
+export function criarMundo({ cena, renderer, tempo, relogio = tempo, cinza = false }) {
+  // `tempo` moves wind and water; `relogio` is the clock of the building work.
+  const uni = { uTempo: tempo, uRelogio: relogio, uPixel: { value: 0.02 }, uFolhas: { value: 1 }, uCinza: { value: cinza ? 1 : 0 }, uSol: { value: SOL }, uRuido: { value: texturaDeRuido() }, uOlho: { value: new THREE.Vector4() } }
+  const pequeno = Math.min(innerWidth, innerHeight) < 600
+  iluminarDia(cena, 27, pequeno ? 2048 : 4096)
+  cena.background = new THREE.Color(FUNDO)
+  const chao = criarChao(uni, { leve: pequeno }), agua = criarAgua(renderer, tempo, AZUL, uni)
+  const fumaca = criarFumaca(uni)
+  chao.relva.renderOrder = 2
+  cena.add(chao.malha, chao.relva, agua.malha, fumaca.malha)
+  const m = {
+    uni, chao, agua, pecas: null, vila: null,
+    carregar(vila) {
+      if (m.pecas) { cena.remove(m.pecas.grupo); m.pecas.liberar() }
+      m.vila = vila
+      m.pecas = criarMundoDePecas(vila.pecas, uni)
+      m.uni.uOnda.value = -9
+      chao.moldar(vila)
+      agua.moldar(vila.agua, vila.relevo)
+      fumaca.moldar(bocasDe(vila))
+      // Things that stand in the river: the two bridge piers and the feet of the arches, the wheel, the boats.
+      const { x, z, id } = vila.ponte, roda = vila.pecas.find((p) => p.gira && Math.abs(p.gira.direcao[1]) < 0.1 && p.gira.centro[1] < 2)
+      m.obstaculos = [...[-2.3, 0, 2.3].map((d) => ({ obra: id, e: [x + d, z - 1.4, d ? 0.8 : 1.25, d ? 0.8 : 1] })), ...(roda ? [{ obra: roda.obra, roda: true, e: [roda.gira.centro[0], roda.gira.centro[2] - 0.7, 1.9, 1.05] }] : []), ...vila.avulsas.filter((a) => a.tipo === 'barco').map((a) => ({ obra: a.id, e: [a.x, a.z - 1, 0.9, 0.62] })), ...vila.agua.rochas.map(({ x, z, r, i }) => ({ i, e: [x, z - r * 0.7, r * 1.9, 0.8] }))]
+      cena.add(m.pecas.grupo)
+    },
+    cinza(v) { uni.uCinza.value = v ? 1 : 0 },
+    // `pronta(id, i)` tells whether building `id`, or the loose piece `i`, already stands, so foam never shows around something that is not there yet.
+    desenhar(camera, esconder, pronta, ja = false) {
+      const px = (camera.top - camera.bottom) / renderer.domElement.height
+      uni.uPixel.value = px
+      // Far away fewer and larger leaves look the same and cost much less.
+      const parte = Math.min(1, Math.max(0.3, 0.0135 / px)) * (pequeno ? 0.6 : 1)
+      agua.espumar(m.obstaculos.filter((o) => pronta(o.obra, o.i)).map((o) => o.e))
+      fumaca.atualizar(pronta, tempo.value, ja)
+      m.pecas.ocupa.enviar(tempo.value, ja)
+      chao.enviar(tempo.value)
+      // One shadow map serves both the reflection and the picture.
+      renderer.shadowMap.autoUpdate = false
+      renderer.shadowMap.needsUpdate = true
+      uni.uFolhas.value = m.pecas.folhagem(parte)
+      agua.refletir(cena, camera, [chao.malha, chao.relva, fumaca.malha, ...esconder])
+      renderer.render(cena, camera)
+    },
+  }
+  return m
+}

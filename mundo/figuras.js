@@ -1,0 +1,139 @@
+// Plants as pictures. The camera has no perspective, so a picture of a model taken from its angle is the model, for the price of two triangles.
+// The pictures are taken here, when the page opens and whenever the camera turns; a second set, seen from the sun, casts the shadows.
+import * as THREE from 'three'
+import { dividir } from './soltar.js'
+import { FICHAS } from './fichas.js'
+import { materiaisDePlanta } from '../cena/plantas-vivas.js'
+import { SOL } from '../cena/luz.js'
+import { RUIDO } from '../cena/glsl.js'
+
+const ELEV_SOL = Math.asin(SOL.y), GIRO_SOL = Math.atan2(SOL.x, SOL.z)
+
+export function criarFiguras(renderer, uni, elevacao, { reduz = 1 } = {}) {
+  const n = FICHAS.length, dados = new Float32Array(n * 3 * 4), tabela = new THREE.DataTexture(dados, 3, n, THREE.RGBAFormat, THREE.FloatType), malhas = new Array(n).fill(null)
+  // --- where each picture goes: rows of equal height ---
+  const LARG = 4096 / reduz, lugar = new Array(n)
+  let x = 0, y = 0, alto = 0
+  for (const i of [...FICHAS.keys()].filter((i) => FICHAS[i].lado).sort((a, b) => FICHAS[b].lado - FICHAS[a].lado)) { const l = FICHAS[i].lado / reduz; if (x + l > LARG) { x = 0; y += alto; alto = 0 } lugar[i] = [x, y, l]; x += l; alto = Math.max(alto, l) }
+  const ALT = y + alto
+  const alvo = new THREE.WebGLRenderTarget(LARG, ALT, { minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, anisotropy: 2 })
+  const alvoSol = new THREE.WebGLRenderTarget(LARG / 2, ALT / 2, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter })
+
+  // --- the studio: one model at a time, in the light of the world ---
+  const estudio = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 60), relogio = { value: 1e6 }, parado = { value: 0 }
+  const luz = new THREE.DirectionalLight(0xfff0d9, Math.PI * 0.92); luz.position.copy(SOL).multiplyScalar(40)
+  const apoio = new THREE.DirectionalLight(0xdfeaf7, Math.PI * 0.1); apoio.position.set(1, 0.35, 0.6)
+  estudio.add(luz, luz.target, apoio, new THREE.HemisphereLight(0xdce9f6, 0xc2b698, Math.PI * 0.4))
+  const deEstudio = { ...uni, uRelogio: relogio, uTempo: parado, uFolhas: { value: 1 }, uOlho: { value: new THREE.Vector4() }, uPixel: { value: 0.012 } }, mats = materiaisDePlanta(deEstudio)
+  // Ivy lies on walls, so it stays a model.
+  const vivos = materiaisDePlanta({ ...deEstudio, uTempo: uni.uTempo, uPixel: uni.uPixel })
+  const revelar = mats.folha.onBeforeCompile
+  mats.folha.customProgramCacheKey = () => 'mundo-figura'
+  // Darks need more steps than light, so the picture keeps the square root. Crowns get deeper towards their inside and foot.
+  mats.folha.onBeforeCompile = (s) => { revelar(s); s.vertexShader = s.vertexShader.replace(/worldPosition\.xyz \+= uSol[^;]+;/, ''); s.fragmentShader = s.fragmentShader.replace('#include <colorspace_fragment>', 'gl_FragColor = vec4(sqrt(clamp(gl_FragColor.rgb, 0.0, 1.0)), 1.0);') }
+  const eixoY = new THREE.Vector3(0, 1, 0)
+  function vida() { return new THREE.InstancedBufferAttribute(new Float32Array([0, 0, 0, 1]), 4) }
+  function geometriaDe(m) {
+    const g = new THREE.BufferGeometry()
+    for (const [k, t, norm] of [['pos', 3], ['nor', 3], ['cor', 4, true], ['vento', 2], ['fol', 3]]) g.setAttribute({ pos: 'position', nor: 'normal' }[k] ?? k, new THREE.BufferAttribute(m[k], t, norm))
+    g.setAttribute('aVida', vida())
+    g.setIndex(new THREE.BufferAttribute(m.idx, 1))
+    return g
+  }
+  // Room each model takes on the picture, the same from every side.
+  const medidas = (pos, elev) => { let R = 0, a = Infinity, b = -Infinity; const c = Math.cos(elev), s = Math.sin(elev); for (let i = 0; i < pos.length; i += 3) { const r = Math.hypot(pos[i], pos[i + 2]), h = pos[i + 1] * c; if (r > R) R = r; if (h - r * s < a) a = h - r * s; if (h + r * s > b) b = h + r * s } const f = 0.03 * (b - a); return [R * 1.05, a - f, b + f] }
+  const porModelo = new Map()
+  function receber(i, m) {
+    const f = FICHAS[i], k = `${f.sp}/${f.v}`, q = porModelo.get(k) ?? porModelo.set(k, geometriaDe(m)).get(k), malha = new THREE.InstancedMesh(q, mats.folha, 1)
+    malha.setMatrixAt(0, new THREE.Matrix4().makeRotationAxis(eixoY, f.giro))
+    malha.frustumCulled = false
+    malhas[i] = malha
+    if (!lugar[i]) return
+    const [u, v, l] = lugar[i], [R, a, b] = medidas(m.pos, elevacao), [, a2, b2] = medidas(m.pos, ELEV_SOL), pad = 1
+    dados.set([(u + pad) / LARG, (v + pad) / ALT, (l - pad * 2) / LARG, (l - pad * 2) / ALT, R, a, b, 0, a2, b2, 0, 0], i * 12)
+  }
+  function fotografar(t, elev, giro, limites, reduzido) {
+    const antes = renderer.getRenderTarget(), cor = renderer.getClearColor(new THREE.Color()), alfa = renderer.getClearAlpha(), auto = renderer.autoClear
+    renderer.setClearColor(0x000000, 0)
+    renderer.setRenderTarget(t); renderer.clear()
+    renderer.autoClear = false
+    cam.position.set(Math.sin(giro) * Math.cos(elev), Math.sin(elev), Math.cos(giro) * Math.cos(elev)).multiplyScalar(30)
+    cam.lookAt(0, 0, 0)
+    t.scissorTest = true
+    const lista = [...lugar.keys()].filter((i) => lugar[i] && malhas[i])
+    lista.forEach((i, k) => {
+      const [u, v, l] = lugar[i], [R, a, b] = limites(i), q = reduzido
+      cam.left = -R; cam.right = R; cam.bottom = a; cam.top = b; cam.updateProjectionMatrix()
+      t.viewport.set((u + 1) / q, (v + 1) / q, (l - 2) / q, (l - 2) / q); t.scissor.copy(t.viewport)
+      t.texture.generateMipmaps = t === alvo && k === lista.length - 1
+      estudio.add(malhas[i])
+      renderer.setRenderTarget(t); renderer.render(estudio, cam)
+      estudio.remove(malhas[i])
+    })
+    t.scissorTest = false; t.viewport.set(0, 0, t.width, t.height)
+    renderer.autoClear = auto; renderer.setRenderTarget(antes); renderer.setClearColor(cor, alfa)
+  }
+
+  // --- the pictures standing in the world ---
+  const proprios = { uFiguras: { value: alvo.texture }, uFigurasSol: { value: alvoSol.texture }, uTabela: { value: tabela }, uDireita: { value: new THREE.Vector3(1, 0, 0) }, uFrente: { value: new THREE.Vector3(0, 0, 1) }, uCima: { value: 1 / Math.cos(elevacao) } }
+  const CRESCE = 'float cresce = clamp((uMata * 1.6 - fract(jeito.z * 3.7) * 0.6), 0.0, 1.0); cresce = cresce * (1.0 + 0.6 * sin(cresce * 3.14159) * (1.0 - cresce)); vec4 t0 = texelFetch(uTabela, ivec2(0, int(jeito.x + 0.5)), 0), t1 = texelFetch(uTabela, ivec2(1, int(jeito.x + 0.5)), 0); float k = onde.w * cresce;'
+  const cabeca = 'attribute vec4 onde, jeito; uniform highp sampler2D uTabela; uniform float uTempo, uMata, uCima; varying vec2 vUvF;\n'
+  const mat = new THREE.ShadowMaterial({ transparent: false, side: THREE.DoubleSide, alphaToCoverage: true })
+  // The soft edge only decides how much of a pixel is covered; it must not make the page itself see-through.
+  Object.assign(mat, { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor })
+  mat.customProgramCacheKey = () => 'mundo-figuras'
+  mat.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, uni, proprios)
+    s.vertexShader = cabeca + 'uniform vec3 uDireita, uFrente, uSol; varying vec3 vTom;\n' + RUIDO + s.vertexShader
+      .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0, 1.0, 0.0);')
+      .replace('#include <begin_vertex>', `${CRESCE}
+        vec2 q = position.xy; float sobe = q.y * q.y, vento = (sin(uTempo * 0.9 + jeito.z) + 0.4 * sin(uTempo * 2.3 + jeito.z * 2.7)) * 0.014 * (t1.z - t1.y) * sobe;
+        // Standing upright through the foot of the plant, leaning a little towards the camera so its near leaves are not cut by the ground.
+        vec3 transformed = onde.xyz + uDireita * ((q.x * 2.0 - 1.0) * t1.x + vento) * k + vec3(0.0, mix(t1.y, t1.z, q.y) * k * uCima, 0.0) + (uFrente * 0.816 + vec3(0.0, 0.577, 0.0)) * t1.x * 0.7 * k;
+        vUvF = t0.xy + q * t0.zw;
+        vec2 lugarNoMundo = (modelMatrix * vec4(onde.xyz, 1.0)).xz; float manto = ru(vec3(lugarNoMundo * 0.05, 60.0)) - 0.5;
+        vTom = jeito.w * vec3(1.0 + 0.16 * jeito.y + 0.25 * manto, 1.0 + 0.03 * jeito.y, 1.0 - 0.18 * jeito.y - 0.2 * manto) * (1.0 + 0.16 * manto) * mix(mix(0.95, 0.74, step(1.5, t1.z)), 1.05, smoothstep(0.05, 0.6, q.y));`)
+      .replace('#include <shadowmap_vertex>', 'worldPosition.xyz = (modelMatrix * vec4(onde.xyz + vec3(0.0, mix(t1.y, t1.z, q.y) * k * uCima, 0.0), 1.0)).xyz + uSol * (0.3 + t1.x * 1.25 * k);\n#include <shadowmap_vertex>')
+    s.fragmentShader = 'uniform sampler2D uFiguras; varying vec2 vUvF; varying vec3 vTom;\n' + s.fragmentShader.replace(/gl_FragColor = [^;]+;/, `
+      vec4 t = texture2D(uFiguras, vUvF); float a = clamp((t.a - 0.42) / max(fwidth(t.a), 0.08) + 0.5, 0.0, 1.0); if (a < 0.1) discard;
+      vec3 c = t.rgb / t.a; c = c * c * vTom;
+      gl_FragColor = vec4(c * mix(vec3(0.44, 0.50, 0.58), vec3(1.0), getShadowMask()), a);`)
+  }
+  const sombra = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide })
+  sombra.customProgramCacheKey = () => 'mundo-figuras-sombra'
+  const ds = new THREE.Vector3(Math.cos(GIRO_SOL), 0, -Math.sin(GIRO_SOL)), f2 = (v) => v.toFixed(5)
+  sombra.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, uni, proprios)
+    s.vertexShader = cabeca + s.vertexShader.replace('#include <begin_vertex>', `${CRESCE}
+      vec4 t2 = texelFetch(uTabela, ivec2(2, int(jeito.x + 0.5)), 0); vec2 q = position.xy; vUvF = t0.xy + q * t0.zw;
+      vec3 transformed = onde.xyz + vec3(${f2(ds.x)}, 0.0, ${f2(ds.z)}) * (q.x * 2.0 - 1.0) * t1.x * k + vec3(0.0, mix(t2.x, t2.y, q.y) * k * ${f2(1 / Math.cos(ELEV_SOL))}, 0.0);`)
+    s.fragmentShader = 'uniform sampler2D uFigurasSol; varying vec2 vUvF;\n' + s.fragmentShader.replace('#include <map_fragment>', 'if (texture2D(uFigurasSol, vUvF).a < 0.5) discard;')
+  }
+  const quadro = { pos: dividir(new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0], 3)), idx: dividir(new THREE.BufferAttribute(new Uint16Array([0, 1, 2, 0, 2, 3]), 1)) }
+  let girado = null
+  return {
+    alvo, alvoSol, vivos, malhas, receber,
+    // The outline of the crowns as the sun sees them never changes.
+    prontas() { tabela.needsUpdate = true; fotografar(alvoSol, ELEV_SOL, GIRO_SOL, (i) => [dados[i * 12 + 4], dados[i * 12 + 8], dados[i * 12 + 9]], 2); girado = null },
+    virar(giro) {
+      if (girado !== null && Math.abs(giro - girado) < 0.004) return
+      girado = giro
+      proprios.uDireita.value.set(Math.cos(giro), 0, -Math.sin(giro)); proprios.uFrente.value.set(Math.sin(giro), 0, Math.cos(giro))
+      fotografar(alvo, elevacao, giro, (i) => [dados[i * 12 + 4], dados[i * 12 + 5], dados[i * 12 + 6]], 1)
+    },
+    // `lista`: eight numbers per plant: place, size, picture, tint, phase, brightness.
+    malha(lista, { comSombra = true, esfera = null } = {}) {
+      const g = new THREE.InstancedBufferGeometry(), b = new THREE.InstancedInterleavedBuffer(lista, 8)
+      g.setAttribute('position', quadro.pos); g.setIndex(quadro.idx)
+      g.setAttribute('onde', new THREE.InterleavedBufferAttribute(b, 4, 0)); g.setAttribute('jeito', new THREE.InterleavedBufferAttribute(b, 4, 4))
+      g.instanceCount = lista.length / 8
+      if (esfera) g.boundingSphere = esfera
+      const m = new THREE.Mesh(g, mat)
+      m.customDepthMaterial = sombra
+      m.castShadow = comSombra
+      m.receiveShadow = true
+      m.frustumCulled = !!esfera
+      return m
+    },
+  }
+}

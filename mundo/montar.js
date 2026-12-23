@@ -1,0 +1,79 @@
+// Pieces of a building into compact numbers, ready to be handed over from a worker: 32 bytes per corner, with the shade of tight places already worked out.
+import { gravar, espalhar } from '../cena/gravar.js'
+import { pintar } from '../gerador/materiais.js'
+
+const CEL = 0.27
+export const ESC = 1000, ESC_FIO = 500 // lengths travel as whole numbers: millimetres, and half that precision for the grain
+
+function sombreador(solidos) {
+  // A coarse box of cells around the building, and the same at half the detail.
+  const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity]
+  for (const { f } of solidos) for (const q of f) for (const p of q) for (let k = 0; k < 3; k++) { if (p[k] < min[k]) min[k] = p[k]; if (p[k] > max[k]) max[k] = p[k] }
+  const O = min.map((v) => v - 1.4), N = max.map((v, k) => Math.min(200, Math.ceil((v + 1.4 - O[k]) / CEL / 2) * 2)), g = new Float32Array(N[0] * N[1] * N[2]), celula = (x, y, z) => { const i = Math.floor((x - O[0]) / CEL), j = Math.floor((y - O[1]) / CEL), k = Math.floor((z - O[2]) / CEL); return i < 0 || j < 0 || k < 0 || i >= N[0] || j >= N[1] || k >= N[2] ? -1 : i + N[0] * (j + N[1] * k) }
+  const M = N.map((v) => v / 2), h = new Float32Array(M[0] * M[1] * M[2])
+  const ler = (d, n, cel, x, y, z) => {
+    const u = (x - O[0]) / cel - 0.5, v = (y - O[1]) / cel - 0.5, w = (z - O[2]) / cel - 0.5, i = Math.floor(u), j = Math.floor(v), k = Math.floor(w)
+    if (i < 0 || j < 0 || k < 0 || i >= n[0] - 1 || j >= n[1] - 1 || k >= n[2] - 1) return 0
+    const a = u - i, b = v - j, c = w - k, o = i + n[0] * (j + n[1] * k), X = 1, Y = n[0], Z = n[0] * n[1], m = (q) => d[q] + (d[q + X] - d[q]) * a, p = m(o) + (m(o + Y) - m(o)) * b, t = m(o + Z) + (m(o + Z + Y) - m(o + Z)) * b
+    return p + (t - p) * c
+  }
+  return {
+    encher(medida) { const l = []; espalhar(medida, CEL, celula, l); for (let i = 0; i < l.length; i += 2) g[l[i]] += l[i + 1] },
+    fechar() { for (let i = 0; i < g.length; i++) if (g[i] > 1) g[i] = 1; for (let k = 0; k < M[2]; k++) for (let j = 0; j < M[1]; j++) for (let i = 0; i < M[0]; i++) { let s = 0; for (let q = 0; q < 8; q++) s += g[i * 2 + (q & 1) + N[0] * (j * 2 + ((q >> 1) & 1) + N[1] * (k * 2 + (q >> 2)))]; h[i + M[0] * (j + M[1] * k)] = s / 8 } },
+    // How much open air a corner sees, from 0 to 1.
+    aberto(x, y, z, a, b, c) {
+      const deitada = Math.abs(b) > 0.7, ex = deitada ? 0.958 : 0, ey = deitada ? 0 : 1, ez = deitada ? 0.287 : 0
+      let tx = b * ez - c * ey, ty = c * ex - a * ez, tz = a * ey - b * ex
+      const q = Math.hypot(tx, ty, tz) || 1; tx /= q; ty /= q; tz /= q
+      const bx = b * tz - c * ty, by = c * tx - a * tz, bz = a * ty - b * tx
+      let s = 0
+      for (let i = 0; i < 4; i++) {
+        const k = i % 2 ? -0.67 : 0.67, u = i < 2 ? tx : bx, v = i < 2 ? ty : by, w = i < 2 ? tz : bz, dx = a * 0.743 + u * k, dy = b * 0.743 + v * k, dz = c * 0.743 + w * k, px = x + a * 0.1, py = y + b * 0.1, pz = z + c * 0.1
+        s += ler(g, N, CEL, px + dx * 0.38, py + dy * 0.38, pz + dz * 0.38) * 0.55 + ler(h, M, CEL * 2, px + dx * 0.95, py + dy * 0.95, pz + dz * 0.95) * 0.5
+      }
+      return 1 / (1 + s * 0.62)
+    },
+  }
+}
+
+const vazio = () => ({ n: 0, pos: [], nor: [], cor: [], fio: [], dentro: [], meia: [], ids: [], idx: [] })
+// `onde` turns and places each sketch when many go into one mesh. Returns one fixed part and the turning ones.
+export function montar(pecas, { sombra = true } = {}) {
+  const partes = new Map(), plantas = [], solidos = []
+  let n = 0, ultima = 0
+  for (const p of pecas) {
+    if (p.flora) { plantas.push(p.flora); continue }
+    if (p.ordem > ultima) ultima = p.ordem
+    const chave = p.gira ? p.gira.centro.join() : ''
+    if (!partes.has(chave)) partes.set(chave, { alvo: vazio(), gira: p.gira ?? null })
+    const { alvo } = partes.get(chave), etiqueta = Math.round((p.musgo ?? 0.4) * 15) * 16
+    for (const f of p.solidos) { const cor = pintar(p, f), o = gravar(alvo, f, cor, etiqueta + cor[3], p.liso, p.ordem, p.gira?.centro ?? [0, 0, 0], n++); if (sombra && !p.gira) solidos.push({ f, o }) }
+  }
+  const luz = sombra && solidos.length ? sombreador(solidos) : null
+  if (luz) { for (const { o } of solidos) luz.encher(o); luz.fechar() }
+  const saida = [...partes.values()].map(({ alvo: a, gira }) => {
+    const pos = new Int16Array(a.n * 4), nor = new Int8Array(a.n * 4), fio = new Int16Array(a.n * 4), cor = Uint8Array.from(a.cor), dentro = Int8Array.from(a.dentro), meia = Uint8Array.from(a.meia)
+    let r = 0
+    for (let i = 0; i < a.n; i++) {
+      const b = i * 3, c = i * 4, x = a.pos[b], y = a.pos[b + 1], z = a.pos[b + 2]
+      pos[c] = Math.round(x * ESC); pos[c + 1] = Math.round(y * ESC); pos[c + 2] = Math.round(z * ESC)
+      for (let k = 0; k < 3; k++) { nor[c + k] = a.nor[c + k]; fio[c + k] = Math.max(-32767, Math.min(32767, Math.round(a.fio[b + k] * ESC_FIO))) }
+      nor[c + 3] = luz && !gira ? Math.round(luz.aberto(x, y, z, a.nor[c] / 127, a.nor[c + 1] / 127, a.nor[c + 2] / 127) * 127) : 120
+      fio[c + 3] = Math.round((a.ids[i] / (ultima || 1)) * 32767)
+      r = Math.max(r, x * x + y * y + z * z)
+    }
+    return { pos, nor, fio, cor, dentro, meia, idx: a.n > 65535 ? Uint32Array.from(a.idx) : Uint16Array.from(a.idx), raio: Math.sqrt(r), gira }
+  })
+  return { partes: saida, plantas }
+}
+
+// Many sketches as one mesh, measured from the corner of their square of land.
+export function juntarEsbocos(lista) {
+  const alvo = vazio()
+  let n = 0
+  for (const { pecas, x, y, z, giro } of lista) {
+    const c = Math.cos(giro), k = Math.sin(giro)
+    for (const p of pecas) for (const f of p.solidos ?? []) { const q = f.map((face) => face.map(([a, b, d]) => [a * c + d * k + x, b + y, d * c - a * k + z])); q.tinta = f.tinta; const cor = pintar(p, f); gravar(alvo, q, cor, Math.round((p.musgo ?? 0.4) * 15) * 16 + cor[3], p.liso, 0, [0, 0, 0], n++) }
+  }
+  return { pos: Float32Array.from(alvo.pos), nor: Int8Array.from({ length: alvo.n * 4 }, (_, i) => (i % 4 === 3 ? 120 : alvo.nor[i])), fio: Int16Array.from({ length: alvo.n * 4 }, (_, i) => (i % 4 === 3 ? 0 : Math.max(-32767, Math.min(32767, Math.round(alvo.fio[Math.floor(i / 4) * 3 + (i % 4)] * ESC_FIO))))), cor: Uint8Array.from(alvo.cor), dentro: Int8Array.from(alvo.dentro), meia: Uint8Array.from(alvo.meia), idx: Uint32Array.from(alvo.idx) }
+}

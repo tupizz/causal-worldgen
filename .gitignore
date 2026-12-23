@@ -1,0 +1,5 @@
+node_modules/
+fotos/
+*.mp4
+/*.html
+.DS_Store

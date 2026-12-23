@@ -1,0 +1,27 @@
+// The engine: one seed and four dials in, an endless world out. It has no drawing in it and no borders.
+//   const mundo = criarEngine({ semente: 7, ajustes: { agua: 0.5, serra: 0.5, mata: 0.5, gente: 0.5 } })
+//   mundo.solo(x, z)       height of the ground, in metres
+//   mundo.ler(x, z)        everything known about that point: water, road, lot, climate
+//   mundo.porque(x, z)     what is there and why
+//   mundo.vilas(x, z, r)   villages around a point; mundo.planta(vila) gives its lots
+//   mundo.mato.arvores(x, z, lado)   trees of a square of land
+//   mundo.gente(vila)      who walks where in that village, and what for
+import { criarCamadas } from './nucleo.js'
+import { criarTerra } from './terra.js'
+import { criarPovo } from './povo.js'
+import { REGRAS } from './regras.js'
+import { criarMato } from './mato.js'
+import { criarPorque } from './porque.js'
+import { criarGente } from './gente.js'
+
+export const AJUSTES = { agua: 0.5, serra: 0.5, mata: 0.5, gente: 0.5 }
+export function criarEngine({ semente = 1, ajustes = {}, regras = REGRAS } = {}) {
+  const a = { ...AJUSTES, ...ajustes }, camada = criarCamadas(), terra = criarTerra({ semente, ajustes: a, camada }), povo = criarPovo({ semente, ajustes: a, camada, terra, regras })
+  const { solo, V, T } = povo, { P } = terra, porque = criarPorque({ terra, povo })
+  return {
+    semente, ajustes: a, camada, terra, povo, solo, P, V, T, porque, mato: criarMato({ semente, ajustes: a, terra, povo }), gente: criarGente({ semente, terra, povo }),
+    ler(x, z) { const altura = solo(x, z); return { altura, agua: { ...P }, via: { ...V }, lote: { ...T }, clima: { ...terra.clima(x, z) }, rocha: terra.rocha(x, z) } },
+    vilas: (x, z, raio = 250) => povo.vilasPerto(Math.floor(x / 230), Math.floor(z / 230), Math.ceil(raio / 230)).filter((v) => Math.hypot(v.x - x, v.z - z) < raio),
+    planta: (v) => povo.planta.em(v.i, v.j),
+  }
+}

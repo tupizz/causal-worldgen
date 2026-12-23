@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>/*TITULO*/</title>
+<style>
+  * { box-sizing: border-box; margin: 0 }
+  html, body { height: 100%; overflow: hidden; background: #e4ecec; overscroll-behavior: none }
+  body { font: 14px/1.35 Menlo, "DejaVu Sans Mono", Consolas, monospace; color: #2c3131; font-variant-numeric: tabular-nums; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent }
+  #cena { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab }
+  #cena:active { cursor: grabbing }
+  .placa, button { background: #edf0ef; border-radius: 10px; box-shadow: 0 0 0 1px rgb(44 49 49 / .1) }
+  button { font: inherit; color: inherit; border: 0; height: 40px; padding: 0 14px; cursor: pointer; white-space: nowrap; transition: background-color .12s, transform .12s; touch-action: manipulation }
+  button:hover { background: #fff }
+  button:active { transform: scale(.97) }
+  :focus-visible { outline: 2px solid #2c3131; outline-offset: 2px }
+  #topo { position: fixed; top: max(16px, env(safe-area-inset-top)); left: 16px; display: flex; gap: 6px }
+  #topo .placa { height: 40px; padding: 0 14px; display: flex; align-items: center }
+  #giro { position: fixed; top: max(16px, env(safe-area-inset-top)); right: 16px; display: flex; gap: 6px }
+  #giro button { width: 40px; padding: 0; display: grid; place-items: center }
+  #ajustes { position: fixed; top: calc(max(16px, env(safe-area-inset-top)) + 46px); left: 16px; padding: 14px 16px; display: grid; grid-template-columns: auto 160px; gap: 4px 16px; align-items: center }
+  input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 32px; background: none; margin: 0; cursor: pointer }
+  input[type=range]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: rgb(44 49 49 / .18) }
+  input[type=range]::-moz-range-track { height: 4px; border-radius: 2px; background: rgb(44 49 49 / .18) }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; margin-top: -7px; border-radius: 50%; background: #f2a81d; box-shadow: 0 0 0 1px #c9820a }
+  input[type=range]::-moz-range-thumb { width: 18px; height: 18px; border: 0; border-radius: 50%; background: #f2a81d; box-shadow: 0 0 0 1px #c9820a }
+  #camadas { position: fixed; bottom: max(20px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); display: flex; padding: 4px; gap: 2px }
+  #camadas button { background: none; box-shadow: none; border-radius: 7px; color: #6b7271 }
+  #camadas button:hover { background: rgb(44 49 49 / .06) }
+  #camadas button.feita { color: #2c3131 }
+  #camadas button[aria-pressed=true] { background: #f2a81d; color: #2c3131 }
+  #cartao { position: fixed; right: 16px; bottom: max(20px, env(safe-area-inset-bottom)); width: 340px; padding: 16px 18px 18px; -webkit-user-select: text; user-select: text }
+  #cartao h2 { font-size: 16px; font-weight: 400; line-height: 1.3; padding-right: 32px }
+  #cartao p { color: #5d6463; margin-top: 2px }
+  #cartao ul { list-style: none; padding: 0; margin-top: 12px; display: grid; gap: 8px }
+  #cartao li { padding-left: 14px; position: relative; text-wrap: pretty }
+  #cartao li::before { content: ""; position: absolute; left: 0; top: .5em; width: 6px; height: 6px; border-radius: 50%; background: #f2a81d }
+  #fechar { position: absolute; top: 8px; right: 8px; width: 32px; height: 32px; padding: 0; background: none; box-shadow: none; display: grid; place-items: center }
+  #fechar:hover { background: rgb(44 49 49 / .06) }
+  .nome { position: fixed; left: 0; top: 0; height: 26px; padding: 0 10px; border-radius: 8px; font-size: 12px; opacity: 0; pointer-events: none; transition: opacity .2s; will-change: transform }
+  .nome b { font-weight: 400 }
+  .nome:active { transform: none }
+  .nome.on { opacity: 1; pointer-events: auto }
+  #espera { position: fixed; left: 50%; top: 50%; width: 120px; height: 4px; margin: -2px 0 0 -60px; border-radius: 2px; background: rgb(44 49 49 / .14); overflow: hidden }
+  #espera::after { content: ""; position: absolute; inset: 0; border-radius: 2px; background: #f2a81d; animation: vai 1.1s ease-in-out infinite }
+  @keyframes vai { from { transform: translateX(-100%) } to { transform: translateX(100%) } }
+  [hidden] { display: none !important }
+  @media (max-width: 1080px) { #cartao { bottom: calc(max(20px, env(safe-area-inset-bottom)) + 60px) } }
+  @media (max-width: 760px) {
+    #topo { left: 12px; top: max(12px, env(safe-area-inset-top)) }
+    #giro { right: 12px; top: max(12px, env(safe-area-inset-top)) }
+    #topo #semente { display: none }
+    #ajustes { left: 12px; right: 12px; top: calc(max(12px, env(safe-area-inset-top)) + 46px); grid-template-columns: auto 1fr }
+    #camadas { left: 12px; right: 12px; bottom: max(12px, env(safe-area-inset-bottom)); transform: none }
+    #camadas button { flex: 1 1 auto; padding: 0; font-size: 12px; height: 42px }
+    #cartao { left: 12px; right: 12px; width: auto; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 58px); max-height: 46vh; overflow-y: auto }
+  }
+  @media (prefers-reduced-motion: reduce) { button, .nome { transition: none } #espera::after { animation-duration: 3s } }
+</style>
+<canvas id="cena" aria-label="Mundo"></canvas>
+<div id="nomes"></div>
+<div id="topo"><button id="outro">Outro mundo</button><button id="abrir" aria-expanded="false" aria-controls="ajustes">Ajustes</button><span id="semente" class="placa" aria-label="Número do mundo"></span></div>
+<div id="giro"><button id="esquerda" aria-label="Girar para a esquerda"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3.6 7.2A6 6 0 1 1 3 10.4M3.2 3.4v4h4"/></svg></button><button id="direita" aria-label="Girar para a direita"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14.4 7.2A6 6 0 1 0 15 10.4M14.8 3.4v4h-4"/></svg></button></div>
+<div id="ajustes" class="placa" hidden><label for="agua">Água</label><input id="agua" type="range" min="0" max="100"><label for="serra">Montanha</label><input id="serra" type="range" min="0" max="100"><label for="mata">Mata</label><input id="mata" type="range" min="0" max="100"><label for="gente">Gente</label><input id="gente" type="range" min="0" max="100"></div>
+<div id="camadas" class="placa" role="group" aria-label="Camadas"><button>Relevo</button><button>Água</button><button>Clima</button><button>Estradas</button><button>Casas</button><button>Plantas</button></div>
+<section id="cartao" class="placa" aria-live="polite" hidden><h2></h2><p></p><ul></ul><button id="fechar" aria-label="Fechar"><svg width="14" height="14" viewBox="0 0 14 14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2 2l10 10M12 2 2 12"/></svg></button></section>
+<div id="espera"></div>
+<script id="motor">/*MOTOR*/</script>
+<script type="module">/*CODIGO*/</script>
+</html>

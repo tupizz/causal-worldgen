@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>/*TITULO*/</title>
+<style>
+  * { box-sizing: border-box; margin: 0 }
+  html, body { height: 100%; overflow: hidden; background: #edf0ef }
+  body { font: 13px/1.2 Menlo, "DejaVu Sans Mono", Consolas, monospace; color: #3b3f3f }
+  #cena { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab }
+  #cena:active { cursor: grabbing }
+  #contador, #nome { position: fixed; left: 0; right: 0; text-align: center; pointer-events: none }
+  #contador { top: 4.6vh; color: #636868; font-size: clamp(12px, 1.35vw, 26px) }
+  #nome { bottom: 4.4vh; font-size: clamp(15px, 1.7vw, 32px) }
+  #pecas { position: fixed; left: 4.6vw; top: 50%; transform: translateY(-50%); list-style: none; padding: 0; display: grid; gap: .7vh; pointer-events: none }
+  #pecas li { display: grid; justify-items: center }
+  #pecas li[hidden] { display: none }
+  #pecas b { font-weight: 400; color: #636868; font-size: clamp(10px, .95vw, 18px); font-variant-numeric: tabular-nums }
+  .icone { position: relative; width: clamp(40px, 7.4vh, 92px); aspect-ratio: 1 }
+  .icone img { position: absolute; inset: 0; width: 100%; height: 100% }
+  .branco, .pisca .cheio { opacity: 0 }
+  .pisca .branco { opacity: 1 }
+  #botoes { position: fixed; right: 20px; bottom: 16px; display: flex; gap: 4px }
+  button { font: inherit; color: #636868; background: none; border: 0; border-radius: 6px; padding: 12px 10px; cursor: pointer }
+  button:hover { color: #1d2020; background: #e0e4e3 }
+  button:active { background: #d5dad9 }
+  button:focus-visible { outline: 2px solid #3b3f3f; outline-offset: -2px }
+  button[aria-pressed=true] { color: #1d2020; text-decoration: underline; text-underline-offset: 4px }
+  .captura #botoes { display: none }
+  .perto #pecas, .perto #nome, .perto #contador { opacity: 0 }
+  .perto button { background: #edf0ef }
+  @media (max-width: 700px) {
+    #pecas { left: 0; right: 0; top: auto; bottom: 104px; transform: none; display: flex; justify-content: center; gap: 0 }
+    .icone { width: min((100vw - 12px) / 8, 64px) }
+    #nome { bottom: 70px }
+    #botoes { left: 0; right: 0; bottom: 12px; justify-content: center }
+  }
+</style>
+<canvas id="cena"></canvas>
+<div id="contador"></div>
+<ul id="pecas"></ul>
+<div id="nome"></div>
+<div id="botoes">/*BOTOES*/</div>
+<script>if (location.search.includes('captura')) document.documentElement.classList.add('captura')</script>
+<script type="module">/*CODIGO*/</script>
+</html>

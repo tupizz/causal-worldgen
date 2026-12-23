@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>/*TITULO*/</title>
+<style>
+  * { box-sizing: border-box; margin: 0 }
+  html, body { height: 100%; overflow: hidden; background: #edf0ef; overscroll-behavior: none }
+  body { font: 14px/1.2 Menlo, "DejaVu Sans Mono", Consolas, monospace; color: #2c3131; font-variant-numeric: tabular-nums; -webkit-user-select: none; user-select: none }
+  #cena { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: pointer }
+  .placa { background: #edf0ef; border-radius: 10px; box-shadow: 0 0 0 1px rgb(44 49 49 / .1) }
+  #vila { position: fixed; top: max(16px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: 260px; padding: 11px 14px 12px; display: grid; grid-template-columns: 1fr auto; gap: 9px 12px }
+  #vila b { font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+  .trilho { height: 4px; border-radius: 2px; background: rgb(44 49 49 / .14); overflow: hidden }
+  .trilho i { display: block; height: 100%; width: 100%; border-radius: 2px; background: #f2a81d; transform: scaleX(0); transform-origin: left; transition: transform .25s ease-out }
+  #vila .trilho { grid-column: 1 / -1 }
+  #conta { position: fixed; top: max(16px, env(safe-area-inset-top)); left: 16px; padding: 11px 14px; display: flex; gap: 18px }
+  #conta span { display: flex; align-items: center; gap: 8px }
+  .moeda { width: 13px; height: 13px; border-radius: 50%; background: #f2a81d; box-shadow: inset 0 0 0 2px #c9820a; flex: none }
+  .boneco { width: 13px; height: 14px; flex: none }
+  #canto { position: fixed; top: max(16px, env(safe-area-inset-top)); right: 16px; display: flex; gap: 6px }
+  #acoes { position: fixed; bottom: max(20px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); display: flex; gap: 8px }
+  button { font: inherit; color: inherit; border: 0; border-radius: 10px; height: 40px; padding: 0 14px; cursor: pointer; display: flex; align-items: center; gap: 9px; white-space: nowrap; background: #edf0ef; box-shadow: 0 0 0 1px rgb(44 49 49 / .1); transition: background-color .12s, transform .12s; touch-action: manipulation }
+  button:hover { background: #fff }
+  button:active { transform: scale(.97) }
+  button:focus-visible { outline: 2px solid #2c3131; outline-offset: 2px }
+  #acoes button, #fim button { height: 48px; padding: 0 18px }
+  #contratar:not(:disabled), #fim button { background: #f2a81d; box-shadow: 0 0 0 1px #c9820a }
+  #contratar:not(:disabled):hover, #fim button:hover { background: #f8b636 }
+  #contratar:not(:disabled) .moeda { background: #fbe3ae }
+  button:disabled { color: #7d8483; cursor: default }
+  button:disabled:hover { background: #edf0ef }
+  button:disabled:active { transform: none }
+  button:disabled .moeda { background: #b9bfbe; box-shadow: inset 0 0 0 2px #979e9d }
+  kbd { font: inherit; font-size: 11px; line-height: 18px; min-width: 18px; text-align: center; border-radius: 4px; box-shadow: 0 0 0 1px currentColor; opacity: .55 }
+  .solto { position: fixed; left: 0; top: 0; pointer-events: none; will-change: transform }
+  #obra { padding: 8px 11px 9px; display: grid; grid-template-columns: auto auto; gap: 6px 12px; min-width: 124px; opacity: 0; transition: opacity .15s }
+  #obra.on { opacity: 1 }
+  #obra span { text-align: right }
+  #obra .trilho { grid-column: 1 / -1 }
+  #dica { padding: 9px 12px; white-space: nowrap; transition: opacity .3s }
+  .ganho { display: flex; align-items: center; gap: 6px; font-size: 17px; padding: 6px 10px; animation: subir 1.5s cubic-bezier(.2, .7, .3, 1) forwards }
+  @keyframes subir { from { opacity: 0; margin-top: 12px } 15% { opacity: 1 } 75% { opacity: 1 } to { opacity: 0; margin-top: -54px } }
+  #fim { position: fixed; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); transform: translateX(-50%); padding: 14px 14px 14px 20px; display: flex; gap: 28px; align-items: center; white-space: nowrap }
+  #fim h1 { font-size: 18px; font-weight: 400 }
+  #fim p { color: #5d6463; margin-top: 6px }
+  .festa #vila, .festa #dica, .festa #obra { display: none }
+  [hidden] { display: none !important }
+  @media (hover: none) { kbd { display: none } }
+  @media (max-width: 760px) {
+    #vila { top: calc(max(12px, env(safe-area-inset-top)) + 48px); left: 12px; right: 12px; width: auto; transform: none }
+    #conta { left: 12px; top: max(12px, env(safe-area-inset-top)); height: 40px; padding: 0 14px }
+    #canto { right: 12px; top: max(12px, env(safe-area-inset-top)) }
+    #acoes { left: 12px; right: 12px; transform: none }
+    #fim { left: 12px; right: 12px; transform: none; padding: 16px; flex-direction: column; align-items: stretch; text-align: center; gap: 14px }
+    #fim button { justify-content: center }
+    #acoes button { flex: 1; justify-content: center; padding: 0 8px }
+  }
+  @media (prefers-reduced-motion: reduce) { .ganho { animation-duration: 2s; animation-timing-function: steps(1) } button { transition: none } }
+</style>
+<canvas id="cena"></canvas>
+<div id="obra" class="solto placa"><b style="font-weight:400"></b><span></span><div class="trilho"><i></i></div></div>
+<div id="dica" class="solto placa"></div>
+<div id="conta" class="placa"><span aria-label="Moedas"><i class="moeda"></i><b id="moedas" style="font-weight:400">0</b></span><span aria-label="Construtores"><svg class="boneco" viewBox="0 0 13 14" fill="currentColor"><path d="M2.4 5a4.1 4.1 0 0 1 8.2 0h.9v1.2h-10V5zM1 14c0-3.6 2.2-6 5.5-6S12 10.4 12 14z"/></svg><b id="equipe" style="font-weight:400">1</b></span></div>
+<div id="vila" class="placa"><b></b><span></span><div class="trilho"><i></i></div></div>
+<div id="canto"><button id="cor">Cinza</button><button id="som" aria-pressed="true">Som</button><button id="outra">Outra vila</button></div>
+<div id="acoes"><button id="ajuda"><span>Pedir ajuda</span><kbd>F</kbd></button><button id="contratar"><span>Contratar</span><i class="moeda"></i><b style="font-weight:400"></b><kbd>C</kbd></button></div>
+<div id="fim" class="placa" hidden role="status"><div><h1></h1><p></p></div><button id="proxima">Construir outra vila</button></div>
+<script type="module">/*CODIGO*/</script>
+</html>

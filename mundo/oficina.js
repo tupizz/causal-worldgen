@@ -1,0 +1,112 @@
+// The heavy work, one order at a time: squares of land, buildings and answers. Runs in workers, or in the page itself where workers are not allowed.
+import { criarEngine } from '../engine/engine.js'
+import { construir, ALTURA } from '../engine/construir.js'
+import { paraDentro, distancia } from '../engine/povo.js'
+import { NO } from '../engine/terra.js'
+import { degrau } from '../engine/nucleo.js'
+import { limites } from '../gerador/base.js'
+import { FICHAS, fichaDe, moldar } from './fichas.js'
+import { montar, juntarEsbocos } from './montar.js'
+
+export const N = 128, LADO = [32, 64, 128] // squares per side of a piece of land, and its size in metres for each distance
+const GRAUDAS = new Set(['moita', 'roseira', 'junco', 'toco', 'capimAlto', 'papoula', 'lavanda', 'dente', 'centaurea', 'margarida'])
+const CULTURA = { trigo: 1, horta: 2, flores: 3, pomar: 4, pasto: 5 }, V1 = N + 1, byte = (v, a, b) => Math.max(0, Math.min(255, Math.round(((v - a) / (b - a)) * 255)))
+export const DIST = [-3, 7] // range of the distances that travel in one byte
+
+export function criarOficina() {
+  let m = null, receita = null
+  const oferecer = (o) => { const l = []; const ver = (v) => { if (ArrayBuffer.isView(v)) l.push(v.buffer); else if (v && typeof v === 'object') Object.values(v).forEach(ver) }; ver(o); return [...new Set(l)] }
+
+  function terreno({ nivel, i, j }) {
+    const lado = LADO[nivel], passo = lado / N, x0 = i * lado, z0 = j * lado, W = N + 3, alt = new Float32Array(W * W), { P, V, T } = m
+    const altura = new Float32Array(V1 * V1), normal = new Int8Array(V1 * V1 * 4), dist = new Uint8Array(V1 * V1 * 4), clima = new Uint8Array(V1 * V1 * 4), lavra = new Uint8Array(V1 * V1 * 4), agua = new Float32Array(V1 * V1).fill(-99), prof = new Float32Array(V1 * V1), fluxo = new Int8Array(V1 * V1 * 4)
+    let baixo = Infinity, alto = -Infinity
+    for (let b = 0; b < W; b++) for (let a = 0; a < W; a++) {
+      const x = x0 + (a - 1) * passo, z = z0 + (b - 1) * passo, h = m.solo(x, z)
+      alt[a + b * W] = h
+      if (!a || !b || a > V1 || b > V1) continue
+      const o = a - 1 + (b - 1) * V1, q = o * 4, rio = P.rio, lago = P.lago, mata = m.terra.bosque(x, z) * (1 - m.povo.limpo(x, z)), c = m.terra.clima(x, z)
+      altura[o] = h; if (h < baixo) baixo = h; if (h > alto) alto = h
+      // Out at sea a river is no longer there.
+      const noMar = P.natural < 0 && h < 0 && lago > 0 && P.nivel < 0.12, mar = noMar || (rio > 0.6 && lago > 0.6) ? h * 3 : 9
+      dist[q] = byte(V.via, ...DIST); dist[q + 1] = byte(noMar ? mar : Math.min(rio, lago, mar), ...DIST); dist[q + 2] = byte(T.lote, ...DIST); dist[q + 3] = byte(Math.min(T.campo, 7), ...DIST)
+      clima[q] = c.umido * 255; clima[q + 1] = P.serra * 255; clima[q + 2] = byte(c.geo, -1, 1); clima[q + 3] = mata * 255
+      const f = T.oCampo; if (f) { const [, v] = paraDentro(f, x, z); lavra[q] = CULTURA[f.cultura] * 40; lavra[q + 1] = byte(v, -8, 8) }
+      // Streets and the stretch of road inside a village are paved.
+      lavra[q + 2] = V.dono && V.via < 2 ? (V.tipo > 0 ? 255 : 255 * Math.max(0, ...[V.dono.estrada.a, V.dono.estrada.b].map((v) => 1 - degrau(12, 19, Math.hypot(v.x - x, v.z - z) + 2.4 * Math.sin(x * 0.7 + z)))) ) : 0; lavra[q + 3] = byte(T.acesso, -1, 3)
+      // Water wherever its level stands above the ground, and one step further so the shore closes.
+      const folga = 0.5 + passo * 1.6, n = noMar ? 0 : lago < folga ? P.oLago.nivel : rio < folga ? P.nivel : h < 0.6 ? 0 : -99
+      if (n > -90) {
+        agua[o] = n; prof[o] = n - h
+        if (!noMar && n === P.nivel && P.trecho) { const p = P.trecho.pts, e = p[P.k], g = p[P.k + 1], d = Math.hypot(g[0] - e[0], g[1] - e[1]) || 1, k = 1 - degrau(-0.5, 1.5, 0.6 - lago); fluxo[q] = ((g[0] - e[0]) / d) * 127 * k; fluxo[q + 1] = ((g[1] - e[1]) / d) * 127 * k; fluxo[q + 2] = Math.min(127, ((e[2] - g[2]) / d) * 500); fluxo[q + 3] = 127 }
+      }
+    }
+    for (let b = 0; b < V1; b++) for (let a = 0; a < V1; a++) { const o = a + 1 + (b + 1) * W, q = (a + b * V1) * 4, dx = alt[o - 1] - alt[o + 1], dz = alt[o - W] - alt[o + W], k = 127 / Math.hypot(dx, dz, 2 * passo); normal[q] = dx * k; normal[q + 1] = 2 * passo * k; normal[q + 2] = dz * k }
+    const molhado = []
+    for (let b = 0; b < N; b++) for (let a = 0; a < N; a++) { const p = a + b * V1, l = [p, p + 1, p + V1, p + V1 + 1]; if (l.some((q) => agua[q] > -90 && prof[q] > -0.02)) { const n = Math.max(...l.map((q) => agua[q])); for (const q of l) if (agua[q] < -90) { agua[q] = n; prof[q] = -0.5 } molhado.push(p, p + V1, p + 1, p + 1, p + V1, p + V1 + 1) } }
+
+    // --- what stands on this square: each thing belongs to the square its centre is in ---
+    const dentro = (t) => t.x >= x0 && t.z >= z0 && t.x < x0 + lado && t.z < z0 + lado, obras = new Map(), campos = new Set()
+    for (let u = Math.floor(x0 / NO); u * NO < x0 + lado; u++) for (let w = Math.floor(z0 / NO); w * NO < z0 + lado; w++) for (const t of m.povo.lotesPerto.em(u, w).lotes) { if (dentro(t)) obras.set(t.id, t); if (t.campo) campos.add(t) }
+    for (const p of m.povo.pontesPerto(x0 + lado / 2, z0 + lado / 2, lado * 0.72)) if (dentro(p)) obras.set(p.id, p)
+    const vilas = m.vilas(x0 + lado / 2, z0 + lado / 2, lado).filter(dentro).map((v) => ({ id: v.id, nome: v.nome, tipo: v.tipo, casas: v.casas, i: v.i, j: v.j, x: v.x, y: v.y, z: v.z }))
+
+    const plantas = [], por = (p, sp) => plantas.push(p.x - x0, p.y, p.z - z0, p.k, fichaDe(sp, p.v), ((p.v * 0.618) % 1) * 2 - 1, (p.x * 0.35 - p.z * 0.25) % 6.28, 0.9 + ((p.v * 0.382) % 1) * 0.18)
+    let arvores = 0
+    for (const p of m.mato.arvores(x0, z0, lado)) { por(p, p.sp === 'rochedo' ? `rochedo-${p.rocha}` : p.sp); arvores++ }
+    for (const t of campos) if (nivel < 2 || t.cultura === 'pomar') for (const p of m.mato.lavoura(t)) if (dentro(p)) por(p, p.sp)
+    const grandes = plantas.length / 8
+    // From a little further only bushes, reeds and stumps are worth their price.
+    if (nivel < 2) for (const p of m.mato.miudas(x0, z0, lado)) if (nivel === 0 || GRAUDAS.has(p.sp)) por(p, p.sp)
+    const r = { altura, normal, dist, clima, lavra, baixo, alto, plantas: Float32Array.from(plantas), grandes, vilas, obras: [...obras.values()].map((t) => ({ id: t.id, tipo: t.tipo, x: t.x, y: t.y, z: t.z, giro: t.giro, L: t.L ?? t.meia * 2, D: t.D ?? 3, raio: Math.hypot(t.L ?? t.meia * 2, t.D ?? 3) / 2 + 1, alto: ALTURA[t.tipo] })) }
+    if (molhado.length) r.agua = { nivel: agua, prof, fluxo, idx: Uint16Array.from(molhado) }
+    if (nivel === 2 && obras.size) r.esbocos = juntarEsbocos([...obras.values()].map((t) => ({ pecas: construir(t, m, { perto: false }), x: t.x - x0, y: t.y, z: t.z - z0, giro: t.giro })))
+    return r
+  }
+
+  const achar = ({ id, x, z }) => m.povo.lotesPerto.no(x, z).lotes.find((t) => t.id === id) ?? m.povo.pontesPerto(x, z, 3).find((p) => p.id === id)
+  function obra(pedido) {
+    const t = achar(pedido), pecas = construir(t, m), r = montar(pecas)
+    // Chimney mouths, so the page knows where smoke leaves.
+    const bocas = []
+    if (t.tipo === 'casa' || t.tipo === 'moinho d’água') for (const p of pecas) if (p.tipo === 'vaso' && p.solidos) { const { min, max } = limites(p.solidos.flat()); if (min[1] > 2.75) bocas.push([(min[0] + max[0]) / 2, max[1], (min[2] + max[2]) / 2]) }
+    return { ...r, bocas, plantas: r.plantas.map((p) => ({ ...p, ficha: p.sp === 'hera' ? -1 : fichaDe(p.sp, p.v ?? 0) })) }
+  }
+
+  // Walks along the line of sight until something is in the way, then asks the engine about that place.
+  function tocar({ de, para }) {
+    const n = Math.ceil(Math.hypot(para[0] - de[0], para[1] - de[1], para[2] - de[2]) / 0.35)
+    let p = para
+    for (let k = 0; k <= n; k++) {
+      const q = de.map((v, e) => v + ((para[e] - v) * k) / n), h = m.solo(q[0], q[2]), t = m.T.oLote
+      if (q[1] <= Math.max(h, m.P.lago < 0 ? m.P.oLago.nivel : m.P.rio < 0 ? m.P.nivel : 0)) { p = q; break }
+      if (t && m.T.lote < -0.2 && q[1] < t.y + (t.casa?.andar ? 2 : 0) + (ALTURA[t.tipo] ?? 1) * 0.85 && t.tipo !== 'campo') { p = q; break }
+    }
+    const r = m.porque(p[0], p[2]), f = r.forma
+    let volta = null
+    // The outline follows the ground.
+    if (f) {
+      const pts = [], por = (x, z) => pts.push(x, Math.max(m.solo(x, z), m.P.rio < 0 ? m.P.nivel : -99, m.P.lago < 0 ? m.P.oLago.nivel : -99) + 0.08, z)
+      if (f.r) for (let k = 0; k <= 72; k++) { const a = (k / 72) * 6.2832; const R = r.nome.startsWith('Lagoa') ? m.terra.margemDoLago(m.terra.lagos.no(f.x, f.z) ?? { ...f, R: f.r, fases: [0, 0] }, f.x + Math.cos(a), f.z + Math.sin(a)) : f.r; por(f.x + Math.cos(a) * R, f.z + Math.sin(a) * R) }
+      else { const c = Math.cos(f.giro), k = Math.sin(f.giro), q = [[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, -1]]; for (let e = 0; e < 4; e++) for (let w = 0; w < 10; w++) { const u = (q[e][0] + ((q[e + 1][0] - q[e][0]) * w) / 10) * (f.L / 2 + 0.12), v = (q[e][1] + ((q[e + 1][1] - q[e][1]) * w) / 10) * (f.D / 2 + 0.12); por(f.x + u * c + v * k, f.z - u * k + v * c) } pts.push(pts[0], pts[1], pts[2]) }
+      volta = Float32Array.from(pts)
+    }
+    return { nome: r.nome, onde: r.onde, razoes: r.razoes, ponto: p, volta }
+  }
+
+  // A good place to start: the largest village near the centre of the world.
+  function comecar() {
+    let v = null
+    for (let raio = 1; raio < 5 && !v; raio++) for (const q of m.povo.vilasPerto(0, 0, raio)) if (!v || q.casas - Math.hypot(q.x, q.z) * 0.006 > v.casas - Math.hypot(v.x, v.z) * 0.006) v = q
+    return v ? { x: v.x, y: v.y, z: v.z, nome: v.nome } : { x: 0, y: m.solo(0, 0), z: 0 }
+  }
+  const FAZER = { terreno, obra, tocar, comecar, gente: ({ i, j }) => { const v = m.povo.sitios.em(i, j); return v ? m.gente(v) : [] }, modelo: ({ ficha }) => { const { pos, nor, cor, vento, fol, idx, tronco } = moldar(FICHAS[ficha]); return { pos: pos.slice(), nor: nor.slice(), cor: cor.slice(), vento: vento.slice(), fol: fol.slice(), idx: idx.slice(), tronco } } }
+  return {
+    fazer(pedido) {
+      const k = pedido.mundo && JSON.stringify(pedido.mundo)
+      if (k && k !== receita) { m = criarEngine(pedido.mundo); receita = k }
+      return FAZER[pedido.faz](pedido)
+    },
+    oferecer,
+  }
+}
