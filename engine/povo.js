@@ -397,8 +397,9 @@ export function criarPovo({ semente, ajustes, camada, terra, regras }) {
     const lugares = passos.flatMap(([q, p]) => [-1, 1].flatMap((k) => [casa.recuo, casa.recuo + 3.4].map((recuo) => ({ rua: q, s: p.s, giro: Math.atan2(k * p.dir[1], -k * p.dir[0]), de: [p.x - k * p.dir[1] * (q.larg / 2 + recuo), p.z + k * p.dir[0] * (q.larg / 2 + recuo)], n: [-k * p.dir[1], k * p.dir[0]], recuo }))))
     for (let n = 0; n < FUTUROS && v.casas + n < 24; n++) {
       let melhor = null
+      const porte = casa.porteNovo(contexto, n), beiral = porte.andar ? 1.15 : 0.78, L = porte.L + beiral, D = porte.D + beiral
       for (const l of lugares) {
-        const [L, D] = casa.tamanho(contexto, v.casas + n, l), t = { ...l, L, D, x: l.de[0] + l.n[0] * (D / 2), z: l.de[1] + l.n[1] * (D / 2) }
+        const t = { ...l, L, D, x: l.de[0] + l.n[0] * (D / 2), z: l.de[1] + l.n[1] * (D / 2) }
         const previa = -Math.max(0, t.s - v.r) * 0.09 - (l.recuo - casa.recuo) * 0.2
         if (melhor && previa + 0.4 < melhor.nota) continue
         // Room to walk all around while it goes up.
@@ -410,7 +411,7 @@ export function criarPovo({ semente, ajustes, camada, terra, regras }) {
       if (!melhor) break
       const t = melhor.t
       Object.assign(t, { regra: 'casa', tipo: 'casa', nome: 'Casa', futuro: n + 1, folga: 1.7, nivela: true, vila: v, ordem: feitos + n, id: `${v.id}/f${n}`, semente: Math.floor(s.r() * 1e9), casa: null })
-      t.casa = casa.porte(contexto, v.casas + n)
+      t.casa = porte
       t.y = limitar(solo2(t.de[0], t.de[1]), t.alt - 0.8, t.alt + 0.8)
       casa.destinar(t, contexto)
       t.porque = [t.motivo ?? `Os moradores de ${v.nome} a levantaram para a família que cresceu, no lote livre mais perto da praça.`, ...casa.porque(t, contexto).slice(1)]

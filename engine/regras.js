@@ -83,7 +83,8 @@ export const REGRAS = [
     previa: (t, c) => -Math.max(0, t.s - c.v.r) * 0.09, teto: 0.4,
     nota: (t) => -t.desnivel * 0.45 - (t.agua && t.agua.d < 4 ? 0.8 : 0),
     planejar(t, c, n) { t.casa = porteDe(c, n); t.nome = 'Casa' },
-    porte: porteDe,
+    // The new ones alternate: a timber floor over the stone, then a low cottage.
+    porteNovo(c, n) { const p = porteDe(c, c.v.casas + n); return n % 2 ? p : { ...p, porte: 'media', andar: 1.75 } },
     // Trades are handed out once everything else stands, best match first.
     depois(c) {
       const casas = c.lotes.filter((t) => t.tipo === 'casa'), pares = []
