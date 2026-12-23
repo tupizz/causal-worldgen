@@ -1,5 +1,5 @@
 // Uses the endless world the way a person does and prints expected vs. actual for each step.
-//   node ferramentas/testar-mundo.mjs [uso] [passeio] [telefone] [deitado] [faixa] [longe] [sozinho] [fluidez]
+//   node ferramentas/testar-mundo.mjs [obra] [semGuardar] [uso] [passeio] [telefone] [deitado] [faixa] [longe] [sozinho] [fluidez]
 import { mkdirSync } from 'node:fs'
 import { abrir, raiz } from './navegador.mjs'
 mkdirSync(raiz + 'fotos', { recursive: true })
@@ -37,10 +37,10 @@ const CENAS = {
     conferir('tocar numa casa diz por que ela está ali', 'nome e 3 motivos, um deles a pedra das paredes', JSON.stringify(b), b?.length === 4 && b.some((t) => t.startsWith('As paredes são de')))
     await p.screenshot({ path: raiz + 'fotos/mundo-resposta.png' })
     await p.click('#fechar'); conferir('o X fecha a resposta', null, (await ler()).cartao)
-    const gente = await p.waitForFunction(() => { const f = [Math.sin(mundo.vista.giro), Math.cos(mundo.vista.giro)], b = mundo.gente().find((g) => g.andando && ![...mundo.obras.values()].some((o) => { const x = o.x - g.x, z = o.z - g.z, frente = x * f[0] + z * f[1]; return frente > -1 && frente < 16 && Math.abs(x * f[1] - z * f[0]) < o.raio })); return b && [b.x, b.y + 0.8, b.z, b.nome, b.faz] }, null, { timeout: 40000 }).then((h) => h.jsonValue())
+    const gente = await p.waitForFunction(() => { const f = [Math.sin(mundo.vista.giro), Math.cos(mundo.vista.giro)], b = mundo.gente().find((g) => g.andando && ![...mundo.obras.values()].some((o) => { const x = o.x - g.x, z = o.z - g.z, frente = x * f[0] + z * f[1]; return frente > -1 && frente < 16 && Math.abs(x * f[1] - z * f[0]) < o.raio })); return b && [b.x, b.y + 0.8, b.z, b.faz] }, null, { timeout: 40000 }).then((h) => h.jsonValue())
     const [gx, gy] = await naTela(p, ...gente.slice(0, 3)); await p.mouse.click(gx, gy); await espera(500)
     const g = (await ler()).cartao
-    conferir('tocar num morador diz aonde ele vai', 'começa com "Vai"', JSON.stringify(g), !!g && /^Vai /.test(g[1]))
+    conferir('tocar num morador diz o que ele faz agora e por quê', 'nome e uma frase', JSON.stringify(g), !!g && g.length === 2 && g[1].split(' ').length > 2)
     await p.keyboard.press('Escape'); conferir('Esc fecha a resposta', null, (await ler()).cartao)
     // The layers tell the story from bare land to plants.
     const vistos = []
@@ -146,6 +146,69 @@ const CENAS = {
     conferir('4 km de vilas depois, nenhuma ficou sem retrato', 0, faltou, faltou === 0 && vistas > 100); conferir('tela cheia', 'menos de 0,1% vazio', await buracos(), (await buracos()) < 0.001)
     await p.evaluate(() => { mundo.alvo.giro += 0.3 }); await nitida(); await salto('nem com a câmera noutro ângulo'); await p.screenshot({ path: raiz + 'fotos/mundo-vista-de-longe.png' }); await fim()
   },
+  // A whole house, from the empty lot to the family inside, as someone watching it would see it.
+  async obra() {
+    const { p, conferir, ler, pronta, parada, fim } = await abrirPagina('obra', '#m=1')
+    const espiar = () => p.waitForFunction(() => mundo.canteiros.sitios.size > 0 && mundo.gente().length > 0, null, { timeout: 60000 })
+    await espiar(); await espera(1000)
+    const primeira = () => p.evaluate(() => { const s = [...mundo.canteiros.sitios.values()][0].obra; return { t0: s.t0, t1: s.t1, x: s.lote.x, y: s.lote.y, z: s.lote.z, etapas: s.etapas } })
+    const o = await primeira(), [tx, ty] = await naTela(p, o.x, o.y + 1, o.z)
+    conferir('ao abrir, a obra está na tela sem procurar', 'dentro da tela', `${tx.toFixed(0)}, ${ty.toFixed(0)}`, tx > 60 && tx < 1220 && ty > 80 && ty < 700)
+    await p.screenshot({ path: raiz + 'fotos/obra-ao-abrir.png' })
+    const pecas = () => p.evaluate(() => { const s = [...mundo.canteiros.sitios.values()][0]; return { dePe: s.camadas.reduce((n, c) => { if (!c.janela) return n; const [a, b] = c.janela.split(':').map(Number); return n + (c.nome === 'mato' ? 0 : b - a) }, 0), monte: s.montes.map((m) => m.tem) } })
+    const antes = await pecas(); await espera(60000); const depois = await pecas()
+    conferir('um minuto olhando, a obra andou', 'peças ou material mudaram', `${antes.dePe} -> ${depois.dePe} peças`, JSON.stringify(antes) !== JSON.stringify(depois))
+    // Touching the site, stage by stage, from the empty lot to the finished house.
+    await p.evaluate(([x, z]) => mundo.ver(x, z, 9), [o.x, o.z]); await parada()
+    const tocar = async () => { await p.click('#cena', { position: { x: 0, y: 0 }, trial: true }).catch(() => {}); const [x, y] = await naTela(p, o.x, o.y + 0.4, o.z); await p.evaluate(([x, y]) => mundo.perguntar(x, y), [x, y]); await espera(300); return (await ler()).cartao }
+    const ler1 = []; let k = 0
+    for (const e of o.etapas) {
+      await p.evaluate((t) => mundo.relogio.por(t), e.t0 + (e.t1 - e.t0) * 0.7); await espera(1200)
+      await p.screenshot({ path: raiz + `fotos/obra-${String(++k).padStart(2, '0')}-${e.id}.png` })
+      await p.evaluate((l) => mundo.perguntar(...l), await naTela(p, o.x + 0, o.y + 0.3, o.z)); await espera(200)
+      let c = (await ler()).cartao
+      // Someone standing in front answers first; a step to the side reaches the site.
+      if (!c?.[0].startsWith('Obra')) { await p.evaluate((l) => mundo.perguntar(...l), await naTela(p, o.x + 1.6, o.y + 0.1, o.z + 1.2)); await espera(200); c = (await ler()).cartao }
+      ler1.push(c)
+    }
+    const agora = ler1.map((c) => c?.find((t) => t.startsWith('Agora: '))?.match(/etapa (\d+) de/)?.[1])
+    conferir('o cartão acompanha cada etapa, na ordem', o.etapas.map((_, i) => i + 1).join(), agora.join(), agora.join() === o.etapas.map((_, i) => i + 1).join())
+    conferir('o cartão diz o que falta, quem trabalha e o que há no monte', 'em todas menos o fim', `${ler1.filter((c) => c?.some((t) => t.startsWith('Trabalham aqui'))).length} com gente, ${ler1.filter((c) => c?.some((t) => t.startsWith('Falta: '))).length} com o que falta de ${ler1.length}`, ler1.slice(0, -1).every((c) => c?.some((t) => t.startsWith('Falta: '))) && ler1.filter((c) => c?.some((t) => t.startsWith('Trabalham aqui'))).length > ler1.length * 0.7 && ler1.some((c) => c?.some((t) => /No canteiro: \S+ \d+/.test(t))))
+    await p.keyboard.press('Escape')
+    await p.evaluate((t) => mundo.relogio.por(t), o.t1 + 5); await espera(1500); await p.screenshot({ path: raiz + 'fotos/obra-pronta.png' })
+    await p.evaluate((l) => mundo.perguntar(...l), await naTela(p, o.x, o.y + 1.5, o.z)); await espera(300); const pronto = (await ler()).cartao
+    conferir('a casa pronta entra para a vila, com morador e por quê', 'Obra terminada e motivos', JSON.stringify(pronto), !!pronto?.some((t) => t.startsWith('Obra terminada')) && pronto.length > 3)
+    await p.keyboard.press('Escape')
+    // Nobody inside anybody.
+    let colados = 0, olhados = 0
+    for (let q = 0; q < 8; q++) { await p.evaluate((t) => mundo.relogio.por(t), 260 + q * 97); await p.evaluate(([x, z]) => mundo.ver(x - 10, z - 10, 30), [o.x, o.z]); await espera(900); const r = await p.evaluate(() => { const g = mundo.gente(); let n = 0; for (let i = 0; i < g.length; i++) for (let j = i + 1; j < g.length; j++) if (Math.abs(g[i].y - g[j].y) < 0.6 && Math.hypot(g[i].x - g[j].x, g[i].z - g[j].z) < 0.25) n++; return [n, g.length] }); colados += r[0]; olhados += r[1] }
+    conferir('duas pessoas não ocupam o mesmo lugar', 'quase nunca (até 2%)', `${colados} pares colados em ${olhados} pessoas vistas`, olhados > 40 && colados <= olhados * 0.02)
+    // Away and back, then a reload: the work goes on from where the clock is.
+    await p.evaluate((t) => mundo.relogio.por(t), 420); await espera(800); const meio = await pecas()
+    await p.evaluate(([x, z]) => mundo.ver(x + 700, z + 500, 40), [o.x, o.z]); await espera(2500); await pronta(); await p.evaluate(([x, z]) => mundo.ver(x, z, 12), [o.x, o.z]); await espera(2000)
+    const volta = await pecas(), relogio = await p.evaluate(() => mundo.relogio.agora)
+    conferir('sair de perto e voltar não recomeça a obra', `pelo menos ${meio.dePe} peças`, `${volta.dePe} peças, relógio ${relogio.toFixed(0)} s`, volta.dePe >= meio.dePe && relogio > 424)
+    await p.reload(); await p.waitForSelector('html[data-pronto]', { timeout: 60000 }); await espiar(); await espera(1500)
+    const depoisDeRecarregar = await p.evaluate(() => mundo.relogio.agora)
+    conferir('recarregar a página guarda o andamento', `mais de ${relogio.toFixed(0)} s`, `${depoisDeRecarregar.toFixed(0)} s`, depoisDeRecarregar >= relogio - 4)
+    // Two villages at work at once.
+    const outra = await p.evaluate(() => { const v = [...document.querySelectorAll('.nome')].length; return v })
+    await p.evaluate(() => mundo.ver(mundo.alvo.x - 90, mundo.alvo.z - 70, 85)); await espera(1500); await pronta()
+    const duas = await p.waitForFunction(() => [...mundo.moradores.vilas.values()].filter((v) => v && [...mundo.canteiros.sitios.keys()].some((k) => k.startsWith(`v${v.v.i},${v.v.j}/`))).length >= 2, null, { timeout: 45000 }).then(() => true, () => false)
+    conferir('duas vilas perto constroem ao mesmo tempo', 'duas com canteiro', await p.evaluate(() => [...mundo.canteiros.sitios.keys()].join(' ')), duas)
+    await p.evaluate(() => { mundo.mundo.semente = 7; mundo.criar(true) }); await espera(800); await pronta()
+    const outroMundo = await p.evaluate(() => mundo.relogio.agora)
+    conferir('outro mundo começa a própria obra do começo', 'menos de 260 s', `${outroMundo.toFixed(0)} s`, outroMundo < 260)
+    await fim()
+  },
+  // Some viewers refuse storage: the page has to live without it.
+  async semGuardar() {
+    const { p, conferir, fim } = await abrirPagina('semGuardar', '#m=1')
+    await p.addInitScript(() => Object.defineProperty(window, 'localStorage', { get() { throw new Error('recusado') } })); await p.reload(); await p.waitForSelector('html[data-pronto]', { timeout: 60000 })
+    await p.waitForFunction(() => mundo.gente().length > 0, null, { timeout: 60000 }); const a = await p.evaluate(() => mundo.relogio.agora); await espera(2000)
+    conferir('sem poder guardar, o tempo corre do mesmo jeito', 'relógio anda', (await p.evaluate(() => mundo.relogio.agora) - a).toFixed(1), await p.evaluate(() => mundo.relogio.agora) > a + 1)
+    await fim()
+  },
   async sozinho() {
     const { p, conferir, buracos, ler, fim, abriu } = await abrirPagina('sozinho', '?sozinho&m=5')
     conferir('sem ajudantes, a página faz tudo sozinha', 'menos de 40 s', `${(abriu / 1000).toFixed(1)} s, local ${await p.evaluate(() => mundo.oficiais.local)}`, abriu < 40000 && await p.evaluate(() => mundo.oficiais.local))
@@ -159,7 +222,7 @@ const CENAS = {
     await fim()
   },
 }
-const quais = process.argv.slice(2).length ? process.argv.slice(2) : ['uso', 'passeio', 'telefone', 'deitado', 'faixa', 'longe', 'sozinho']
+const quais = process.argv.slice(2).length ? process.argv.slice(2) : ['uso', 'passeio', 'telefone', 'deitado', 'faixa', 'longe', 'sozinho', 'obra', 'semGuardar']
 await Promise.all(quais.map((q) => CENAS[q]().catch((e) => { falhas++; console.log([...(feitas[q] ?? []), `FALHA ${q} parou: ${e.message.slice(0, 400)}`].join('\n')) })))
 await navegador.close()
 console.log(falhas ? `${falhas} falhas` : 'tudo certo')
