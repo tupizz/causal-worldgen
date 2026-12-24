@@ -134,11 +134,21 @@ export async function testarToque(navegador, conferir, limpos) {
     if (dist(a, b) > 0.15) medidas.enganos++
     conferir(`${nome} tocar em cima de um painel não anda`, '< 0.15', dist(a, b).toFixed(2), dist(a, b) < 0.15)
     await passar(p, 1.5)
-    const eu = await noTela(p), alvo = [eu[0] - Math.min(90, w * 0.25), eu[1] + Math.min(70, h * 0.18)]
-    a = await ler(p)
-    await p.toque.baixo(1, ...alvo); await p.toque.mexe(1, alvo[0] + 4, alvo[1] + 3); await p.toque.solta(1); await passar(p, 1.6)
+    // A spot of open ground a few steps away, clear of every lot, where a finger can reach it.
+    const chao = await p.evaluate(() => {
+      const s = jogo.estado.sim, v = s.voce
+      for (const d of [2.5, 3.2, 2, 1.6, 4, 5]) for (let k = 0; k < 48; k++) {
+        const x = v.x + Math.cos(k) * d, z = v.z + Math.sin(k) * d, q = jogo.estado.foco.clone().set(x, 0, z).project(jogo.camera), tx = ((q.x + 1) / 2) * innerWidth, ty = ((1 - q.y) / 2) * innerHeight
+        // Nothing on the line of sight either: a building there would be what the finger points at.
+        // An untouched lot is flat; one with work on it may stand several metres in front of the spot.
+        const vista = (o) => Array.from({ length: o.feito ? 12 : 2 }, (_, h) => s.mapa.distancia(o.lote, x + Math.sin(jogo.estado.giro) * h, z + Math.cos(jogo.estado.giro) * h)).every((e) => e > 0.3)
+        if (s.mapa.livre(x, z) && [...s.obras.values()].every(vista) && tx > 20 && tx < innerWidth - 20 && document.elementFromPoint(tx, ty)?.id === 'cena') return { x, z, tx, ty }
+      }
+    })
+    conferir(`${nome} há chão livre para tocar`, true, !!chao)
+    await p.toque.baixo(1, chao.tx, chao.ty); await p.toque.mexe(1, chao.tx + 4, chao.ty + 3); await p.toque.solta(1); await passar(p, 2.5)
     b = await ler(p)
-    conferir(`${nome} toque trêmulo num lugar anda até lá`, 'andou', dist(a, b).toFixed(1), dist(a, b) > 0.8)
+    conferir(`${nome} toque trêmulo num lugar anda até lá`, '< 0.8 do lugar', dist(b, chao).toFixed(1), dist(b, chao) < 0.8)
 
     // Play on by tapping, and look at what covers the builder and the site.
     const cobriu = []
@@ -211,6 +221,27 @@ export async function testarToque(navegador, conferir, limpos) {
       const a = await ler(p)
       conferir('tocar no marcador leva até a obra', 'numa obra ou obra pronta', a.obra ?? `${a.postas} peças`, !!a.obra || a.postas > 80)
     }
+    await p.context().close()
+  }
+  // The marker floats over the village, so gestures that start on it are still gestures.
+  {
+    const p = await aparelho([430, 780])
+    await passar(p, 1)
+      // It floats over the village, so gestures that start on it are still gestures.
+      const meio = () => p.evaluate(() => { const r = rumo.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2] })
+      const antes = await ler(p)
+      let [x, y] = await meio()
+      await p.toque.baixo(1, 80, 500); await p.toque.baixo(2, x, y)
+      await p.toque.arrasta(1, 30, 520, 4); await p.toque.arrasta(2, x + 60, y - 20, 4)
+      await p.toque.solta(2); await p.toque.solta(1); await passar(p, 0.8)
+      const depois = await ler(p)
+      if (dist(antes, depois) > 0.15) medidas.enganos++
+      conferir('pinça com um dedo no marcador aproxima e não anda', 'vista menor, < 0.15', `${antes.vista.toFixed(1)} -> ${depois.vista.toFixed(1)}, ${dist(antes, depois).toFixed(2)}`, depois.vista < antes.vista - 1 && dist(antes, depois) < 0.15)
+      ;[x, y] = await meio()
+      await p.toque.baixo(1, x, y); await p.toque.arrasta(1, x - 60, y, 4); await passar(p, 0.6); await p.toque.solta(1); await passar(p, 0.4)
+      const solto = await ler(p)
+      await passar(p, 0.6)
+      conferir('arrasto que começa no marcador é direcional, e soltar para', 'andou e parou', `${dist(depois, solto).toFixed(1)}, ${dist(solto, await ler(p)).toFixed(2)}`, dist(depois, solto) > 0.5 && dist(solto, await ler(p)) < 0.15)
     await p.context().close()
   }
   // "Outra vila" asks first; rotating keeps the game; reloading brings it back.

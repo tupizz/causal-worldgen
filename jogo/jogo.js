@@ -324,8 +324,8 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => teclas.delete(e.key.toLowerCase()))
 const tela = $('cena')
 const aproximar = (v) => { j.vistaAlvo = Math.min(cheia(), Math.max(8, v)); j.zoom = j.vistaAlvo / enquadrar() }
-const controle = criarToque(tela, $('alavanca'), {
-  tocar: (x, y) => { if (!menu(false)) tocar(x, y) },
+const controle = criarToque(tela, $('alavanca'), $('rumo'), {
+  tocar: (x, y, noMarcador) => { if (!menu(false)) noMarcador ? irAoRumo() : tocar(x, y) },
   pegou: () => { menu(false); j.sim.voce.caminho = []; marca.visible = false; andou() },
   zoom: () => j.vistaAlvo, aproximar, acordar: () => som.abrir(),
 })
@@ -354,7 +354,9 @@ addEventListener('contextmenu', (e) => { if (dedo) e.preventDefault() })
 document.addEventListener('gesturestart', (e) => e.preventDefault())
 addEventListener('wheel', (e) => { e.preventDefault(); aproximar(j.vistaAlvo * Math.exp(e.deltaY * 0.0018)) }, { passive: false })
 $('ajuda').onclick = pedir
-$('rumo').onclick = () => { som.abrir(); if (j.rumo) irAObra(j.rumo); andou() }
+function irAoRumo() { som.abrir(); if (j.rumo) irAObra(j.rumo); andou() }
+// Fingers reach the marker through the gesture reader above.
+$('rumo').onclick = (e) => { if (e.pointerType !== 'touch') irAoRumo() }
 // Returns whether it was open, so the tap that closes it does nothing else.
 function menu(abrir) {
   const estava = document.documentElement.classList.contains('menu')
@@ -390,7 +392,10 @@ $('proxima').onclick = () => outra(true)
 for (const b of document.querySelectorAll('button')) {
   b.addEventListener('click', () => b.blur()) // keep the space bar and arrows for walking
   // Browsers only make a click out of the first finger down: a second one, with the thumb still walking, presses here.
-  b.addEventListener('pointerup', (e) => { if (e.pointerType === 'touch' && !e.isPrimary && !b.disabled) b.click() })
+  b.addEventListener('pointerup', (e) => {
+    const r = b.getBoundingClientRect()
+    if (b.id !== 'rumo' && e.pointerType === 'touch' && !e.isPrimary && !b.disabled && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) b.click()
+  })
 }
 
 // --- loop ---

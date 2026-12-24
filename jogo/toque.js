@@ -2,7 +2,8 @@
 // The stick is born wherever the thumb lands, so it serves either hand in either orientation.
 const FOLGA = 12, RAIO = 52, DUPLO = 250, TOQUE = 700
 
-export function criarToque(tela, anel, { tocar, pegou, zoom, aproximar, acordar }) {
+// `boia` is a button floating over the world: for gestures it is part of the ground, and a tap on it is told apart.
+export function criarToque(tela, anel, boia, { tocar, pegou, zoom, aproximar, acordar }) {
   const dedos = new Map(), ponta = anel.firstElementChild
   // `veneno`: there was a pinch, so no finger does anything else until all of them are up.
   let alavanca = null, veneno = false, desde = 0, abertura = 0
@@ -14,11 +15,11 @@ export function criarToque(tela, anel, { tocar, pegou, zoom, aproximar, acordar 
     anel.style.transform = `translate(${d.ox}px, ${d.oy}px)`
     ponta.style.transform = `translate(${x * k}px, ${y * k}px)`
   }
-  tela.addEventListener('pointerdown', (e) => {
+  const desce = (e) => {
     if (e.pointerType === 'mouse') return
     e.preventDefault()
     // Times come from the events: a page that stalls handles them late, and that must not stretch a tap.
-    const d = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: e.timeStamp, morto: false }
+    const d = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: e.timeStamp, morto: false, boia: e.currentTarget === boia }
     dedos.set(e.pointerId, d)
     tela.setPointerCapture(e.pointerId)
     if (dedos.size === 1) return
@@ -29,7 +30,8 @@ export function criarToque(tela, anel, { tocar, pegou, zoom, aproximar, acordar 
     esconder()
     const [a, b] = par()
     abertura = Math.hypot(a.x - b.x, a.y - b.y) * zoom()
-  })
+  }
+  for (const alvo of [tela, boia]) alvo.addEventListener('pointerdown', desce)
   tela.addEventListener('pointermove', (e) => {
     const d = dedos.get(e.pointerId)
     if (!d) return
@@ -55,7 +57,7 @@ export function criarToque(tela, anel, { tocar, pegou, zoom, aproximar, acordar 
     if (!d) return
     dedos.delete(e.pointerId)
     if (alavanca === e.pointerId) { alavanca = null; esconder() }
-    else if (e.type === 'pointerup' && !veneno && !d.morto && e.timeStamp - d.t < TOQUE && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) <= FOLGA) tocar(d.x0, d.y0)
+    else if (e.type === 'pointerup' && !veneno && !d.morto && e.timeStamp - d.t < TOQUE && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) <= FOLGA) tocar(d.x0, d.y0, d.boia)
     if (!dedos.size) veneno = false
     // Sound and vibration may only start from a finger that lifts.
     if (e.type === 'pointerup') acordar()
