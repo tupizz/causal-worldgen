@@ -60,6 +60,10 @@ const ABRE = 0.035, ALTO = 8
 export function amaciar(sol) { const c = sol.shadow.camera; sol.shadow.radius = Math.round(c.far - c.near) + Math.min(0.9, (ALTO * ABRE) / (c.right - c.left)) }
 // Three.js reads the map 17 times for every point. Here six readings tell the points that are all in the sun or all in the shade,
 // which are nearly all of them, and only the edges are read again. Two of the six stay close by, or a rope casts a broken shadow.
+// Each reading is written out with its numbers already worked out: a loop whose length the card finds out by itself cost a third more.
+const SONDAS = ['vec2( 0.0 )', 'f * 1.7 * ponto', 'f * - 1.7 * ponto', 'e * busca', '( e * - 0.4 + f * 0.7 ) * busca', '( e * - 0.3 - f * 0.5 ) * busca'], LEITURAS = 8
+const sondar = SONDAS.map((d, i) => `z = unpackRGBAToDepth( texture2D( shadowMap, shadowCoord.xy + ${d} ) ); tapa = step( z + ${i < 3 ? '0.02' : '0.12'} / fundura, shadowCoord.z ); soma += z * tapa; tampa += tapa;`).join('\n\t\t\t')
+const espalhar = Array.from({ length: LEITURAS }, (_, i) => { const r = Math.sqrt((i + 0.5) / LEITURAS), g = i * 2.39996; return `step( z, unpackRGBAToDepth( texture2D( shadowMap, shadowCoord.xy + e * ${(r * Math.cos(g)).toFixed(4)} + f * ${(r * Math.sin(g)).toFixed(4)} ) ) )` }).join('\n\t\t\t\t\t+ ')
 export function prepararDia() {
   const s = THREE.ShaderChunk.shadowmap_pars_fragment, a = s.indexOf('#if defined( SHADOWMAP_TYPE_PCF )'), b = s.indexOf('#elif defined( SHADOWMAP_TYPE_PCF_SOFT )')
   if (s.includes('BORDA_DO_DIA')) return
@@ -70,23 +74,14 @@ export function prepararDia() {
 			float ponto = 1.0 / shadowMapSize.x, fundura = floor( shadowRadius ), busca = clamp( fract( shadowRadius ), 2.0 * ponto, 24.0 * ponto );
 			float giro = 6.2832 * fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) );
 			vec2 e = vec2( cos( giro ), sin( giro ) ), f = vec2( - e.y, e.x );
-			float tampa = 0.0, soma = 0.0;
-			for ( int i = 0; i < 6; i ++ ) {
-				vec2 d = i == 0 ? vec2( 0.0 ) : i == 1 ? f * 1.7 * ponto : i == 2 ? f * - 1.7 * ponto : ( i == 3 ? e : i == 4 ? e * - 0.4 + f * 0.7 : e * - 0.3 - f * 0.5 ) * busca;
-				float z = unpackRGBAToDepth( texture2D( shadowMap, shadowCoord.xy + d ) ), tapa = step( z + ( i < 3 ? 0.02 : 0.12 ) / fundura, shadowCoord.z );
-				soma += z * tapa; tampa += tapa;
-			}
-			if ( tampa > 5.5 ) shadow = 0.0;
+			float tampa = 0.0, soma = 0.0, z, tapa;
+			${sondar}
+			if ( tampa > ${SONDAS.length - 0.5} ) shadow = 0.0;
 			else if ( tampa > 0.5 ) {
 				float longe = shadowCoord.z - soma / tampa, largo = clamp( longe * fundura * ${(1 / ALTO).toFixed(4)} * fract( shadowRadius ), 2.0 * ponto, busca );
 				// A wide edge reads the map away from the point, where the ground itself may stand nearer the sun: it is given that much room.
-				float z = shadowCoord.z - longe * 0.04;
-				shadow = 0.0;
-				for ( int i = 0; i < 8; i ++ ) {
-					float r = sqrt( ( float( i ) + 0.5 ) * 0.125 ) * largo, g = float( i ) * 2.39996;
-					shadow += step( z, unpackRGBAToDepth( texture2D( shadowMap, shadowCoord.xy + ( e * cos( g ) + f * sin( g ) ) * r ) ) );
-				}
-				shadow *= 0.125;
+				z = shadowCoord.z - longe * 0.04; e *= largo; f *= largo;
+				shadow = ${(1 / LEITURAS).toFixed(4)} * ( ${espalhar} );
 			}
 
 		` + s.slice(b)
