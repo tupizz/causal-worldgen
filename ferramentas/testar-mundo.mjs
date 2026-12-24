@@ -169,10 +169,9 @@ const CENAS = {
     for (const e of o.etapas) {
       await p.evaluate((t) => mundo.relogio.por(t), e.t0 + (e.t1 - e.t0) * 0.7); await espera(1200)
       await p.screenshot({ path: raiz + `fotos/obra-${String(++k).padStart(2, '0')}-${e.id}.png` })
-      await p.evaluate((l) => mundo.perguntar(...l), await naTela(p, o.x + 0, o.y + 0.3, o.z)); await espera(200)
-      let c = (await ler()).cartao
       // Someone standing in front answers first; a step to the side reaches the site.
-      if (!c?.[0].startsWith('Obra')) { await p.evaluate((l) => mundo.perguntar(...l), await naTela(p, o.x + 1.6, o.y + 0.1, o.z + 1.2)); await espera(200); c = (await ler()).cartao }
+      let c = null
+      for (const [dx, dy, dz] of [[0, 0.3, 0], [1.6, 0.1, 1.2], [-1.6, 0.1, 1.2], [1.6, 0.1, -1.2], [-1.6, 0.1, -1.2]]) { await p.evaluate((l) => mundo.perguntar(...l), await naTela(p, o.x + dx, o.y + dy, o.z + dz)); await espera(200); c = (await ler()).cartao; if (c?.[0].startsWith('Obra')) break }
       ler1.push(c)
     }
     const agora = ler1.map((c) => c?.find((t) => t.startsWith('Agora: '))?.match(/etapa (\d+) de/)?.[1])
