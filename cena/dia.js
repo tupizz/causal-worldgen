@@ -58,8 +58,8 @@ const ABRE = 0.035, ALTO = 8
 // Three.js has one free number for this, `radius`, and the shader needs two: how many metres deep the map is goes in the whole part,
 // and the widest edge, in parts of the map, in the rest.
 export function amaciar(sol) { const c = sol.shadow.camera; sol.shadow.radius = Math.round(c.far - c.near) + Math.min(0.9, (ALTO * ABRE) / (c.right - c.left)) }
-// Three.js reads the map 17 times for every point. Here five readings tell the points that are all in the sun or all in the shade,
-// which are nearly all of them, and only the edges are read again.
+// Three.js reads the map 17 times for every point. Here six readings tell the points that are all in the sun or all in the shade,
+// which are nearly all of them, and only the edges are read again. Two of the six stay close by, or a rope casts a broken shadow.
 export function prepararDia() {
   const s = THREE.ShaderChunk.shadowmap_pars_fragment, a = s.indexOf('#if defined( SHADOWMAP_TYPE_PCF )'), b = s.indexOf('#elif defined( SHADOWMAP_TYPE_PCF_SOFT )')
   if (s.includes('BORDA_DO_DIA')) return
@@ -67,18 +67,18 @@ export function prepararDia() {
   THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }', REVELAR)
   THREE.ShaderChunk.shadowmap_pars_fragment = s.slice(0, a) + /* glsl */ `#if defined( SHADOWMAP_TYPE_PCF ) // BORDA_DO_DIA
 
-			float ponto = 1.0 / shadowMapSize.x, fundura = floor( shadowRadius ), busca = clamp( fract( shadowRadius ), 1.5 * ponto, 24.0 * ponto );
+			float ponto = 1.0 / shadowMapSize.x, fundura = floor( shadowRadius ), busca = clamp( fract( shadowRadius ), 2.0 * ponto, 24.0 * ponto );
 			float giro = 6.2832 * fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) );
 			vec2 e = vec2( cos( giro ), sin( giro ) ), f = vec2( - e.y, e.x );
 			float tampa = 0.0, soma = 0.0;
-			for ( int i = 0; i < 5; i ++ ) {
-				vec2 d = i == 0 ? vec2( 0.0 ) : i == 1 ? e : i == 2 ? - e : i == 3 ? f * 0.6 : f * - 0.6;
-				float z = unpackRGBAToDepth( texture2D( shadowMap, shadowCoord.xy + d * busca ) ), tapa = step( z + 0.05 / fundura * float( i ), shadowCoord.z );
+			for ( int i = 0; i < 6; i ++ ) {
+				vec2 d = i == 0 ? vec2( 0.0 ) : i == 1 ? f * 1.7 * ponto : i == 2 ? f * - 1.7 * ponto : ( i == 3 ? e : i == 4 ? e * - 0.4 + f * 0.7 : e * - 0.3 - f * 0.5 ) * busca;
+				float z = unpackRGBAToDepth( texture2D( shadowMap, shadowCoord.xy + d ) ), tapa = step( z + ( i < 3 ? 0.02 : 0.12 ) / fundura, shadowCoord.z );
 				soma += z * tapa; tampa += tapa;
 			}
-			if ( tampa > 4.5 ) shadow = 0.0;
+			if ( tampa > 5.5 ) shadow = 0.0;
 			else if ( tampa > 0.5 ) {
-				float longe = shadowCoord.z - soma / tampa, largo = clamp( longe * fundura * ${(1 / ALTO).toFixed(4)} * fract( shadowRadius ), 1.2 * ponto, busca );
+				float longe = shadowCoord.z - soma / tampa, largo = clamp( longe * fundura * ${(1 / ALTO).toFixed(4)} * fract( shadowRadius ), 2.0 * ponto, busca );
 				// A wide edge reads the map away from the point, where the ground itself may stand nearer the sun: it is given that much room.
 				float z = shadowCoord.z - longe * 0.04;
 				shadow = 0.0;
