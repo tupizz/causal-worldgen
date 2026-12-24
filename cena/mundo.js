@@ -55,7 +55,8 @@ export function criarMundo({ cena, renderer, tempo, relogio = tempo, cinza = fal
     }
     let n = 0
     for (const b of m.gente) if (b.boneco && Math.abs((b.boneco.y ?? 0) - m.vila.relevo(b.x, b.z)) < 0.3) n = pisadas(b, pes, n)
-    contato.preparar(0, 0, 46, 1, pes, n)
+    // Feet move less than a point of that map in one frame: every other frame is enough.
+    contato.preparar(0, 0, 46, 1, pes, n, vez % 2 === 0)
     // The square is paved; the worn earth of the streets and yards is what `chao` painted.
     const { x, z, r } = m.vila.praca
     poeira.seguir(m.gente, (a, b) => (Math.hypot(a - x, b - z) < r + 0.4 ? 0 : chao.seca(a, b)))
