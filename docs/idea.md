@@ -40,6 +40,8 @@ The big things are placed for a reason, and the world can tell you the reason wh
 For the lots of a village, the reason is written down when the lot is placed.
 For rivers, roads and forest, it is worked out again from the same numbers that put them there.
 
+![A house outlined in a village, and a card saying why it is there: it faces the road to Lapa da Cruz, its walls are the stone of that ground and its roof is slate](media/world-why.webp)
+
 Small things are different.
 Which jar stands by a door or which stone has a chip is a draw from the seed, with no reason behind it.
 

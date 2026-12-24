@@ -19,7 +19,7 @@ async function abrir(arquivo, busca, { largura = 1200, altura = 750, escala = 1,
   const p = await ctx.newPage()
   p.on('pageerror', (e) => erros.push(`${arquivo}: ${e}`))
   p.on('console', (m) => m.type() === 'error' && erros.push(`${arquivo}: ${m.text()}`))
-  await p.goto(`file://${raiz}${arquivo}?captura${busca ? '&' + busca : ''}${hash}`)
+  await p.goto(`file://${raiz}${arquivo}?captura&lang=en${busca ? '&' + busca : ''}${hash}`)
   await p.waitForSelector('html[data-pronto]', { timeout: 180000 })
   // `limpo` leaves only the world: no panels, buttons or names.
   if (limpo) await p.addStyleTag({ content: 'body > :not(canvas):not(script) { display: none !important }' })
@@ -89,8 +89,6 @@ const CENAS = {
     for (let k = 1; k < 6; k++) { filtro += `[${de}][${k}]xfade=transition=fade:duration=${troca}:offset=${k * dura}[x${k}];`; de = `x${k}` }
     ffmpeg([...entradas, '-filter_complex', `${filtro}[${de}]fps=8,scale=800:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=128:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle`, saida + 'layers.gif'])
     guardar('layers.gif')
-    ffmpeg([...fotos.flatMap((f) => ['-i', f]), '-filter_complex', '[0][1][2]hstack=3[a];[3][4][5]hstack=3[b];[a][b]vstack,scale=1500:-1', '-c:v', 'libwebp', '-quality', '82', saida + 'layers.webp'])
-    guardar('layers.webp')
     await p.context().close()
   },
   async mundo() {
@@ -167,8 +165,6 @@ const CENAS = {
     await p.addStyleTag({ content: '.pisca .cheio { opacity: 1 !important } .pisca .branco { opacity: 0 !important }' })
     await p.evaluate(() => ruina.quadro(899, 4))
     await foto(p, 'village.webp')
-    await p.setViewportSize({ width: 960, height: 600 })
-    await filme(p, 'village-build.gif', 48, (k) => p.evaluate(([q, t]) => ruina.quadro(q, t), [Math.round((k / 47) * 620), k / 10]), { fps: 10, largura: 600, cores: 96, pausa: 1.5 })
     await p.context().close()
   },
   async torres() {
