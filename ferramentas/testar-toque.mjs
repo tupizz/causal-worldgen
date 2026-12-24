@@ -236,6 +236,19 @@ export async function testarToque(navegador, conferir, limpos) {
     limpos(p, 'voltar')
     await p.context().close()
   }
+  // A call or another app freezes the page for a while: nothing jumps when it comes back.
+  {
+    const p = await aparelho([390, 664])
+    await passar(p, 0.5)
+    // No frame for four seconds, then one arrives: what a phone does to a page in the background.
+    const salto = await p.evaluate(() => new Promise((ok) => requestAnimationFrame(() => {
+      const antes = jogo.tempo.value, t = performance.now()
+      while (performance.now() - t < 4000);
+      requestAnimationFrame(() => requestAnimationFrame(() => ok(jogo.tempo.value - antes)))
+    })))
+    conferir('voltar do segundo plano não dá salto no jogo', '< 0.5 s de jogo', salto.toFixed(2), salto < 0.5)
+    await p.context().close()
+  }
   // The published viewer refuses storage: the game must live without it.
   {
     const p = await aparelho([390, 664], 'vila=1', { antes: () => Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('recusado', 'SecurityError') } }) })
@@ -272,4 +285,31 @@ export async function testarToque(navegador, conferir, limpos) {
   }
   console.log('medidas', JSON.stringify(medidas))
   return medidas
+}
+
+// Frame rate on a phone screen with the processor slowed four times, a stand-in for an ordinary phone.
+export async function fluidezNoCelular(navegador, conferir) {
+  const c = await navegador.newContext({ viewport: { width: 390, height: 664 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true })
+  const p = await c.newPage()
+  await p.goto(`file://${encodeURI(arquivo)}?vila=1`)
+  await p.waitForSelector('html[data-pronto]', { timeout: 60000 })
+  await p.evaluate(() => { for (let t = 0; t < 80; t += 0.5) { jogo.robo(true); jogo.avancar(0.5) } })
+  await (await c.newCDPSession(p)).send('Emulation.setCPUThrottlingRate', { rate: 4 })
+  // Frames that reach the screen, counted where the renderer draws them.
+  const qps = (andando) => p.evaluate((andando) => new Promise((ok) => {
+    const r = jogo.renderer, desenha = r.render.bind(r)
+    let n = 0
+    r.render = (s, cam) => { desenha(s, cam); if (r.getRenderTarget() === null) n++ }
+    const tecla = (t) => andando && dispatchEvent(new KeyboardEvent(t, { key: 'd' })), t0 = performance.now()
+    tecla('keydown')
+    setTimeout(() => { tecla('keyup'); r.render = desenha; ok(Math.round(n / ((performance.now() - t0) / 1000))) }, 4000)
+  }), andando)
+  await espera(1500)
+  const andando = await qps(true)
+  conferir('celular, CPU 4x mais lenta, andando', '>= 30 quadros/s', andando, andando >= 30)
+  await p.evaluate(() => { const s = jogo.estado.sim; s.voce.caminho = []; for (const o of s.obras.values()) o.pronta = true })
+  await espera(3500)
+  const parado = await qps(false)
+  conferir('celular parado desenha no máximo 30 vezes por segundo', '<= 31', parado, parado <= 31)
+  await c.close()
 }
