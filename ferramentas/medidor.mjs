@@ -44,22 +44,25 @@ function instrumentar() {
   }
   M.repete = 1
   M.fila = []; M.sem = null; M.medindo = false
+  // A frame is the picture of the world from the eye plus whatever other passes follow it (clouds, the mirrored view of the water).
+  const nuvensDesligadas = !!mundo.nuvens?.desligadas
   R.render = function (cena, camera) {
-    if (cena === mundo.cena) M.camera = camera
+    const principal = cena === mundo.cena && !camera.userData.espelho
+    if (principal) { M.camera = camera; if (mundo.nuvens) mundo.nuvens.desligadas = nuvensDesligadas || (M.medindo && M.sem === 'nuvens') }
     if (!M.medindo) return render.call(this, cena, camera)
     const escondidos = []
     if (M.sem === 'sombras') R.shadowMap.needsUpdate = false
     else if (M.sem && cena === mundo.cena) cena.traverse((o) => { if (o.visible && (o.isMesh || o.isPoints) && parteDe(o) === M.sem) { o.visible = false; escondidos.push(o) } })
-    // Clouds may draw through passes of their own: whoever owns them says how to switch them off.
-    if (M.sem === 'nuvens' && mundo.nuvens) mundo.nuvens.desligadas = true
     // The same frame several times over: the graphics card is kept at its full speed and the timer has something to hold.
-    const q = gl.createQuery(), vezes = cena === mundo.cena ? M.repete : 1, sombra = R.shadowMap.needsUpdate
+    const q = gl.createQuery(), vezes = M.repete, sombra = R.shadowMap.needsUpdate
+    const antes = [info.render.triangles, info.render.calls]
     gl.beginQuery(ext.TIME_ELAPSED_EXT, q)
-    for (let v = 0; v < vezes; v++) { info.reset(); R.shadowMap.needsUpdate = sombra; render.call(this, cena, camera) }
+    for (let v = 0; v < vezes; v++) { if (principal) info.reset(); R.shadowMap.needsUpdate = sombra; render.call(this, cena, camera) }
     gl.endQuery(ext.TIME_ELAPSED_EXT)
+    // The counts of a later pass are those of one time through it.
+    if (!principal) { info.render.triangles = antes[0] + (info.render.triangles - antes[0]) / vezes; info.render.calls = antes[1] + (info.render.calls - antes[1]) / vezes }
     M.fila.push({ q, vezes, quadro: M.quadro })
     for (const o of escondidos) o.visible = true
-    if (mundo.nuvens) mundo.nuvens.desligadas = false
   }
   // A fixed load drawn by the same context between the frames: times are also given in units of it, which move with the machine
   // the same way the frames do. Its program and target are its own, and the renderer is told to forget what it had bound.
@@ -78,7 +81,7 @@ function instrumentar() {
   }
   // Triangles and draw calls of each part, the same on every machine: one frame drawn several times with nothing moving in between.
   M.contar = () => {
-    const passo = (sem, sombra) => { const s = M.sem, r = M.repete; M.sem = sem; M.repete = 1; M.medindo = true; R.shadowMap.needsUpdate = sombra; info.reset(); R.render(mundo.cena, M.camera); M.medindo = false; M.sem = s; M.repete = r; return [info.render.triangles, info.render.calls] }
+    const passo = (sem, sombra) => { const s = M.sem, r = M.repete; M.sem = sem; M.repete = 1; M.medindo = true; R.shadowMap.needsUpdate = sombra; info.reset(); R.render(mundo.cena, M.camera); mundo.nuvens?.desenhar(M.camera, mundo.vista); M.medindo = false; M.sem = s; M.repete = r; return [info.render.triangles, info.render.calls] }
     const tudo = passo(null, false), comSombra = passo(null, true), partes = { sombras: { tri: comSombra[0] - tudo[0], chamadas: comSombra[1] - tudo[1] } }
     for (const p of ['terreno', 'agua', 'plantas', 'predios', 'pessoas', 'nuvens']) { const sem = passo(p, false); partes[p] = { tri: tudo[0] - sem[0], chamadas: tudo[1] - sem[1] } }
     M.fila.forEach(({ q }) => gl.deleteQuery(q)); M.fila = []; R.shadowMap.needsUpdate = true
