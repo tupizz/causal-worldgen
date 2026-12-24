@@ -58,6 +58,12 @@ mundo.vilas(x, z, 300).map(mundo.planta)   // vilas por perto e seus lotes
 - Os dias e as obras são calculados pela semente e pelo relógio do mundo, então o mesmo endereço dá o mesmo resultado.
   Só o tempo passado fica guardado, no próprio aparelho; se o navegador não deixar, a página começa do início.
 - O desenho está em `mundo/moradores.js` e `mundo/canteiros.js`, e os bonecos em `jogo/bonecos.js`.
+- A aparência de cada morador sai da semente: corpo, idade, pele, rosto, cabelo, barba, roupa e acessórios, e ninguém da mesma vila sai como cópia.
+- O pé que apoia fica preso no chão, o corpo se inclina ao acelerar e na ladeira, e cada um anda do seu jeito.
+- No trabalho a ferramenta encosta na peça, na rocha, no tronco ou na fileira da horta, e os bancos (bigorna, mesa, cavalete) só aparecem onde o mundo não tem o objeto.
+- O corpo fica em `jogo/gente/`: `aparencia.js` (quem é), `roupa.js` e `cabeca.js` (a malha), `gestos.js` (o que as mãos fazem), `passo.js` (os pés) e `animar.js` (o esqueleto de cada quadro).
+- `node ferramentas/testar-gente.mjs` mede a gente onde a página a põe: variedade, rostos, pé no chão, olhar, obra, pano, andar, gestos e ladeira.
+  Rode só um deles pelo nome, e o que pode dar errado está em `ferramentas/FALHAS-GENTE.md`.
 - `node ferramentas/testar-mundo.mjs obra` acompanha uma casa inteira subir na página, e `semGuardar` abre sem poder guardar nada.
   O que pode dar errado nas obras está em `ferramentas/FALHAS-OBRA.md`.
 
