@@ -8,6 +8,8 @@ import { CELA } from './nevoa.js'
 // The layer of clouds, high above any hill, and how far along the ground the sun throws their shadows.
 export const NUVENS = { base: 72, topo: 104 }
 export const ALTURA_NUVEM = NUVENS.base + (NUVENS.topo - NUVENS.base) * 0.2 // the height the eye gives to a cloud: its broad lower part
+// A phone reads the noise of the mist once and not twice: at its size the smaller banks are hardly seen.
+const LEVE = Math.min(innerWidth, innerHeight) < 600
 export const AR = /* glsl */ `
   uniform vec2 uSolNuvem; // from a point of the ground to the cloud that shades it
   uniform vec3 uCorDoAr;
@@ -39,7 +41,7 @@ export const AR = /* glsl */ `
     if (h <= 0.0 || c.y <= 0.02) return vec2(0.0);
     // The noise is read half-way through the layer: banks that drift with the wind, thinner between them.
     vec2 q = p.xz + uMira.zw * min(h, 7.0) * 0.7 - vec2(0.94, 0.34) * uAr.w * 0.22;
-    float n = ru(vec3(q * 0.062, uAr.w * 0.025)) * 0.66 + ru(vec3(q * 0.19 + 9.0, p.y * 0.16 + uAr.w * 0.04)) * 0.34;
+    float n = ${LEVE ? 'ru(vec3(q * 0.085, p.y * 0.08 + uAr.w * 0.03))' : 'ru(vec3(q * 0.062, uAr.w * 0.025)) * 0.66 + ru(vec3(q * 0.19 + 9.0, p.y * 0.16 + uAr.w * 0.04)) * 0.34'};
     n = smoothstep(0.24, 0.76, n); h = max(0.0, c.x + (n - 0.5) * 2.4 - p.y);
     return vec2(1.0 - exp(-max(0.0, c.y * uAreaNevoa.w * 1.1 - (1.0 - n) * 0.40) * h * h / (h + 1.2) * 0.55), n);
   }
