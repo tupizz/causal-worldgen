@@ -1,0 +1,46 @@
+# Performance notes
+
+New since `performance.md` and `rendering.md` were written.
+Fold what is useful into those pages and delete this one.
+
+## One light for every page
+
+- `cena/sol.js` holds the direction of the sun and the height of the camera, with no Three.js, so the workers can read it.
+  Nothing else writes those numbers down, except the grey towers, which keep their own fixed sun.
+- `cena/dia.js` holds the lamps, the edge of the shadows and the grade of the colours.
+  The world, the village, the game, the plant bench, the pictures of far houses and the pictures of plants all take them from there.
+  When a house changes from picture to model, its mean colour moves 0.2 out of 255.
+- The grade is applied while each thing is painted on the screen, so it needs no pass of its own.
+  Three.js skips it when painting into a render target, so a picture that is shown later is graded once, not twice.
+  A plain background colour is not graded by Three.js: pass it through `revelada()`, or the edge of the village shows against the page.
+
+## Shadow edges
+
+- Three.js read the shadow map 17 times for each point.
+  Now six readings tell whether the point is all in the sun or all in the shade, and eight more run only on the edges.
+  Two of the six stay next to the point: with all of them further out, the shadow of a rope came out broken.
+- `light.shadow.radius` carries two numbers: the depth of the map in metres in the whole part, and the widest edge, as a share of the map, in the rest.
+  Call `amaciar(sun)` after changing the shadow camera, or the edges get the wrong width.
+
+## Drawing hooks
+
+- Keep `onBeforeRender` and `onBeforeShadow` as methods of a class (`Especie`, `Predio`).
+  A closure per mesh made V8 give up on the loops of Three.js that walk the scene, and the finished village of the builder cost 18% more processor.
+- An instanced mesh with zero instances still pays its whole set-up in each pass.
+  `passar(pass)` hides the plants that a pass has none of.
+
+## Faces nobody can see
+
+- The camera of the world only turns around a building, at one height, so the inside of its walls and most of what is under its roof never show.
+  `mundo/avista.js` finds those faces in a worker: it paints the building into small pictures of depths, from 16 sides and from the sun.
+- That takes as long as making the building, so it is not part of opening the page.
+  The order (`enxugar`) goes out once the view is complete, one building at a time, and the shorter list of triangles takes the place of the first one on the graphics card.
+- A building that grows again, when the houses are turned off and on, draws all its faces until it is whole.
+- Turning through 24 angles, 9 to 158 points in a million change, always alone, in cracks between stones.
+- Before counting what the world costs, wait for `mundo.apurando` to reach zero; `ferramentas/medidor.mjs` does.
+
+## Measuring
+
+- A graphics card that was idle runs its first second or two much faster than the rest.
+  The first page measured looks up to 70% cheaper than an identical copy of itself.
+  Discard the first round, change the order of the pages, and measure one page against its own copy to learn the size of the error.
