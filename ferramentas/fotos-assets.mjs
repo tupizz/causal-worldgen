@@ -58,10 +58,16 @@ function conferir(nome) {
   if (t > teto) process.exitCode = 1
 }
 
+// Every scene gets the page anew: the daylight rewrites Three.js's shaders for good, and the grey towers keep a sun of their own.
+const abrir = async () => {
+  await pagina.goto(pathToFileURL(join(rascunho, 'palco.html')).href)
+  await pagina.waitForSelector('html[data-pronto]', { timeout: 30000 }).catch((e) => { console.log(erros.join('\n')); throw e })
+}
 const todas = await pagina.evaluate(() => Object.keys(window.cenas))
 const pedidas = process.argv.slice(2)
 for (const nome of pedidas.length ? pedidas : todas) {
   if (!todas.includes(nome)) throw new Error(`no scene called ${nome}; the scenes are ${todas.join(', ')}`)
+  await abrir()
   const r = await pagina.evaluate((n) => window.cenas[n](), nome)
   if (r.foto) {
     png(join(rascunho, nome + '.png'), r.foto)

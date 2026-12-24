@@ -32,7 +32,7 @@ The ground is painted after whatever stands on it, so hidden pixels are never sh
 `mundo/aguas.js` colours water by depth, moves it the way the engine says the current goes, and draws foam only where something causes it: a mill wheel, a bridge pillar, a pier, a rock, a beach.
 `mundo/reflexo.js` draws houses and trees upside down into a small picture, only from near and only when the view has changed.
 
-![The world from high up: clouds, their shadows, forest, the shore and two villages](media/world-far.webp)
+![The world from high up: clouds, their shadows, forest, the shore and three villages](media/world-far.webp)
 
 ## Clouds
 

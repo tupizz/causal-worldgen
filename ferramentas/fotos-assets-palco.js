@@ -9,7 +9,7 @@ import { PEDRAS, MADEIRAS, REBOCOS } from '../gerador/materiais.js'
 import { montarMalhas, materiais } from '../cena/malhas.js'
 import { criarMundoDePecas } from '../cena/materia.js'
 import { iluminar, SOL } from '../cena/luz.js'
-import { iluminarDia, luzesDoDia, amaciar, prepararDia } from '../cena/dia.js'
+import { iluminarDia, luzesDoDia, amaciar, prepararDia, revelar, revelada } from '../cena/dia.js'
 import { texturaDeRuido } from '../cena/texturas.js'
 import { criarPlantas, materiaisDePlanta } from '../cena/plantas-vivas.js'
 import { texturaDosSolos, MATERIAS, SOLO } from '../cena/solo.js'
@@ -79,6 +79,9 @@ function escrever(g, texto, x, y, { corpo = 30, cor = TINTA, peso = 600, centro 
 function desenhar(g, cena, cam, x, y, w, h) {
   renderer.setSize(w, h, false)
   renderer.setClearColor(0x000000, 0)
+  // The grade the coloured pages give their picture. The grey tower and the bare geometry go without, as on the tower page.
+  if (cena.userData.cinza) renderer.toneMapping = THREE.NoToneMapping
+  else revelar(renderer)
   renderer.render(cena, cam)
   g.drawImage(renderer.domElement, x, y, w, h)
 }
@@ -760,6 +763,7 @@ window.cenas = {
     const pecas = casaDe('padeiro')
     const nua = new THREE.Scene()
     iluminarDia(nua, 8)
+    nua.userData.cinza = true
     // The grey mesher of the tower page knows solids only, so the plants stay out of this side.
     const malhas = montarMalhas(pecas.filter((p) => !p.flora).map((p) => ({ ...p, tom: Math.max(0.55, p.tom) })), materiais({ value: 0 }))
     malhas.mostrar(pecas.filter((p) => !p.flora).length)
@@ -779,6 +783,7 @@ window.cenas = {
     const torre = gerarTorre(TORRES[0]), malhas = montarMalhas(torre.pecas, materiais({ value: 0 }))
     const cena = new THREE.Scene()
     iluminar(cena, true, 11)
+    cena.userData.cinza = true
     cena.add(malhas.grupo)
     chaoDeSombra(cena)
     const w = 640, h = 640, [c, g] = folhaEmBranco(w, h), total = 72, n = torre.pecas.length
@@ -801,7 +806,7 @@ function mundoReal({ semente, x, z, raio, nivel = 1, casas = true, solos = 512 }
   const mundo = { semente }, lado = LADOS[nivel]
   const uni = { ...uniformes(), uSolos: { value: texturaDosSolos(solos) }, uRelevo: { value: 0 }, uClima: { value: 0 }, uAguas: { value: 1 }, uVias: { value: 1 }, uCampos: { value: 1 }, uCasas: { value: 1 }, uMata: { value: 1 } }
   const cena = new THREE.Scene()
-  cena.background = new THREE.Color(0xe4ecec)
+  cena.background = revelada(0xe4ecec)
   prepararDia()
   const { sol, todas } = luzesDoDia()
   sol.castShadow = true

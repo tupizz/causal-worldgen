@@ -2,7 +2,7 @@
 // Every page is opened with `?captura`, which holds its clock, so each frame is stepped by hand and comes out the same on a busy machine.
 // Build the pages first. Needs Google Chrome and ffmpeg.
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium } from 'playwright-core'
@@ -19,7 +19,7 @@ async function abrir(arquivo, busca, { largura = 1200, altura = 750, escala = 1,
   const p = await ctx.newPage()
   p.on('pageerror', (e) => erros.push(`${arquivo}: ${e}`))
   p.on('console', (m) => m.type() === 'error' && erros.push(`${arquivo}: ${m.text()}`))
-  await p.goto(`file://${raiz}${arquivo}?captura${busca ? '&' + busca : ''}${hash}`)
+  await p.goto(`file://${arquivo.startsWith('/') ? '' : raiz}${arquivo}?captura&lang=en${busca ? '&' + busca : ''}${hash}`)
   await p.waitForSelector('html[data-pronto]', { timeout: 180000 })
   // `limpo` leaves only the world: no panels, buttons or names.
   if (limpo) await p.addStyleTag({ content: 'body > :not(canvas):not(script) { display: none !important }' })
@@ -53,6 +53,28 @@ async function filme(p, nome, total, passo, { fps = 10, largura = 720, cores = 1
   ffmpeg(['-framerate', String(fps), '-i', join(pasta, '%04d.png'), '-vf', `tpad=stop_mode=clone:stop_duration=${pausa},scale=${largura}:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=${cores}:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle`, saida + nome])
   rmSync(pasta, { recursive: true })
   guardar(nome)
+}
+
+// --- the example of docs/engine.md ---
+// The engine as the page "Teaching it something new" leaves it: a copy of the sources with the example pasted in, so the
+// picture is of the code the docs show and the engine of the repository stays as it is.
+function ensinar() {
+  const copia = join(rascunho, 'ensino') + '/'
+  for (const pasta of ['engine', 'gerador', 'cena', 'mundo', 'jogo', 'ferramentas', 'package.json']) cpSync(raiz + pasta, copia + pasta, { recursive: true })
+  symlinkSync(raiz + 'node_modules', copia + 'node_modules')
+  const pagina = readFileSync(raiz + 'docs/engine.md', 'utf8').split('## Teaching it something new')[1]
+  const [regra, forma] = [...pagina.matchAll(/```js\n([\s\S]*?)```/g)].map((m) => m[1])
+  const colar = (arquivo, onde, por) => {
+    const antes = readFileSync(copia + arquivo, 'utf8')
+    if (!onde.test(antes)) throw new Error(`${arquivo} changed: the example of docs/engine.md no longer fits`)
+    writeFileSync(copia + arquivo, antes.replace(onde, por))
+  }
+  colar('engine/regras.js', /(export const REGRAS = \[[\s\S]*?)\n\]/, (_, lista) => `${lista}\n${regra}]`)
+  colar('engine/construir.js', /const PERTO = \{\n/, (inicio) => inicio + forma)
+  colar('engine/construir.js', /export const ALTURA = \{ /, (inicio) => `${inicio}colmeias: 0.7, `)
+  const r = spawnSync('node', [copia + 'ferramentas/build.mjs', 'mundo.html'], { stdio: 'inherit' })
+  if (r.status !== 0) throw new Error('the page with the example did not build')
+  return copia
 }
 
 // --- the endless world ---
@@ -89,8 +111,6 @@ const CENAS = {
     for (let k = 1; k < 6; k++) { filtro += `[${de}][${k}]xfade=transition=fade:duration=${troca}:offset=${k * dura}[x${k}];`; de = `x${k}` }
     ffmpeg([...entradas, '-filter_complex', `${filtro}[${de}]fps=8,scale=800:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=128:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle`, saida + 'layers.gif'])
     guardar('layers.gif')
-    ffmpeg([...fotos.flatMap((f) => ['-i', f]), '-filter_complex', '[0][1][2]hstack=3[a];[3][4][5]hstack=3[b];[a][b]vstack,scale=1500:-1', '-c:v', 'libwebp', '-quality', '82', saida + 'layers.webp'])
-    guardar('layers.webp')
     await p.context().close()
   },
   async mundo() {
@@ -130,6 +150,25 @@ const CENAS = {
     await foto(p, 'world-why.webp')
     await p.context().close()
   },
+  // The rule the docs teach the engine, touched in the village where it put its hives.
+  async colmeias() {
+    const copia = ensinar(), { criarEngine } = await import(copia + 'engine/engine.js'), motor = criarEngine({ semente: 7, lingua: 'en' })
+    const vilas = motor.vilas(0, 0, 900).map((v) => ({ v, colmeias: motor.planta(v).lotes.find((t) => t.tipo === 'colmeias') }))
+    console.log(`${vilas.filter((o) => o.colmeias).length} of ${vilas.length} villages within 900 m keep hives`)
+    const { v, colmeias: t } = vilas.find((o) => o.v.nome === 'Vila do Moinho' && o.colmeias)
+    const p = await abrir(copia + 'mundo.html', '', { largura: 940, altura: 670, hash: '#m=7' })
+    await cheio(p)
+    await olhar(p, { x: t.x, z: t.z, alt: 11 })
+    await p.evaluate(([x, y, z]) => {
+      const v = mundo.camera.position.clone().set(x, y + 0.3, z).project(mundo.camera)
+      mundo.perguntar(((v.x + 1) / 2) * innerWidth, ((1 - v.y) / 2) * innerHeight)
+    }, [t.x, motor.solo(t.x, t.z), t.z])
+    await p.waitForFunction(() => !cartao.hidden, null, { timeout: 120000 })
+    await quadros(p, 6)
+    console.log((await p.evaluate(() => cartao.innerText)).replaceAll('\n', ' | '), `(${v.nome})`)
+    await foto(p, 'teach-hives.webp')
+    await p.context().close()
+  },
   async telefone() {
     const p = await mundo({ largura: 390, altura: 740, escala: 2, celular: true })
     await olhar(p, { alt: 34 })
@@ -167,8 +206,6 @@ const CENAS = {
     await p.addStyleTag({ content: '.pisca .cheio { opacity: 1 !important } .pisca .branco { opacity: 0 !important }' })
     await p.evaluate(() => ruina.quadro(899, 4))
     await foto(p, 'village.webp')
-    await p.setViewportSize({ width: 960, height: 600 })
-    await filme(p, 'village-build.gif', 48, (k) => p.evaluate(([q, t]) => ruina.quadro(q, t), [Math.round((k / 47) * 620), k / 10]), { fps: 10, largura: 600, cores: 96, pausa: 1.5 })
     await p.context().close()
   },
   async torres() {
