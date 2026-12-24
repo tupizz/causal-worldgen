@@ -21,6 +21,14 @@ export function mao(C, lado, x, y, z, ex = 0, ey = 0, ez = 1, abre = 0.25, cx = 
   por(C, o + POS, x, y, z); por(C, o + EIXO, ex, ey, ez); por(C, o + CIMA, cx, cy, cz); por(C, o + POLO, d * 0.55, -0.1, -1); C[o + ABRE] = abre
 }
 export const polo = (C, lado, x, y, z) => por(C, MAO[lado] + POLO, x, y, z)
+const antiga = new Float64Array(13)
+// Part of the way from where the hand is to another hold, the elbow going out.
+function levar(C, lado, w, ...alvo) {
+  const o = MAO[lado], d = lado ? 1 : -1
+  for (let i = 0; i < 13; i++) antiga[i] = C[o + i]
+  mao(C, lado, ...alvo); polo(C, lado, d, -0.5, -0.6)
+  for (let i = 0; i < 13; i++) C[o + i] = antiga[i] + (C[o + i] - antiga[i]) * w
+}
 
 // Puts the tool so that its working spot sits at `alvo`, handle raised by `eleva` and turned by `gira` around the upright.
 export function ferrar(C, nome, alvo, eleva, gira = 0, lado = 1) {
@@ -28,7 +36,7 @@ export function ferrar(C, nome, alvo, eleva, gira = 0, lado = 1) {
   mao(C, lado, alvo[0] - ex * p[2] - ux * p[1], alvo[1] - ey * p[2] - uy * p[1], alvo[2] - ez * p[2] - uz * p[1], ex, ey, ez, 0, ux, uy, uz)
 }
 // The other hand on the same handle, `d` further along it (or back, when negative).
-export function segunda(C, d, lado = 0) {
+export function segunda(C, d, lado = 1) {
   const o = MAO[1 - lado], q = MAO[lado], l = lado ? -1 : 1
   for (let k = 0; k < 3; k++) { C[o + POS + k] = C[q + POS + k] + C[q + EIXO + k] * d; C[o + EIXO + k] = C[q + EIXO + k]; C[o + CIMA + k] = C[q + CIMA + k] }
   por(C, o + POLO, l * 0.7, -0.3, -0.7); C[o + ABRE] = 0
@@ -113,44 +121,44 @@ export const GESTO = {
   assentar: { obj: 'colher', fn(C, k) {
     const q = bate(k, 1.7), a = k.alvo, lado = s1(k.t * 2.1) * 0.06 * q
     ferrar(C, 'colher', [a[0] + lado, a[1] + q * 0.09, a[2] - q * 0.05], -0.45 + q * 0.4, q * 0.5)
-    mao(C, 0, a[0] - 0.14, a[1] + 0.04, a[2] - 0.07, 0.3, 0, 1, 0.55); C[CIN] += 0.1; C[PEI + 1] += s1(k.t * 0.9) * 0.1; olhar(k, a)
+    mao(C, 0, a[0] - 0.17, a[1] + 0.04, a[2] - 0.04, 0.3, 0, 1, 0.55); polo(C, 0, -1, -0.3, -0.4); C[CIN] += 0.1; C[PEI + 1] += s1(k.t * 0.9) * 0.1; olhar(k, a)
   } },
   amassar: { banca: 'mesa', fn(C, k) {
     const a = k.alvo, q = bate(k, 1.15), q2 = golpe(frac(k.u + 0.5))
-    for (const [lado, h] of [[1, q], [0, q2]]) { const d = lado ? 1 : -1; mao(C, lado, a[0] + d * (0.055 + h * 0.015), a[1] + h * 0.1, a[2] - h * 0.075, -d * 0.6, -0.3, 0.75, 0.15); polo(C, lado, d, -0.1, -0.5) }
-    C[CIN] += 0.26 - Math.min(q, q2) * 0.02 - (q + q2) * 0.05; C[PEI + 1] += (q - q2) * 0.13; C[PEL + 2] += (q + q2) * -0.015; olhar(k, a)
+    for (const [lado, h] of [[1, q], [0, q2]]) { const d = lado ? 1 : -1; mao(C, lado, a[0] + d * (0.028 + h * 0.042), a[1] + h * 0.1, a[2] - h * 0.075, -d * 0.6, -0.3, 0.75, 0.15); polo(C, lado, d, -0.1, -0.5) }
+    C[CIN] += 0.26 - Math.min(q, q2) * 0.02 - (q + q2) * 0.05; C[PEI + 1] += (q - q2) * 0.13; C[PEL + 2] += (q + q2) * -0.015; k.toca = 1; olhar(k, a)
   } },
   cavar: { obj: 'pa', banca: 'cova', duas: 0.2, fn(C, k) {
     const u = frac(k.t / 2.5), a = k.alvo
     k.u = u; k.contato = Math.abs(u - 0.3) * 2.5 < 0.5 / 60
     // Push the blade in, lever it, lift the earth and throw it aside.
     const desce = u < 0.3 ? 1 - suave(u / 0.3) : u > 0.84 ? suave((u - 0.84) / 0.16) : 0, ergue = u < 0.42 ? 0 : u < 0.62 ? suave((u - 0.42) / 0.2) : u < 0.84 ? 1 : 1 - suave((u - 0.84) / 0.16), joga = u < 0.6 ? 0 : u < 0.72 ? suave((u - 0.6) / 0.12) : u < 0.84 ? 1 : 1 - suave((u - 0.84) / 0.16)
-    ferrar(C, 'pa', [a[0] - joga * 0.3, a[1] + desce * 0.15 + ergue * 0.2 - 0.008, a[2] - desce * 0.07 - ergue * 0.08], -0.72 + desce * 0.1 + ergue * 0.55, -joga * 0.55); segunda(C, 0.2)
-    C[CIN] += 0.34 - ergue * 0.2; C[PEI] += 0.16 - ergue * 0.1; C[PEL + 1] -= 0.06 - ergue * 0.03; C[PEI + 1] += -joga * 0.35; C[CIN + 1] -= joga * 0.2; olhar(k, [a[0] - joga * 0.4, a[1] + joga * 0.2, a[2]])
+    ferrar(C, 'pa', [a[0] - joga * 0.22, a[1] + desce * 0.15 + ergue * 0.2 - 0.008, a[2] - desce * 0.03 + ergue * 0.1], -0.72 + desce * 0.1 + ergue * 0.55, -0.2 - joga * 0.38); segunda(C, 0.2)
+    C[CIN] += 0.34 - ergue * 0.2; C[PEI] += 0.16 - ergue * 0.1; C[PEL + 1] -= 0.06 - ergue * 0.03; C[PEI + 1] += -joga * 0.22; C[CIN + 1] -= joga * 0.1; olhar(k, [a[0] - joga * 0.4, a[1] + joga * 0.2, a[2]])
   } },
   misturar: { obj: 'pa', banca: 'masseira', sempre: true, duas: 0.2, fn(C, k) {
     const f = k.t * 3.1, a = k.alvo
-    ferrar(C, 'pa', [a[0] + c1(f) * 0.06, a[1] - 0.008, a[2] + s1(f) * 0.05], -0.66, s1(f) * 0.12); segunda(C, 0.2)
+    ferrar(C, 'pa', [a[0] + c1(f) * 0.018, a[1] - 0.008, a[2] + s1(f) * 0.015], -0.72, -0.28 + s1(f) * 0.1); segunda(C, 0.2)
     k.u = frac(f / TAU); k.contato = true
     C[CIN] += 0.3 + s1(f) * 0.05; C[PEI] += 0.12; C[PEL + 1] -= 0.05; C[PEL + 2] += s1(f) * 0.025; C[PEI + 1] += c1(f) * 0.14; olhar(k, a)
   } },
   capinar: { obj: 'enxada', banca: 'leira', duas: 0.2, fn(C, k) {
     const q = bate(k, 1.4), a = k.alvo, puxa = k.u > CONTATO ? suave((k.u - CONTATO) / 0.2) * (1 - suave((k.u - 0.94) / 0.06)) : 0
-    ferrar(C, 'enxada', [a[0] + vago(k.t, 1.4, 7) * 0.08, a[1] + q * 0.3 - 0.006, a[2] - q * 0.1 - puxa * 0.1], -0.62 + q * 0.95); segunda(C, 0.2)
+    ferrar(C, 'enxada', [a[0] + vago(k.t, 1.4, 7) * 0.035, a[1] + q * 0.3 - 0.006, a[2] + q * 0.04 - puxa * 0.05], -0.68 + q * 0.85, -0.28); segunda(C, 0.2)
     C[CIN] += 0.34 - q * 0.22; C[PEI] += 0.12 - q * 0.08; C[PEL + 1] -= 0.05; olhar(k, a)
   } },
-  rachar: { obj: 'machado', banca: 'cepo', duas: 0.1, fn(C, k) { talhar(C, k, 'machado', 2.0) } },
+  rachar: { obj: 'machado', banca: 'cepo', duas: 0.1, fn(C, k) { talhar(C, k, 'machado', 2.1) } },
   quebrar: { obj: 'marreta', banca: 'rocha', duas: 0.1, fn(C, k) { talhar(C, k, 'marreta', 2.3) } },
   serrar: { obj: 'serra', banca: 'cavalete', fn(C, k) {
     const f = k.t * 6.2, a = k.alvo, vai = s1(f)
     ferrar(C, 'serra', [a[0], a[1] - 0.004, a[2] + vai * 0.08], -0.42); polo(C, 1, 0.8, -0.2, -0.9)
-    k.u = frac(f / TAU); k.contato = true
+    k.u = frac(f / TAU); k.contato = Math.abs(vai) < 0.4 // the blade is on the mark in the middle of the stroke
     mao(C, 0, a[0] - 0.19, a[1] + 0.025, a[2] - 0.02, 0.9, 0, 0.4, 0.1); polo(C, 0, -1, -0.2, -0.3)
     C[CIN] += 0.24 + vai * 0.045; C[PEI] += 0.08; C[PEI + 1] += vai * 0.13; C[CIN + 1] += vai * 0.05; olhar(k, a)
   } },
   tirar: { fn(C, k) {
     const m = k.m, f = k.t * 2.4
-    for (const lado of [0, 1]) { const u = frac(f / TAU + lado * 0.5), sobe = u < 0.6 ? 1 - suave(u / 0.6) : suave((u - 0.6) / 0.4); mao(C, lado, (lado ? 0.035 : -0.035), m.cintura + 0.02 + sobe * 0.26, 0.24 + (u > 0.6 ? s1(((u - 0.6) / 0.4) * PI) * 0.05 : 0), 0, 1, 0.1, u < 0.6 ? 0 : 0.7, 0, 0, -1) }
+    for (const lado of [0, 1]) { const u = frac(f / TAU + lado * 0.5), sobe = u < 0.6 ? 1 - suave(u / 0.6) : suave((u - 0.6) / 0.4); mao(C, lado, (lado ? 0.035 : -0.035), m.cintura + 0.02 + sobe * 0.26, 0.24 + (u > 0.6 ? s1(((u - 0.6) / 0.4) * PI) * 0.05 : 0), 0, 1, 0.1, u < 0.6 ? 0 : 0.7, 0, 0, -1); polo(C, lado, lado ? 1 : -1, -0.6, -0.15) } // elbows out: straight back they would flip
     k.u = frac(f / TAU); C[CIN] += 0.14 + s1(f * 2) * 0.07; C[PEL + 2] -= 0.02 + s1(f * 2) * 0.015; olhar(k, [0, 0.35, 0.42])
   } },
   pescar: { obj: 'vara', duas: -0.11, fn(C, k) {
@@ -159,7 +167,7 @@ export const GESTO = {
     C[CAB] = vago(k.t, 6, 4) * 0.25; C[CIN] += 0.04; olhar(k, puxao || vago(k.t, 4, 8) > -0.3 ? [0.2, 0.05, 1.7] : null)
   } },
   fiar: { banca: 'roca', senta: true, fn(C, k) {
-    const a = k.alvo, u = frac(k.t / 1.9), puxa = u < 0.7 ? suave(u / 0.7) : 1 - suave((u - 0.7) / 0.3)
+    const a = k.alvo, u = frac(k.t / 1.9), puxa = u < 0.62 ? suave(u / 0.62) : 1 - suave((u - 0.62) / 0.38)
     k.u = u; k.contato = Math.abs(u) * 1.9 < 0.5 / 60
     mao(C, 0, a[0] + 0.02, a[1] - 0.05, a[2] - 0.02, 0.4, 1, 0, 0.1, 0, 0, -1)
     mao(C, 1, a[0] + 0.05 + puxa * 0.14, a[1] - 0.06 - puxa * 0.13 + s1(k.t * 23) * 0.004, a[2] - 0.04 - puxa * 0.04, -0.6, -0.4, 0.7, 0.1)
@@ -172,13 +180,13 @@ export const GESTO = {
   } },
   moldar: { banca: 'roda', senta: true, fn(C, k) {
     const a = k.alvo, f = k.t * 1.7, sobe = s1(f) * 0.028
-    for (const lado of [0, 1]) { const d = lado ? 1 : -1; mao(C, lado, a[0] + d * (0.066 - s1(f) * 0.008), a[1] - 0.075 + sobe + d * s1(k.t * 9) * 0.0025, a[2] + 0.005, -d * 0.25, 0, 1, 0.45, 0, 1, 0); polo(C, lado, d, -0.25, -0.35) }
-    k.u = frac(f / TAU); C[CIN] += 0.2; C[PEI] += 0.12 - sobe * 0.5; olhar(k, a)
+    for (const lado of [0, 1]) { const d = lado ? 1 : -1; mao(C, lado, a[0] + d * (0.066 - s1(f) * 0.008), a[1] + sobe + d * s1(k.t * 9) * 0.0025, a[2] + 0.005, -d * 0.25, 0, 1, 0.45, 0, 1, 0); polo(C, lado, d, -0.25, -0.35) }
+    k.u = frac(f / TAU); k.contato = true; k.toca = 2; C[CIN] += 0.2; C[PEI] += 0.12 - sobe * 0.5; olhar(k, [a[0], a[1] + 0.05, a[2]])
   } },
   colher: { banca: 'moita', fn(C, k) {
-    const q = bate(k, 1.8), a = k.alvo, guarda = k.u < 0.4 ? q : 0
+    const q = bate(k, 1.8), a = k.alvo, guarda = q * (1 - suave((k.u - 0.4) / 0.2))
     mao(C, 1, a[0] + vago(k.t, 1.8, 2) * 0.07 + guarda * 0.1, a[1] + q * 0.12 + guarda * 0.08, a[2] - q * 0.11, -0.3, -0.3, 0.9, k.u > 0.68 && k.u < 0.8 ? 0 : 0.6)
-    mao(C, 0, -0.14, k.m.cintura - 0.08, 0.2, 0.5, 0, 0.8, 0.25); C[CIN] += 0.42 - guarda * 0.18; C[PEI] += 0.2; C[PEL + 1] -= 0.1; olhar(k, a)
+    mao(C, 0, -0.14, k.m.cintura - 0.08, 0.2, 0.5, 0, 0.8, 0.25); polo(C, 0, -1, -0.5, -0.2); C[CIN] += 0.42 - guarda * 0.18; C[PEI] += 0.2; C[PEL + 1] -= 0.1; olhar(k, a)
   } },
   abaixar: { fn(C, k) {
     const q = suave(k.desde / 0.55)
@@ -192,8 +200,8 @@ export const GESTO = {
   } },
   varrer: { obj: 'vassoura', banca: 'poeira', duas: 0.2, fn(C, k) {
     const f = k.t * 3.0, a = k.alvo, vai = s1(f), volta = c1(f)
-    k.u = frac(f / TAU); k.contato = volta > 0
-    ferrar(C, 'vassoura', [a[0] - vai * 0.16, a[1] + Math.max(0, -volta) * 0.05, a[2] + Math.abs(vai) * 0.02], -0.7, -vai * 0.2); segunda(C, 0.2)
+    k.u = frac(f / TAU); k.contato = volta > 0 && Math.abs(vai) < 0.14 // the broom passing over the dust
+    ferrar(C, 'vassoura', [a[0] - vai * 0.13, a[1] + Math.max(0, -volta) * 0.05, a[2] + Math.abs(vai) * 0.02], -0.95, -0.2 - vai * 0.14); segunda(C, 0.2)
     C[CIN] += 0.24; C[PEI] += 0.06; C[PEI + 1] += -vai * 0.22; C[CIN + 1] += -vai * 0.1; C[PEL] += -vai * 0.015; olhar(k, [a[0] - vai * 0.16, a[1], a[2]])
   } },
   medir: { fn(C, k) {
@@ -203,17 +211,18 @@ export const GESTO = {
   } },
   pintar: { obj: 'pincel', fn(C, k) {
     const a = k.alvo, f = k.t * 3.4, traco = s1(f)
-    k.u = frac(f / TAU); k.contato = true
-    ferrar(C, 'pincel', [a[0] + vago(k.t, 2.2, 4) * 0.07, a[1] + traco * 0.085, a[2]], 0.1 + traco * 0.28); polo(C, 1, 1, -0.6, -0.4)
+    k.u = frac(f / TAU); k.contato = Math.abs(traco) < 0.35
+    ferrar(C, 'pincel', [a[0] + vago(k.t, 2.2, 4) * 0.03, a[1] + traco * 0.085, a[2]], 0.1 + traco * 0.28); polo(C, 1, 1, -0.6, -0.4)
     mao(C, 0, -0.17, k.m.cintura, 0.1, 0.2, 0, 1, 0.2); C[PEI + 1] += 0.05; olhar(k, a)
   } },
   conversar: { fn(C, k) {
     const m = k.m, t = k.t, fala = vago(t, 2.4, 11) > -0.1, a = Math.max(0, vago(t, 1.3, 12)), b = Math.max(0, vago(t, 1.7, 13) - 0.2)
     parado(C, k)
-    if (fala) {
-      mao(C, 1, m.lo * 0.85, m.cintura + a * 0.17, 0.12 + a * 0.12, -0.3, 0.3, 0.9, 0.85, -0.6, 0.8, 0); polo(C, 1, 0.8, -0.8, -0.4)
-      if (b) { mao(C, 0, -m.lo * 0.85, m.cintura + b * 0.14, 0.1 + b * 0.1, 0.3, 0.3, 0.9, 0.85, 0.6, 0.8, 0); polo(C, 0, -0.8, -0.8, -0.4) }
-      C[BOCA] = Math.max(0, s1(t * 11)) * (0.5 + 0.5 * s1(t * 4.3)); C[CENHO] = a * 0.6
+    const fala1 = suave((vago(t, 2.4, 11) + 0.1) / 0.5)
+    if (fala1) {
+      levar(C, 1, fala1, m.lo * 0.85, m.cintura + a * 0.17, 0.12 + a * 0.12, -0.3, 0.3, 0.9, 0.85, -0.6, 0.8, 0)
+      if (b) levar(C, 0, fala1 * suave(b / 0.3), -m.lo * 0.85, m.cintura + b * 0.14, 0.1 + b * 0.1, 0.3, 0.3, 0.9, 0.85, 0.6, 0.8, 0)
+      C[BOCA] = Math.max(0, s1(t * 11)) * (0.5 + 0.5 * s1(t * 4.3)) * fala1; C[CENHO] = a * 0.6 * fala1
     }
     C[CAB] *= 0.25; C[CAB + 1] = fala ? s1(t * 3.1) * 0.04 : Math.max(0, s1(t * 4.7)) * 0.11 * (vago(t, 1.9, 14) > 0 ? 1 : 0); C[CAB + 2] = k.j.cabeca + vago(t, 3, 15) * 0.07
     olhar(k, k.outro)
@@ -231,8 +240,8 @@ export const GESTO = {
     olhar(k, k.outro)
   } },
   brincar: { fn(C, k) {
-    const m = k.m, f = k.t * 5
-    for (const lado of [0, 1]) { const d = lado ? 1 : -1, u = f + lado * 2.1; mao(C, lado, d * (m.lo + 0.14 + s1(u * 0.7) * 0.03), m.ombroY - 0.04 + s1(u) * 0.11, 0.05 + c1(u * 0.8) * 0.06, d * 0.3, 0.6, 0.6, 0.9) }
+    const m = k.m, f = k.t * 4.3
+    for (const lado of [0, 1]) { const d = lado ? 1 : -1, u = f + lado * 2.1; mao(C, lado, d * (m.lo + 0.22 + s1(u * 0.7) * 0.03), m.ombroY + 0.02 + s1(u) * 0.1, 0.1 + c1(u * 0.8) * 0.05, d * 0.3, 0.6, 0.6, 0.9); polo(C, lado, d * 0.2, -1, -0.3) }
     C[CAB + 2] += s1(f * 0.5) * 0.1; C[BOCA] = 0.4
   } },
   festa: { fn(C, k) {
@@ -244,7 +253,7 @@ export const GESTO = {
 function talhar(C, k, nome, periodo) {
   const q = bate(k, periodo), a = k.alvo
   // Both hands take the tool back over the head and bring it down with the whole back.
-  ferrar(C, nome, [a[0] + q * 0.05, a[1] + q * 0.74 - 0.006, a[2] - q * 0.45], -0.62 + q * 2.45); segunda(C, 0.1)
+  ferrar(C, nome, [a[0] + q * 0.05, a[1] + q * 0.74 - 0.006, a[2] - q * q * 0.45 + s1(q * PI) * 0.1], -0.62 + q * 2.45, -0.18 * (1 - q)); segunda(C, 0.1)
   for (const lado of [0, 1]) polo(C, lado, (lado ? 1 : -1) * 0.9, -0.3 + q * 0.3, -0.4 + q * 0.6)
   C[CIN] += 0.26 - q * 0.4; C[PEI] += 0.14 - q * 0.26; C[PEL + 1] -= 0.045 * (1 - q); C[PEL + 2] += 0.02 - q * 0.04; C[CAB + 1] = 0; olhar(k, a)
 }
