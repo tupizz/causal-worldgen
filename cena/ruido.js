@@ -4,7 +4,9 @@
 // In the shaders (`RUIDO` needs the 3D table `uRuido`, from `texturas.js`; `MIUDO` also needs `uPixel`, the size of a point in metres):
 //   sorte(p)     one number for a whole cell: this stone, this tile. Changes at once from one to the next.
 //   ru(p)        smooth noise from 0 to 1, one swell per unit of `p`. One reading of the table.
-//   manchas(p)   the same at three sizes, for wear, damp and moss: broad patches with an uneven rim, nothing that repeats.
+//   escalas(p)   the same at three sizes at once. Wear, damp and moss all read these three, so they gather in the same places, as
+//                they do on a wall, and the table is read once for all of them.
+//   manchas(e)   the three together: broad patches with an uneven rim, nothing that repeats.
 //   nit(f)       how much of a detail that repeats `f` times a metre can still be seen: 0 once it is smaller than a point, so it never flickers.
 //   fino(p, f)   `ru` that fades out by `nit`.
 // Grain with relief does not come from here but from `pele.js` and `solo.js`, whose pictures the card itself blurs with distance.
@@ -12,7 +14,8 @@ export const RUIDO = /* glsl */ `
   float sorte(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
   uniform highp sampler3D uRuido;
   float ru(vec3 x) { vec3 i = floor(x), f = fract(x); return textureLod(uRuido, (i + f * f * (3.0 - 2.0 * f) + 0.5) / 64.0, 0.0).r; }
-  float manchas(vec3 p) { return ru(p) * 0.58 + ru(p * 2.63 + 7.1) * 0.28 + ru(p * 6.9 + 3.7) * 0.14; }
+  vec3 escalas(vec3 p) { return vec3(ru(p), ru(p * 2.63 + 7.1), ru(p * 8.3 + 3.7)); }
+  float manchas(vec3 e) { return dot(e, vec3(0.58, 0.28, 0.14)); }
 `
 export const MIUDO = /* glsl */ `
   uniform float uPixel;

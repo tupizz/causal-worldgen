@@ -42,10 +42,10 @@ export const MATERIA = LUZ_DA_HORA + /* glsl */ `
     // Distance to the nearest edge of the solid, in metres: the second smallest distance to the sides of its box.
     vec3 e = (1.0 - abs(vQ)) * vMeia; float menor = min(e.x, min(e.y, e.z)), maior = max(e.x, max(e.y, e.z)), quina = e.x + e.y + e.z - menor - maior;
     float r1 = vSorte.x, r2 = vSorte.y;
-    float chao = max(vMundo.y, 0.0), grande = manchas(vRep * 0.55), pedra = 0.0, gasta = 0.0; // broad patches of weather, about two metres, one and a hand wide
+    vec3 tres = escalas(vRep * 0.55); float chao = max(vMundo.y, 0.0), grande = manchas(tres), pedra = 0.0, gasta = 0.0; // broad patches of weather, about two metres, one and a hand wide
     if (m == 0 || m == 1 || m == 10) {
       vec2 g = pele(m != 10 && r2 < 0.6 ? ${PELE.talhada} : ${PELE.pedra}, r1 > 0.5 ? vFio : vFio.xzy, r1 > 0.5 ? fx : fx.xzy, r1 > 0.5 ? fy : fy.xzy, r1 > 0.5 ? ln : ln.xzy, 1.0, sobe); if (r1 <= 0.5) sobe = sobe.xzy; float a = g.y, b = g.x; // half of them turned, so no two chisels slant alike
-      c *= mix(vec3(0.93, 0.96, 1.02), vec3(1.06, 1.0, 0.92), ru(vRep * 0.8 + 4.0)) * (0.62 + 0.24 * a + 0.52 * b) * (0.88 + 0.24 * grande); pedra = 1.0;
+      c *= mix(vec3(0.93, 0.96, 1.02), vec3(1.06, 1.0, 0.92), tres.y) * (0.62 + 0.24 * a + 0.52 * b) * (0.88 + 0.24 * grande); pedra = 1.0;
       if (m != 10) {
         // Every block has its own shade, and one in twelve comes from a rustier bed of the quarry.
         c *= (0.84 + 0.30 * r1) * mix(vec3(0.95, 0.98, 1.05), vec3(1.06, 1.0, 0.91), r2); c = mix(c, c * vec3(1.12, 0.86, 0.66), step(0.92, fract(r1 * 7.3 + r2 * 3.1)) * 0.75);
@@ -60,7 +60,7 @@ export const MATERIA = LUZ_DA_HORA + /* glsl */ `
       vec2 g = pele(${PELE.pedra}, vFio, fx, fy, ln, 0.6, sobe); float a = mix(g.x, g.y, 0.5);
       c *= (0.8 + 0.4 * a) * mix(vec3(0.94, 0.98, 1.06), vec3(1.08, 1.0, 0.94), r2) * (0.78 + 0.42 * r1) * (0.86 + 0.28 * grande);
       float lasca = 1.0 - smoothstep(0.002, 0.018, quina + (a - 0.5) * 0.02); gasta = lasca * 0.7; c = mix(c, c * 1.35 + 0.02, lasca * 0.6 * nit(20.0)); verniz = 0.16 + 0.14 * r2;
-      c = mix(c, vec3(0.60, 0.58, 0.36), smoothstep(0.55, 0.95, ru(vRep * 4.2) * 0.7 + fino(vRep * 19.0, 19.0) * 0.42) * vMusgo * 0.6);
+      c = mix(c, vec3(0.60, 0.58, 0.36), smoothstep(0.55, 0.95, tres.z * 0.7 + fino(vRep * 19.0, 19.0) * 0.42) * vMusgo * 0.6);
     } else if (m == 3) {
       vec2 g = pele(${PELE.barro}, vFio, fx, fy, ln, 1.0, sobe); float a = g.y;
       // Hand-made tiles leave the kiln in every shade from straw to burnt brown.
@@ -70,7 +70,7 @@ export const MATERIA = LUZ_DA_HORA + /* glsl */ `
       // Soot and rain gather at the lower lip and in the valleys between the tiles.
       c *= 1.0 - 0.30 * smoothstep(0.55, 1.0, abs(vQ.y) * step(vMeia.y, 0.2)) * (0.6 + 0.6 * a);
       float beico = 1.0 - smoothstep(0.004, 0.02, quina + (a - 0.5) * 0.02); gasta = beico * 0.7; c = mix(c, c * 1.22 + 0.012, beico * 0.5 * nit(18.0));
-      float liquen = smoothstep(0.62, 0.78, ru(vRep * 3.6 + 3.0) * 0.62 + fino(vRep * 17.0, 17.0) * 0.40) * vMusgo; c = mix(c, vec3(0.52, 0.49, 0.33), liquen * 0.55); verniz = 0.13 * (1.0 - liquen);
+      float liquen = smoothstep(0.62, 0.78, tres.z * 0.62 + fino(vRep * 17.0, 17.0) * 0.40) * vMusgo; c = mix(c, vec3(0.52, 0.49, 0.33), liquen * 0.55); verniz = 0.13 * (1.0 - liquen);
     } else if (m == 4) {
       vec2 g = pele(${PELE.palha}, vFio, fx, fy, ln, 1.0, sobe); float a = g.x, b = g.x;
       c *= (0.52 + 0.62 * a + 0.34 * b) * (0.80 + 0.36 * r1); c = mix(c, vec3(dot(c, vec3(0.34, 0.5, 0.16))) * vec3(1.02, 0.98, 0.88), 0.25 + 0.5 * grande * r2);
@@ -123,9 +123,9 @@ export const MATERIA = LUZ_DA_HORA + /* glsl */ `
     }
     // Damp foot of the walls, then moss: it likes shade, flat tops and wet ground.
     if (m <= 6 || m == 10 || m == 13) {
-      float molhado = clamp(exp(-chao * 2.3) * (0.55 + 0.8 * ru(vRep * 1.9 + 2.0)), 0.0, 1.0);
+      float molhado = clamp(exp(-chao * 2.3) * (0.55 + 0.8 * tres.y), 0.0, 1.0);
       if (m != 1) c *= mix(vec3(1.0), vec3(0.62, 0.61, 0.56), molhado * 0.75); verniz = max(verniz, molhado * pedra * 0.22);
-      float musgo = vMusgo * smoothstep(0.62, 0.9, ru(vRep * 1.5 + 11.0) * 0.55 + ru(vRep * 7.0) * 0.28 + max(N.y, 0.0) * 0.26 + molhado * 0.3 - max(dot(N, uSol), 0.0) * 0.1);
+      float musgo = vMusgo * smoothstep(0.62, 0.9, tres.y * 0.55 + tres.z * 0.28 + max(N.y, 0.0) * 0.26 + molhado * 0.3 - max(dot(N, uSol), 0.0) * 0.1);
       musgo *= m == 5 || m == 6 ? 0.35 : m == 4 ? 0.5 : 1.0;
       c = mix(c, vec3(0.235, 0.29, 0.10) * (0.7 + 0.8 * fino(vRep * 26.0, 26.0)), musgo * 0.8); sobe *= 1.0 - 0.6 * musgo;
     }
@@ -146,12 +146,12 @@ function materiais(uni) {
     s.vertexShader = 'attribute vec4 cor; attribute vec3 fio; attribute vec4 dentro, meia; varying vec3 vCor, vFio, vRep, vMundo, vQ; varying float vMat, vMusgo; flat varying vec3 vMeia; flat varying vec2 vSorte;\n' + s.vertexShader.replace('#include <color_vertex>', `
       float etiqueta = floor(cor.a * 255.0 + 0.5); vMat = mod(etiqueta, 16.0); vMusgo = floor(etiqueta / 16.0) / 15.0;
       vQ = dentro.xyz; vMeia = meia.xyz * 1.275; vSorte = vec2(dentro.w * 0.5 + 0.5, meia.w); vCor = pow(cor.rgb, vec3(2.2)); vFio = fio; vRep = position; vMundo = (modelMatrix * vec4(nascer(position), 1.0)).xyz;`)
-    s.fragmentShader = RUIDO + MIUDO + OCUPA + EM_VOLTA + 'varying vec3 vViewPosition;\n' + PELES + MATERIA + s.fragmentShader.replace('#include <lights_lambert_pars_fragment>', THREE.ShaderChunk.lights_lambert_pars_fragment.replace('varying vec3 vViewPosition;', ''))
+    s.fragmentShader = RUIDO + MIUDO + OCUPA + EM_VOLTA + PELES + MATERIA + s.fragmentShader
       .replace('#include <color_fragment>', '')
       .replace('#include <normal_fragment_maps>', `
         vec3 nMundo = inverseTransformDirection(normal, viewMatrix); vec3 sobe, sobeR; float brilho, verniz;
         diffuseColor.rgb = materia(nMundo, sobe, sobeR, brilho, verniz);
-        normal = relevar(normal, dot(sobe, dFdx(vFio)) + dot(sobeR, dFdx(vRep)), dot(sobe, dFdy(vFio)) + dot(sobeR, dFdy(vRep)));`)
+        normal = relevarReta(normal, dFdx(vRep), dot(sobe, dFdx(vFio)) + dot(sobeR, dFdx(vRep)), dot(sobe, dFdy(vFio)) + dot(sobeR, dFdy(vRep)));`)
       .replace('#include <emissivemap_fragment>', '')
       .replace('#include <aomap_fragment>', `
         float ab = aberto(vMundo, nMundo); reflectedLight.indirectDiffuse *= emVolta(ab, vMundo.y); reflectedLight.directDiffuse *= mix(1.0, ab, 0.3);

@@ -61,7 +61,13 @@ export const RELEVAR = /* glsl */ `
 // For shaders. `fio` is a place on a solid measured along its grain, `fx` and `fy` how it changes from one point of the screen to the
 // next and `face` the way the surface looks, all along the grain. Answers [tone, height], both around 0.5, and adds the climb of the
 // surface to `sobe`. Every solid starts at a place of its own (cena/gravar.js), so no two show the same piece of the drawing.
-export const PELES = RELEVAR + /* glsl */ `
+export const PELES = /* glsl */ `
+  // The same for a solid, whose place \`p\` in metres changes by \`px\` from one point of the screen to the next. Without perspective that
+  // step and the normal say how wide a point is, and the rest follows, so nothing more has to be carried across its many triangles.
+  vec3 relevarReta(vec3 n, vec3 px, float hx, float hy) {
+    vec2 h = vec2(hx, hy) / max(1e-6, length(px) * abs(n.z) / max(1e-4, length(n.xz)));
+    return normalize(n * (1.0 + dot(h, n.xy)) - vec3(h, 0.0));
+  }
   uniform highp sampler2DArray uPele;
   vec2 pele(int c, vec3 fio, vec3 fx, vec3 fy, vec3 face, float forca, inout vec3 sobe) {
     if (uPixel > 0.07) return vec2(0.5);
