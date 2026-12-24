@@ -145,6 +145,8 @@ export function criarPlantas(lista, mats) {
     grupo,
     nascer(i, quando) {
       const [f, n] = onde.get(i), F = malhas[f], em = F.lugar[n], vida = F.malha.geometry.attributes.aVida
+      // A plant that sprouts or goes must be listed again, even with the view standing still.
+      if (F.todas[n].vida[0] >= NUNCA !== quando >= NUNCA) F.mudou = true
       F.todas[n].vida[0] = quando
       if (em >= 0) { vida.setX(em, quando); vida.needsUpdate = true }
     },
