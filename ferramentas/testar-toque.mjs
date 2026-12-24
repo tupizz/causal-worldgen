@@ -39,7 +39,6 @@ export async function testarToque(navegador, conferir, limpos) {
     await quadros(p, 3)
     return p
   }
-  const espera = (ms) => new Promise((ok) => setTimeout(ok, ms))
   const quadros = (p, n) => p.evaluate((n) => new Promise((ok) => { const f = () => (n-- ? requestAnimationFrame(f) : ok()); f() }), n)
   // Waits for game time, not wall time: a loaded machine draws fewer frames.
   const passar = (p, seg) => p.evaluate(() => jogo.tempo.value).then((t) => p.waitForFunction((t) => jogo.tempo.value >= t, t + seg, { timeout: 90000 }))

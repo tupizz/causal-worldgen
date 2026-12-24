@@ -1,5 +1,5 @@
 // The people, measured where the page puts them. The scenarios and limits come from FALHAS-GENTE.md.
-//   node ferramentas/testar-gente.mjs [variedade] [pano] [andar] [gestos] [ladeira]
+//   node ferramentas/testar-gente.mjs [variedade] [caras] [piso] [olhar] [pano] [andar] [gestos] [ladeira]
 // Writes fotos/testar-gente.json with the commit, every scenario, what was expected and what came out.
 import { writeFileSync, mkdirSync } from 'node:fs'
 import { execSync } from 'node:child_process'
@@ -7,7 +7,7 @@ import { criarEngine } from '../engine/engine.js'
 import { vidaDaVila } from '../engine/crescer.js'
 import { criarMoradores } from '../mundo/moradores.js'
 import { abrirPalco, PRONTOS } from './palco.mjs'
-import { raiz } from './navegador.mjs'
+import { raiz, abrir } from './navegador.mjs'
 
 const linhas = []
 let falhas = 0
@@ -48,6 +48,116 @@ if (quer('variedade')) {
   const faixa = (l) => Math.max(...l) - Math.min(...l)
   conferir('corpos adultos variam de altura e de largura', 'faixa de 0,15 e 0,35 ou mais', `${faixa(alturas).toFixed(2)} e ${faixa(larguras).toFixed(2)}`, faixa(alturas) >= 0.15 && faixa(larguras) >= 0.35)
   conferir('nenhuma criança de barba', '0', `${criancaBarba}`, criancaBarba === 0)
+}
+
+// At rest, seen as the game sees people (from above, at the isometric elevation), no brow rises towards its outer end.
+if (quer('caras')) {
+  const { navegador, pagina, erros } = await abrirPalco()
+  await pagina.evaluate(PRONTOS)
+  const r = await pagina.evaluate(() => {
+    const ce = Math.sqrt(2 / 3), se = Math.sqrt(1 / 3), nota = { pior: -9, quem: '', medidas: 0 }
+    for (let n = 0; n < 6; n++) {
+      const gente = Array.from({ length: 8 }, (_, i) => fazer({ id: 300 + n * 8 + i, oficio: 'morador', fem: i % 2 === 0, idade: i === 5 ? 'crianca' : i === 6 ? 'idoso' : undefined, x: i * 1.2, z: 0, ang: 0 }))
+      palco.vestirGrupo(gente); palco.por(gente); palco.olhar({ x: 4, z: 0, alt: 3 }); rodar(10 + n * 9, 13 + n * 9)
+      for (const b of gente) {
+        const s = palco.bonecos.pele(b)
+        for (const [v, lado] of ['sobrancelha', 'cilio'].flatMap((n) => [-1, 1].map((l) => [s.partes[n] ?? [], l]))) {
+          const meus = v.filter((i) => Math.sign(s.antes[i][0]) === lado).sort((a, c) => Math.abs(s.antes[a][0]) - Math.abs(s.antes[c][0]))
+          if (meus.length < 6) continue
+          // Height on the screen of a camera in front and above, with the head straight: where it looks must not decide.
+          const tela = (l) => l.reduce((q, i) => q + s.antes[i][1] * ce - s.antes[i][2] * se, 0) / l.length * s.escala, sobe = tela(meus.slice(-5)) - tela(meus.slice(0, 5))
+          nota.medidas++
+          if (sobe > nota.pior) { nota.pior = sobe; nota.quem = `${b.oficio} ${b.id ?? ''}` }
+        }
+      }
+    }
+    return nota
+  })
+  conferir('em repouso, vista de cima: quanto a ponta de fora da sobrancelha ou do cílio fica acima da de dentro', 'até 2 mm', `${(r.pior * 1000).toFixed(1)} mm (${r.quem}; ${r.medidas} linhas)`, r.medidas > 40 && r.pior <= 0.002)
+  conferir('sem erros no console do palco (caras)', '0', `${erros.length}${erros.length ? ': ' + erros[0] : ''}`, !erros.length)
+  await navegador.close()
+}
+
+// In the builder, the boots rest on the paving stones, standing and walking.
+if (quer('piso')) {
+  execSync('node ferramentas/build.mjs construtor.html', { cwd: raiz })
+  const { navegador, novaPagina } = await abrir({ largura: 1200, altura: 800, arquivo: 'construtor.html' })
+  const pagina = await novaPagina('')
+  const r = await pagina.evaluate(async () => {
+    const nota = { afunda: 0, voa: 0, sobre: 0, quadros: 0, andando: 0 }, dt = 1 / 30
+    // The paved spots, from the stones themselves.
+    const caixa = (f) => f.flat().reduce((c, p) => [Math.min(c[0], p[0]), Math.max(c[1], p[0]), Math.max(c[2], p[1]), Math.min(c[3], p[2]), Math.max(c[4], p[2])], [1e9, -1e9, -1e9, 1e9, -1e9])
+    const olhar = () => {
+      const s = jogo.estado.sim, v = s.voce, pele = jogo.bonecos.pele(v), J = jogo.bonecos.sonda(v).juntas
+      const lajes = jogo.estado.vila.pecas.map((p, i) => (p.tipo === 'laje' && !p.obra && s.quando[i] >= 0 ? caixa(p.solidos[0]) : null)).filter(Boolean)
+      // Each boot: its lowest corner against the top of the stone it is over.
+      const sola = (pele.partes.perna ?? []).filter((i) => pele.antes[i][1] < 0.03)
+      const pes = [-1, 1].map((l) => sola.filter((i) => Math.sign(pele.antes[i][0]) === l).reduce((m, i) => (pele.depois[i][1] < m[1] ? pele.depois[i] : m), [0, 1e9, 0]))
+      let baixo = 1e9, ambos = 0
+      for (const p of pes) {
+        const l = lajes.filter((c) => p[0] > c[0] && p[0] < c[1] && p[2] > c[3] && p[2] < c[4])
+        if (!l.length) continue
+        const topo = Math.max(...l.map((c) => c[2]))
+        nota.sobre++; ambos++; nota.afunda = Math.max(nota.afunda, topo - p[1]); baixo = Math.min(baixo, p[1] - topo)
+      }
+      // With stone under both, at least one is down.
+      // (once the last step has come down)
+      nota.quieto = v.andando ? 0 : (nota.quieto ?? 0) + 1
+      if (ambos === 2 && nota.quieto > 8) nota.voa = Math.max(nota.voa, baixo)
+      nota.quadros++
+    }
+    for (let i = 0; i < 90; i++) jogo.avancar(dt)
+    jogo.desenhar(dt); olhar()
+    const p = jogo.estado.vila.praca, v = jogo.estado.sim.voce
+    for (const [dx, dz] of [[2, 0], [-2, 1], [0, -2], [3, 3], [-3, -2]]) {
+      jogo.estado.sim.irPara(p.x + dx, p.z + dz)
+      for (let i = 0; i < 90; i++) { jogo.avancar(dt); jogo.desenhar(dt); if (i > 5 && i % 3 === 0) { olhar(); if (v.andando) nota.andando++ } }
+    }
+    return nota
+  })
+  conferir('construtor, parado e andando na laje: quanto a sola afunda na pedra', 'até 2,5 cm', `${cm(r.afunda)} (${r.sobre} pés sobre pedra em ${r.quadros} quadros, ${r.andando} andando)`, r.sobre > 30 && r.andando > 10 && r.afunda <= 0.025)
+  conferir('construtor, na laje: parado, quanto o pé mais baixo fica acima da pedra', 'até 4 cm', cm(r.voa), r.voa <= 0.04)
+  conferir('sem erros no console do construtor', '0', `${pagina.erros.length}${pagina.erros.length ? ': ' + pagina.erros[0] : ''}`, !pagina.erros.length)
+  await navegador.close()
+}
+
+// Who talks looks at whoever they talk to, and the page's own people are told who that is.
+if (quer('olhar')) {
+  const moradores = criarMoradores()
+  let conversas = 0, semPar = 0, ladeiras = 0, vilas = 0
+  for (let semente = 1; vilas < 6; semente++) {
+    const m = criarEngine({ semente })
+    let v = null
+    for (let i = 0; i < 5 && !v; i++) for (let j = 0; j < 5 && !v; j++) v = m.povo.sitios.em(i, j)
+    if (!v) continue
+    moradores.limpar(); moradores.receber(vilas++, vidaDaVila(m, v))
+    for (let t = 0; t < 600; t += 2) {
+      const gente = moradores.andar(t, 0.1, { naTela: () => true, centro: { x: v.x, z: v.z }, max: 200 })
+      for (const b of gente) if (b.gesto === 'conversar' && gente.some((o) => o !== b && o.gesto === 'conversar' && Math.hypot(o.x - b.x, o.z - b.z) < 1.8)) { conversas++; if (!b.outro) semPar++ }
+      ladeiras += gente.filter((b) => b.andando && Math.abs(b.rampa) > 0.05).length
+    }
+  }
+  conferir('na vila, quem conversa sabe onde está a outra pessoa', 'todos', `${conversas - semPar} de ${conversas}`, conversas > 0 && semPar === 0)
+  conferir('na vila, quem anda em ladeira recebe a inclinação', 'algum', `${ladeiras} quadros`, ladeiras > 0)
+  const { navegador, pagina, erros } = await abrirPalco()
+  await pagina.evaluate(PRONTOS)
+  const graus = await pagina.evaluate(() => {
+    let pior = 0
+    for (const lado of [-1, 1]) {
+      const a = fazer({ id: 11, oficio: 'morador', x: 0, z: 0, ang: 0, gesto: 'conversar', trabalhando: true }), b = fazer({ id: 24, oficio: 'padeiro', x: lado * 0.87, z: 0.5, ang: 0, gesto: 'conversar', trabalhando: true })
+      palco.vestirGrupo([a, b]); palco.por([a, b]); palco.olhar({ alt: 3 })
+      a.outro = [b.x, 1.15, b.z]; b.outro = [a.x, 1.15, a.z]
+      rodar(10, 14)
+      const s = palco.bonecos.pele(a), J = palco.bonecos.sonda(a).juntas, v = s.partes.sobrancelha
+      const rosto = v.reduce((q, i) => [q[0] + s.depois[i][0] / v.length, q[1] + s.depois[i][2] / v.length], [0, 0])
+      const g = Math.abs(Math.atan2(rosto[0] - J.cabeca[0], rosto[1] - J.cabeca[2]) - Math.atan2(b.x - a.x, b.z - a.z)) * 180 / Math.PI
+      pior = Math.max(pior, Math.min(g, 360 - g))
+    }
+    return pior
+  })
+  conferir('conversando com alguém a 60 graus do corpo: quanto o rosto erra o outro', 'até 20 graus', `${graus.toFixed(0)} graus`, graus <= 20)
+  conferir('sem erros no console do palco (olhar)', '0', `${erros.length}${erros.length ? ': ' + erros[0] : ''}`, !erros.length)
+  await navegador.close()
 }
 
 if (quer('pano')) {
@@ -141,7 +251,7 @@ if (['andar', 'gestos', 'ladeira'].some(quer)) {
   await pagina.evaluate(() => {
     window.filme = (lista, segundos, mexer, rampa = 0) => {
       palco.vestirGrupo(lista); palco.por(lista); palco.ladeira(rampa); palco.olhar({ alt: 4 })
-      const DT = 1 / 60, nota = { escorrega: 0, salto: 0, saltoOnde: '', sola: 0, alvo: 0, golpes: 0, mao: 0, dentro: 0, pes: 0 }, antes = new Map()
+      const DT = 1 / 60, nota = { cai: 0, caiOnde: '', escorrega: 0, salto: 0, saltoOnde: '', sola: 0, alvo: 0, golpes: 0, mao: 0, dentro: 0, pes: 0 }, antes = new Map()
       for (let f = 0, t = 10; f < segundos * 60; f++, t += DT) {
         lista.forEach((b, i) => mexer?.(b, f * DT, DT, i))
         for (const b of lista) if (b.rampaX !== undefined) { b.y = b.rampaX * b.x; b.rampa = b.rampaX * Math.sin(b.ang) }
@@ -150,6 +260,7 @@ if (['andar', 'gestos', 'ladeira'].some(quer)) {
         lista.forEach((b, i) => {
           const s = palco.bonecos.sonda(b), a = antes.get(i), chao = (p) => (b.rampaX ?? 0) * p[0]
           const nome = `${s.modo} aos ${(f * DT).toFixed(2)} s`
+          if (b.rampaX === undefined && s.modo === 'andar') { const h = s.juntas.quadril[1], h0 = ((nota.alto ??= {})[i] ??= h); if (h0 - h > nota.cai) { nota.cai = h0 - h; nota.caiOnde = `${b.oficio}, ${nome}` } }
           s.pes.forEach((p, l) => {
             if (!p.apoio) return
             nota.sola = Math.max(nota.sola, Math.abs(p.pivo[1] - chao(p.pivo)))
@@ -174,6 +285,7 @@ if (['andar', 'gestos', 'ladeira'].some(quer)) {
     window.seguir = (b, v, dt) => { b.andando = v > 0; b.x += Math.sin(b.ang) * v * dt; b.z += Math.cos(b.ang) * v * dt; b.andou += v * dt }
   })
   const limites = (nome, n, { golpe = false } = {}) => {
+    if (nome.startsWith('andar')) conferir(`${nome}: quanto o quadril afunda andando no plano`, 'até 12 cm', `${cm(n.cai)} (${n.caiOnde})`, n.cai <= 0.12)
     conferir(`${nome}: pé apoiado escorrega`, 'até 1 cm', cm(n.escorrega), n.escorrega <= 0.01)
     conferir(`${nome}: maior salto de junta em 1/60 s`, 'até 12 cm', `${cm(n.salto)} (${n.saltoOnde})`, n.salto <= 0.12)
     conferir(`${nome}: mão ou antebraço dentro do corpo, pé dentro de pé`, 'até 3 cm', `${cm(Math.max(0, n.dentro))} e ${cm(Math.max(0, n.pes))}`, n.dentro <= 0.03 && n.pes <= 0.03)

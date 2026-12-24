@@ -145,7 +145,8 @@ function solver(e, ctx, g, obj, dt, anda, k, chao, tempo) {
     if (falta * peso > desce) desce = falta * peso
   }
   // The hips sink and rise at a body's pace, whatever a foot asks for in one instant.
-  desce = Math.min(desce, 0.22)
+  // Walking, they never drop into a crouch to keep a foot down: the walk lifts that foot instead.
+  desce = Math.min(desce, anda ? 0.07 : 0.22)
   desce = e.desce = dt && !e.fresco ? e.desce + limitar(desce - e.desce, -dt * 0.9, dt * 2.6) : desce
   if (desce > 0) tronco(e, desce)
 
@@ -171,7 +172,7 @@ function solver(e, ctx, g, obj, dt, anda, k, chao, tempo) {
     T[0] = tornozelo[0]; T[1] = tornozelo[1]; T[2] = tornozelo[2]
     POL[0] = Math.sin(d) + lado * 0.04; POL[1] = 0; POL[2] = Math.cos(d)
     // How far short the leg falls of where its planted foot is: the walk lifts a foot it cannot reach.
-    p.curto = p.s < 0 ? Math.hypot(T[0] - S[0], T[1] - S[1], T[2] - S[2]) - (m.coxa + m.canela) * 0.994 : 0
+    p.curto = p.s < 0 ? Math.hypot(T[0] - S[0], T[1] - S[1], T[2] - S[2]) - (m.coxa + m.canela) * 0.985 : 0
     dobrar(S, T, m.coxa, m.canela, POL, E, p.s < 0 ? 0.006 : 0.05)
     apontar(W, P, i, i + 1, S, E, [0, 0, 1], POL)
     apontar(W, P, i + 1, i + 2, E, T, [0, 0, 1], POL)
