@@ -38,7 +38,10 @@ export function criarMundo({ cena, renderer, tempo, relogio = tempo, cinza = fal
     carregar(vila) {
       if (m.pecas) { cena.remove(m.pecas.grupo); m.pecas.liberar() }
       m.vila = vila
-      m.pecas = criarMundoDePecas(vila.pecas, uni)
+      // The ground and the grass outlive the village, so the uniforms they hold are pointed at the new one instead of replaced.
+      const daVila = { ...uni }
+      m.pecas = criarMundoDePecas(vila.pecas, daVila)
+      for (const k of ['uOcupa', 'uOrigem', 'uTamanho', 'uPecas']) (uni[k] ??= {}).value = daVila[k].value
       m.uni.uOnda.value = -9
       chao.moldar(vila)
       agua.moldar(vila.agua, vila.relevo)
