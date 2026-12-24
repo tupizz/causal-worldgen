@@ -161,6 +161,7 @@ function proxima() {
   const s = j.sim, v = s.voce, casa = s.mapa.areaDe(v.x, v.z), longe = (o) => s.mapa.distancia(o.lote, v.x, v.z)
   return [...s.obras.values()].filter((o) => !o.pronta).sort((a, b) => longe(a) - longe(b)).find((o) => s.mapa.postos(o.lote, casa).length) ?? null
 }
+let medidas = {}
 function marcar() {
   const s = j.sim, el = $('rumo')
   if (s.tempo - j.rumoEm > 0.4 || j.rumo?.pronta || j.rumoEm > s.tempo) { j.rumoEm = s.tempo; j.rumo = proxima() }
@@ -168,8 +169,10 @@ function marcar() {
   el.hidden = !mostra
   if (!mostra) return
   escrever('rumo', o.nome, (n) => (el.querySelector('b').textContent = n))
-  const topo = $('topo').getBoundingClientRect().bottom, base = $('acoes').getBoundingClientRect().top
-  porRumo(el, emTela(o.lote.x, 1.2, o.lote.z), emTela(v.x, s.mapa.altura(v.x, v.z) + 0.6, v.z), { esq: 10, dir: innerWidth - 10, topo: topo + 46, base: base - 8 })
+  // Measuring the page forces a layout, so sizes are read only when the screen or the label changes.
+  const chave = `${o.nome} ${innerWidth}x${innerHeight}`
+  if (medidas.chave !== chave) medidas = { chave, w: el.offsetWidth, h: el.offsetHeight, esq: 10, dir: innerWidth - 10, topo: $('topo').getBoundingClientRect().bottom + 46, base: $('acoes').getBoundingClientRect().top - 8 }
+  porRumo(el, emTela(o.lote.x, 1.2, o.lote.z), emTela(v.x, s.mapa.altura(v.x, v.z) + 0.6, v.z), medidas)
 }
 function painel(tudo = false) {
   if (tudo) for (const k in visto) delete visto[k]
@@ -449,8 +452,10 @@ function laco(agora) {
   // A phone draws at most 60 times a second, and half that while nothing happens, so it stays cool.
   if (dedo) {
     const v = j.sim.voce
-    if (v.andando || v.trabalhando || controle.segurando || j.festaEm) mexeu = agora
-    if (real < (agora - mexeu > 3000 ? 1 / 32 : 1 / 64)) return
+    // The closing wave counts as something happening; the finished village afterwards does not.
+    if (v.andando || v.trabalhando || controle.segurando || (j.festaEm && j.sim.tempo - j.festaEm < 6)) mexeu = agora
+    // With some slack, so a 60 Hz screen whose frames arrive a little early does not lose every other one.
+    if (real < (agora - mexeu > 3000 ? 1 / 30 : 1 / 60) - 0.006) return
   }
   if (agora - guardou > 4000) { guardou = agora; guardar() }
   antes = agora
