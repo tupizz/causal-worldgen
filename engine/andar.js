@@ -14,14 +14,18 @@ export function criarChao({ terra, povo, mato }, v) {
   const campos = plano.lotes.filter((t) => t.campo), troncos = new Map(), cela = (x, z) => Math.floor(x / 4) * 8192 + Math.floor(z / 4)
   for (const p of mato.arvores(x0, z0, R * 2)) { const q = { x: p.x, z: p.z, r: p.sp === 'rochedo' ? 0.75 * p.k : 0.45, sp: p.sp }, k = cela(p.x, p.z); (troncos.get(k) ?? troncos.set(k, []).get(k)).push(q) }
   const noTronco = (x, z) => { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const q of troncos.get(cela(x + a * 4, z + b * 4)) ?? []) if (Math.hypot(q.x - x, q.z - z) < q.r) return true; return false }
-  // How hard it is to walk on a point. Zero means nobody can.
+  // How hard it is to walk on a point. Zero means nobody can. The low, wet strip along the water is closed, unless there is no
+  // other way (`rente`): a bridge can come down on a bank so low that nobody could step off it.
+  let rente = false
   function pesar(x, z) {
     const h = solo(x, z), via = V.via, lote = T.oLote, dl = T.lote, obra = T.futuro, acesso = T.acesso
     if (pontes.some((q) => distancia(q, x, z) < 0)) return 1
-    if (Math.min(P.rio, P.lago) < 0.5 || h < 0.3 || obra < 0.3 || (lote && dl < 0.3 && !ABERTOS.has(lote.tipo)) || noTronco(x, z)) return 0
-    return T.campo < 0 ? 5 : via < -0.1 ? 1 : acesso < 0.1 ? 1.15 : 2.3 + Math.max(0, 0.9 - dl)
+    const agua = Math.min(P.rio, P.lago), beirada = agua < 0.5 || h < 0.3
+    if ((beirada && !(rente && agua >= 0 && h > 0)) || obra < 0.3 || (lote && dl < 0.3 && !ABERTOS.has(lote.tipo)) || noTronco(x, z)) return 0
+    return beirada ? 12 : T.campo < 0 ? 5 : via < -0.1 ? 1 : acesso < 0.1 ? 1.15 : 2.3 + Math.max(0, 0.9 - dl)
   }
-  const contas = new Float32Array(n * n).fill(-1), custo = (c) => (contas[c] >= 0 ? contas[c] : (contas[c] = pesar(x0 + (c % n) * PASSO, z0 + Math.floor(c / n) * PASSO)))
+  const contas = new Float32Array(n * n).fill(-1), rentes = new Float32Array(n * n).fill(-1)
+  const custo = (c) => { const q = rente ? rentes : contas; return q[c] >= 0 ? q[c] : (q[c] = pesar(x0 + (c % n) * PASSO, z0 + Math.floor(c / n) * PASSO)) }
   // Does a straight step go through a fence anywhere but the gate?
   const pula = (ax, az, bx, bz) => campos.some((t) => {
     if (Math.abs(ax - t.x) > 12 || Math.abs(az - t.z) > 12) return false
@@ -32,18 +36,26 @@ export function criarChao({ terra, povo, mato }, v) {
   })
   const reta = (a, b) => { const k = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.3); let p = a; for (let i = 1; i <= k; i++) { const q = [a[0] + ((b[0] - a[0]) * i) / k, a[1] + ((b[1] - a[1]) * i) / k]; if (!pesar(...q) || pula(p[0], p[1], q[0], q[1])) return false; p = q } return true }
   const ponto = (c) => [x0 + (c % n) * PASSO, z0 + Math.floor(c / n) * PASSO]
+  // Over a river or a lake, with no bridge underfoot.
+  const molhado = (x, z) => (solo(x, z), Math.min(P.rio, P.lago) < 0 && !pontes.some((q) => distancia(q, x, z) < 0))
+  // The spot itself, or the nearest open ground when it lies in the water: the door of a mill can hang over its river.
+  function emSeco([x, z]) {
+    if (!molhado(x, z)) return [x, z]
+    for (let r = 0.3; r < 5; r += 0.3) for (let k = 0; k < 24; k++) { const q = [x + Math.cos((k * Math.PI) / 12) * r, z + Math.sin((k * Math.PI) / 12) * r]; if (pesar(...q)) return q }
+    return [x, z]
+  }
   // The nearest open cell.
   const perto = ([x, z]) => { const a = Math.round((x - x0) / PASSO), b = Math.round((z - z0) / PASSO); let m = -1, e = 1e9; for (let r = 1; r <= 7 && m < 0; r += 2) for (let j = b - r; j <= b + r; j++) for (let i = a - r; i <= a + r; i++) { if (i < 0 || j < 0 || i >= n || j >= n || !custo(i + j * n)) continue; const d = (x0 + i * PASSO - x) ** 2 + (z0 + j * PASSO - z) ** 2; if (d < e) { e = d; m = i + j * n } } return m }
   // Cheapest way between two cells, looking towards the goal first.
   const g = new Float32Array(n * n), veio = new Int32Array(n * n), visto = new Int32Array(n * n)
   let vez = 0
-  function procurar(de, ate) {
+  function procurar(de, ate, limite) {
     vez++
     const ex = ate % n, ez = Math.floor(ate / n), fila = [[0, de]]
     g[de] = 0; visto[de] = vez; veio[de] = -1
     const entra = (q) => { let k = fila.push(q) - 1; while (k) { const p = (k - 1) >> 1; if (fila[p][0] <= q[0]) break; fila[k] = fila[p]; k = p } fila[k] = q }
     const sai = () => { const t = fila[0], u = fila.pop(); if (fila.length) { let k = 0; for (;;) { let c = 2 * k + 1; if (c >= fila.length) break; if (c + 1 < fila.length && fila[c + 1][0] < fila[c][0]) c++; if (fila[c][0] >= u[0]) break; fila[k] = fila[c]; k = c } fila[k] = u } return t }
-    for (let voltas = 0; fila.length && voltas < 30000; voltas++) {
+    for (let voltas = 0; fila.length && voltas < limite; voltas++) {
       const c = sai()[1]
       if (c === ate) return true
       const i = c % n, j = (c - i) / n, [cx, cz] = ponto(c)
@@ -58,25 +70,49 @@ export function criarChao({ terra, povo, mato }, v) {
     }
     return false
   }
+  // A way from one cell to another, or null. The search gives up after so many turns: a way not found by then is mostly none.
+  function tracar(de, ate, limite = 30000) {
+    if (de < 0 || ate < 0 || !procurar(de, ate, limite)) return null
+    const pts = []
+    for (let c = ate; c >= 0; c = veio[c]) pts.unshift(ponto(c))
+    // Cut the corners of the grid wherever nothing is in the way.
+    const curto = [pts[0]]
+    for (let i = 0; i < pts.length - 1;) { let j = Math.min(pts.length - 1, i + 6); while (j > i + 1 && !reta(pts[i], pts[j])) j--; curto.push(pts[j]); i = j }
+    return curto
+  }
   const lembra = new Map()
   // A way from `a` to `b` as [x, z] points, or null.
   function caminho(a, b) {
     const k = `${a[0].toFixed(1)},${a[1].toFixed(1)},${b[0].toFixed(1)},${b[1].toFixed(1)}`
-    if (lembra.has(k)) return lembra.get(k)
-    const de = perto(a), ate = perto(b)
-    let r = null
-    if (de >= 0 && ate >= 0 && procurar(de, ate)) {
-      let pts = []
-      for (let c = ate; c >= 0; c = veio[c]) pts.unshift(ponto(c))
-      // Cut the corners of the grid wherever nothing is in the way.
-      const curto = [pts[0]]
-      for (let i = 0; i < pts.length - 1;) { let j = Math.min(pts.length - 1, i + 6); while (j > i + 1 && !reta(pts[i], pts[j])) j--; curto.push(pts[j]); i = j }
-      r = curto
-    }
-    lembra.set(k, r)
-    return r
+    if (!lembra.has(k)) lembra.set(k, tracar(perto(a), perto(b)))
+    return lembra.get(k)
   }
-  return { n, x0, z0, custo, pesar, altura, caminho, perto, ponto, plano, troncos, pontes, reta,
+  // Is a cell shut in a nook, between walls, water and trunks, that leads nowhere?
+  function beco(c) {
+    const visto = new Set([c]), fila = [c]
+    while (fila.length && visto.size < 200) { const q = fila.pop(); for (const d of [1, -1, n, -n]) { const r = q + d; if (r >= 0 && r < n * n && (Math.abs(d) === n || Math.floor(r / n) === Math.floor(q / n)) && !visto.has(r) && custo(r) && !pula(...ponto(q), ...ponto(r))) { visto.add(r); fila.push(r) } } }
+    return visto.size < 200
+  }
+  // The nearest cell to a spot that leads somewhere and is reached from it without wading.
+  function saida([x, z]) {
+    const a = Math.round((x - x0) / PASSO), b = Math.round((z - z0) / PASSO), perto = []
+    for (let j = b - 7; j <= b + 7; j++) for (let i = a - 7; i <= a + 7; i++) if (i >= 0 && j >= 0 && i < n && j < n && custo(i + j * n)) perto.push([(x0 + i * PASSO - x) ** 2 + (z0 + j * PASSO - z) ** 2, i + j * n])
+    const seca = (c) => { const [u, w] = ponto(c); for (let k = 1; k <= 20; k++) if (molhado(x + ((u - x) * k) / 20, z + ((w - z) * k) / 20)) return false; return true }
+    const celas = perto.sort((p, q) => p[0] - q[0]).map((p) => p[1]).filter((c) => !beco(c))
+    return celas.find((c) => reta([x, z], ponto(c))) ?? celas.find(seca) ?? -1
+  }
+  // For whoever has to get there all the same, one thing after another until there is a way: the plain search; the whole map,
+  // for a long way round by a bridge can take more turns than that; out of the nook either end is in; and along the water's edge.
+  function contornar(a, b) {
+    const tentar = () => tracar(perto(a), perto(b), Infinity) ?? tracar(saida(a), saida(b), Infinity)
+    const r = caminho(a, b) ?? tentar()
+    if (r) return r
+    rente = true
+    const q = tentar()
+    rente = false
+    return q
+  }
+  return { n, x0, z0, custo, pesar, altura, caminho, contornar, molhado, emSeco, perto, ponto, plano, troncos, pontes, reta,
     // One bit per cell, for the page to keep people from pushing each other into a wall.
     mapa: () => ({ n, x0, z0, passo: PASSO, livre: Uint8Array.from({ length: n * n }, (_, c) => (contas[c] > 0 ? 1 : contas[c] === 0 ? 0 : 2)) }) }
 }
