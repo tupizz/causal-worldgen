@@ -156,7 +156,7 @@ See [testing](docs/testing.md) for what each one covers.
 
 ## License
 
-No license has been chosen yet, so all rights are reserved for now.
+[MIT](LICENSE): use it as you like, and keep the copyright notice.
 
 <!-- The address of the website. ferramentas/site.mjs holds the same one for the sharing tags. -->
 [world]: https://causal-worldgen.vercel.app/world

@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "description": "A from-scratch procedural world where every river, road, house and person is there for a reason the engine can state.",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "build": "node ferramentas/build.mjs",
