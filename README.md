@@ -152,11 +152,6 @@ See [testing](docs/testing.md) for what each one covers.
 - The world is flat ground seen from above at a fixed angle: there is no first-person view and nothing underground.
 - What the builder game saves and how far a village has grown stay in your browser's storage.
 
-## Credit
-
-The project was inspired by a [video by @neilsonks](https://x.com/neilsonks/status/2135529394915426592) of ruined towers assembling piece by piece.
-It is inspiration only: no code or art came from it.
-
 ## License
 
 No license has been chosen yet, so all rights are reserved for now.
