@@ -66,7 +66,7 @@ function instrumentar() {
   g2.linkProgram(prog); g2.useProgram(prog)
   M.medir = async ({ quadros, partes, anda, gira, repete = 6 }) => {
     M.repete = repete
-    const nativo = () => new Promise((r) => M.nativo(r)), configs = [null, ...partes], tempos = configs.map(() => []), cpu = [], contas = configs.map(() => null), padrao = []
+    const nativo = () => new Promise((r) => M.nativo(r)), configs = partes.length % 2 ? [null, null, ...partes] : [null, ...partes], tempos = configs.map(() => []), cpu = [], contas = configs.map(() => null), padrao = []
     let k = 0
     M.medindo = true; M.fila = []
     await new Promise((fim) => {
@@ -77,8 +77,8 @@ function instrumentar() {
       }
       M.depois = (ms) => {
         const i = k % configs.length
-        if (i === 0) cpu.push(ms)
-        contas[i] = [info.render.triangles, info.render.calls]
+        if (configs[i] === null) cpu.push([ms, k % 2])
+        contas[i] = [info.render.triangles, info.render.calls, ...(contas[i]?.slice(0, 2) ?? [])]
         if (k % (configs.length * 8) === 0) { const q = g2.createQuery(); g2.beginQuery(e2.TIME_ELAPSED_EXT, q); g2.drawArrays(g2.TRIANGLES, 0, 3); g2.endQuery(e2.TIME_ELAPSED_EXT); g2.flush(); padrao.push(q) }
         if (++k >= quadros * configs.length) { M.antes = M.depois = null; M.parado = true; fim() }
       }
@@ -87,7 +87,7 @@ function instrumentar() {
     const esperar = async (g, q) => { for (let n = 0; n < 600 && !g.getQueryParameter(q, g.QUERY_RESULT_AVAILABLE); n++) await nativo(); return g.getQueryParameter(q, g.QUERY_RESULT) / 1e6 }
     const porQuadro = new Map()
     for (const { q, vezes, quadro } of M.fila) { porQuadro.set(quadro, (porQuadro.get(quadro) ?? 0) + (await esperar(gl, q)) / vezes); gl.deleteQuery(q) }
-    for (const [quadro, ms] of porQuadro) tempos[quadro % configs.length].push(ms)
+    for (const [quadro, ms] of porQuadro) tempos[quadro % configs.length].push([ms, quadro % 2])
     const base = []; for (const q of padrao) base.push(await esperar(g2, q))
     M.parado = false
     return { configs, tempos, cpu, contas, base, escala: mundo.escala }
@@ -124,8 +124,13 @@ export async function abrirMedida(navegador, arquivo, { celular = false, freio =
 }
 
 // One scene measured: whole frame, and what each part adds to it.
+// Shadows are redrawn every other frame at most, so odd and even frames are told apart and then averaged; every list of
+// scenes has an odd length, so each one meets both.
+const alternado = (l, q) => { const meios = [0, 1].map((p) => l.filter((x) => x[1] === p).map((x) => x[0])).filter((m) => m.length); return meios.reduce((a, m) => a + quantil(m, q), 0) / Math.max(1, meios.length) }
 export function resumir({ configs, tempos, cpu, contas, base }) {
-  const gpu = quantil(tempos[0], 0.25), padrao = quantil(base, 0.25), partes = {}
-  configs.forEach((c, i) => { if (c) partes[c] = { gpu: Math.max(0, gpu - quantil(tempos[i], 0.25)), tri: Math.max(0, contas[0][0] - contas[i][0]), chamadas: Math.max(0, contas[0][1] - contas[i][1]) } })
-  return { gpu, cpu: quantil(cpu, 0.5), cpuRuim: quantil(cpu, 0.95), tri: contas[0][0], chamadas: contas[0][1], padrao, partes }
+  const gpu = alternado(tempos[0], 0.25), padrao = quantil(base, 0.25), partes = {}
+  // Counts are the mean of the last frame and the one before it of the same scene.
+  const conta = (i, k) => (contas[i][k] + (contas[i][k + 2] ?? contas[i][k])) / 2
+  configs.forEach((c, i) => { if (c) partes[c] = { gpu: Math.max(0, gpu - alternado(tempos[i], 0.25)), tri: Math.max(0, conta(0, 0) - conta(i, 0)), chamadas: Math.max(0, conta(0, 1) - conta(i, 1)) } })
+  return { gpu, cpu: alternado(cpu, 0.5), cpuRuim: quantil(cpu.map((x) => x[0]), 0.95), tri: conta(0, 0), chamadas: conta(0, 1), padrao, partes }
 }
