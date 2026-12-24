@@ -8,6 +8,7 @@ import { RUIDO } from '../cena/glsl.js'
 import { AR } from './ar.js'
 
 const RECUO = 60, PERTO = 1, FUNDO = 140, FINO = 2, MAX = 1024
+const CE = Math.cos(ELEVACAO).toFixed(5), SE = Math.sin(ELEVACAO).toFixed(5)
 export function criarRetratos(renderer, uni, { pequeno, semAr }) {
   const NITIDEZ = pequeno ? 10 : 14, W = pequeno ? 2048 : 4096, H = pequeno ? 1536 : 2048, LADO = pequeno ? 512 : 768 // pixels per metre, the album, the size of the plate
   const album = new THREE.WebGLRenderTarget(W, H, { count: 2, depthBuffer: false, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true })
@@ -88,18 +89,20 @@ export function criarRetratos(renderer, uni, { pequeno, semAr }) {
   mat.customProgramCacheKey = () => 'mundo-retratos'
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uni, proprios)
-    s.vertexShader = 'attribute vec4 lugar, pagina, forma; varying vec2 vUvR; varying vec3 vCentro; varying float vG, vZ, vChega;\n' + s.vertexShader
+    s.vertexShader = 'attribute vec4 lugar, pagina, forma; varying vec2 vUvR; varying vec3 vCentro; varying vec2 vDoCentro; varying float vG, vZ, vChega;\n' + s.vertexShader
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0, 1.0, 0.0);')
       .replace('#include <begin_vertex>', 'vec3 transformed = lugar.xyz; vUvR = pagina.xy + position.xy * pagina.zw; vG = forma.w; vChega = lugar.w; vCentro = (modelMatrix * vec4(lugar.xyz, 1.0)).xyz;')
-      .replace('#include <project_vertex>', 'vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.0); mvPosition.xy += vec2((position.x * 2.0 - 1.0) * forma.x, mix(forma.y, forma.z, position.y)); vZ = mvPosition.z; gl_Position = projectionMatrix * mvPosition;')
-    s.fragmentShader = 'uniform sampler2D uAlbum, uFunduras; uniform vec2 uCorte; varying vec2 vUvR; varying vec3 vCentro; varying float vG, vZ, vChega;\n' + RUIDO + AR + s.fragmentShader.replace(/gl_FragColor = [^;]+;/, `
+      .replace('#include <project_vertex>', 'vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.0); vDoCentro = vec2((position.x * 2.0 - 1.0) * forma.x, mix(forma.y, forma.z, position.y)); mvPosition.xy += vDoCentro; vZ = mvPosition.z; gl_Position = projectionMatrix * mvPosition;')
+    s.fragmentShader = 'uniform sampler2D uAlbum, uFunduras; uniform vec2 uCorte; varying vec2 vUvR; varying vec3 vCentro; varying vec2 vDoCentro; varying float vG, vZ, vChega;\n' + RUIDO + AR + s.fragmentShader.replace(/gl_FragColor = [^;]+;/, `
       vec4 t = texture2D(uAlbum, vUvR, -0.5); float a = clamp((t.a - 0.45) / max(fwidth(t.a), 0.10) + 0.5, 0.0, 1.0); if (a < 0.1 || t.a < 0.04) discard;
       // Comes in point by point over the sketch it replaces.
       if (vChega < 1.0 && sorte(vec3(floor(gl_FragCoord.xy), 3.0)) > vChega) discard;
-      vec4 d = texture2D(uFunduras, vUvR, -0.5); float z = vZ + (d.r / max(d.a, 0.04) * 2.0 - 1.0) * vG + 0.05 + (1.0 - step(1.0, vChega)) * 0.8;
+      vec4 d = texture2D(uFunduras, vUvR, -0.5); float funda = (d.r / max(d.a, 0.04) * 2.0 - 1.0) * vG, z = vZ + funda + 0.05 + (1.0 - step(1.0, vChega)) * 0.8;
       gl_FragDepth = clamp((-z - uCorte.x) / (uCorte.y - uCorte.x), 0.0, 1.0);
       vec3 c = t.rgb / t.a; c *= mix(vec3(0.50, 0.56, 0.64), vec3(1.0), nuvem(vCentro.xz));
-      gl_FragColor = vec4(comAr(c, vCentro), a);`)
+      // Where in the world this point of the picture is: its height decides how much of the mist lies over it.
+      vec2 frente = vec2(funda * ${CE} - vDoCentro.y * ${SE}, vDoCentro.x);
+      gl_FragColor = vec4(comAr(c, vCentro + vec3(uMira.z * frente.x + uMira.w * frente.y, vDoCentro.y * ${CE} + funda * ${SE}, uMira.w * frente.x - uMira.z * frente.y)), a);`)
   }
   const g = new THREE.InstancedBufferGeometry(), quadro = dividir(new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0], 3)), dados = ['lugar', 'pagina', 'forma'].map((k) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, a); return a })
   g.setAttribute('position', quadro); g.setIndex([0, 1, 2, 0, 2, 3]); g.instanceCount = 0

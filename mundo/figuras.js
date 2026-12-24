@@ -97,7 +97,7 @@ export function criarFiguras(renderer, uni, elevacao, { reduz = 1 } = {}) {
         // No two maples turn on the same day: wine, rust, orange, gold.
         if (jeito.x > ${(fichaDe('bordo', 0) - 0.5).toFixed(1)} && jeito.x < ${(fichaDe('betula', 0) - 0.01).toFixed(2)}) { float dia = fract(jeito.z * 5.3 + jeito.x * 0.37); vTom *= dia < 0.5 ? mix(vec3(0.74, 0.70, 0.95), vec3(0.95, 1.05, 1.0), dia * 2.0) : mix(vec3(0.95, 1.05, 1.0), vec3(1.0, 1.85, 1.25), dia * 2.0 - 1.0); }
         // From afar a forest is one thing: stands of different age and kind, dark between the crowns, light on their tops.
-        float l = longe(), dentro = fract(jeito.x) / 0.45; vPe = (modelMatrix * vec4(onde.xyz, 1.0)).xyz; vNuvem = nuvem(vPe.xz);
+        float l = longe(), dentro = fract(jeito.x) / 0.45; vPe = (modelMatrix * vec4(onde.xyz, 1.0)).xyz; vNuvem = nuvem(vPe.xz); vPe.y += mix(t1.y, t1.z, q.y) * k; // the mist hides the trunk before the crown
         if (l > 0.0 && jeito.x < ${fichaDe('rochedo-granito', 0).toFixed(1)}) {
           float talhao = ru(vec3(lugarNoMundo * 0.0085, 71.0)) * 0.62 + ru(vec3(lugarNoMundo * 0.026, 77.0)) * 0.38 - 0.5;
           vTom *= mix(vec3(1.0), vec3(1.02, 1.10, 0.92) * (1.0 + vec3(1.00, 0.70, 0.15) * talhao) * mix(1.0, mix(0.50, 1.36, smoothstep(0.14, 0.86, q.y)), dentro), l);

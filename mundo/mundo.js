@@ -202,6 +202,7 @@ function receberPedaco(p, r) {
   cena.add(g)
   const marcas = p.n < 2 ? marcasDe(r.plantas, x0, z0) : null
   pedacos.set(p.k, { ...p, r, fila, marcas, grupo: g, faixa: [r.baixo, r.alto], usado: performance.now() })
+  ar.outraTerra()
   // Remembered after it is dropped, or a square on the rim looks in sight again and is asked for over and over.
   faixas.set(p.k, [r.baixo, r.alto])
   for (const v of r.vilas) nomear(v)
@@ -248,7 +249,7 @@ function criar(leva) {
   versao++
   for (const p of pedacos.values()) if (p.r) soltarPedaco(p)
   for (const o of obras.values()) if (o.malha) soltarObra(o)
-  pedacos.clear(); obras.clear(); faixas.clear(); visiveis = []; obrasVistas = []; pedidos = []
+  pedacos.clear(); obras.clear(); ar.outraTerra(); faixas.clear(); visiveis = []; obrasVistas = []; pedidos = []
   vivos = []; moradores.limpar(); for (const s of canteiros.sitios.values()) contato.devolver(s.rente); canteiros.limpar(); pedidas.clear(); relogio.abrir()
   for (const n of nomes.values()) n.el.remove(); nomes.clear()
   fecharCartao()
@@ -289,7 +290,7 @@ function perguntar(px, py) {
   seguido = null
   const obra = uni.uCasas.value > 0.9 ? canteiros.tocar(raio(px, py), relogio.agora) : null
   if (obra) { olhado = obra; responder(sobreAObra(obra)); return }
-  olhado = null; pergunta = { pedido: { faz: 'tocar', ...raio(px, py) }, pronto: (r) => { if (r.casa) olhado = r; responder(r.casa ? sobreACasa(r) : r) } }; oficiais.servir()
+  olhado = null; pergunta = { pedido: { faz: 'tocar', hora: horaVista, ...raio(px, py) }, pronto: (r) => { if (r.casa) olhado = r; responder(r.casa ? sobreACasa(r) : r) } }; oficiais.servir()
 }
 // Who is at home comes first in the dark; the reasons of the house are the same at any hour.
 const quemDorme = (gente, id) => casaDeNoite(gente, id, relogio.agora, horaDe(relogio.agora), diz) ?? []
@@ -500,7 +501,7 @@ function quadro(agora) {
   }
   if (modelos === FICHAS.length) figuras.virar(vista.giro, vista.giro === alvo.giro)
   anoitecer()
-  ar.respirar(vista, nuvens.semSombra)
+  ar.respirar(vista, nuvens.semSombra); ar.enevoar(horaVista, vista, pedacos.values())
   if (nivel === 2 || vista.alt > TROCA[1] * 0.75) vestirObras()
   viver(dt); fumegar(); alumiar()
   // People and wheels move a little at a time: their shadows are redrawn every other frame, everything else at once.

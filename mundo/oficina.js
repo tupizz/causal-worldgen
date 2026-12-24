@@ -6,6 +6,7 @@ import { NO } from '../engine/terra.js'
 import { vidaDaVila } from '../engine/crescer.js'
 import { planoDeObra } from '../engine/obra.js'
 import { degrau } from '../engine/nucleo.js'
+import { nevoaDoPedaco } from './nevoa.js'
 import { limites } from '../gerador/base.js'
 import { FICHAS, fichaDe, moldar } from './fichas.js'
 import { montar, juntarEsbocos } from './montar.js'
@@ -76,7 +77,7 @@ export function criarOficina() {
     const grandes = plantas.length / 8
     // From a little further only bushes, reeds and stumps are worth their price.
     for (const p of m.mato.miudas(x0, z0, lado, nivel === 2)) if (nivel === 0 || GRAUDAS.has(p.sp)) por(p, p.sp)
-    const r = { altura, normal, dist, clima, lavra, lume, baixo, alto, plantas: Float32Array.from(plantas), grandes, vilas, obras: [...obras.values()].map((t) => ({ id: t.id, tipo: t.tipo, x: t.x, y: t.y, z: t.z, giro: t.giro, L: t.L ?? t.meia * 2, D: t.D ?? 3, raio: Math.hypot(t.L ?? t.meia * 2, t.D ?? 3) / 2 + 1, alto: ALTURA[t.tipo] })) }
+    const r = { nevoa: nevoaDoPedaco(m, x0, z0, lado), altura, normal, dist, clima, lavra, lume, baixo, alto, plantas: Float32Array.from(plantas), grandes, vilas, obras: [...obras.values()].map((t) => ({ id: t.id, tipo: t.tipo, x: t.x, y: t.y, z: t.z, giro: t.giro, L: t.L ?? t.meia * 2, D: t.D ?? 3, raio: Math.hypot(t.L ?? t.meia * 2, t.D ?? 3) / 2 + 1, alto: ALTURA[t.tipo] })) }
     if (molhado.length) r.agua = { nivel: agua, prof, fluxo, causa: espumas(agua, fluxo, x0, z0, lado, plantas), idx: Uint16Array.from(molhado) }
     if (nivel === 2 && obras.size) r.esbocos = juntarEsbocos([...obras.values()].map((t) => ({ pecas: construir(t, m, { perto: false }), x: t.x - x0, y: t.y, z: t.z - z0, giro: t.giro })))
     return r
@@ -142,7 +143,7 @@ export function criarOficina() {
   }
 
   // Walks along the line of sight until something is in the way, then asks the engine about that place.
-  function tocar({ de, para }) {
+  function tocar({ de, para, hora }) {
     const n = Math.ceil(Math.hypot(para[0] - de[0], para[1] - de[1], para[2] - de[2]) / 0.35)
     let p = para
     for (let k = 0; k <= n; k++) {
@@ -150,7 +151,7 @@ export function criarOficina() {
       if (q[1] <= Math.max(h, m.P.lago < 0 ? m.P.oLago.nivel : m.P.rio < 0 ? m.P.nivel : 0)) { p = q; break }
       if (t && m.T.lote < -0.2 && q[1] < t.y + (t.casa?.andar ? 2 : 0) + (ALTURA[t.tipo] ?? 1) * 0.85 && t.tipo !== 'campo') { p = q; break }
     }
-    const r = m.porque(p[0], p[2]), f = r.forma
+    const r = m.porque(p[0], p[2], hora), f = r.forma
     let volta = null
     // The outline follows the ground.
     if (f) {

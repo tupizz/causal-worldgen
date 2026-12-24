@@ -1,7 +1,9 @@
-// The air between the land and the eye: shadows of drifting clouds, and a veil that thickens towards the back of the view.
-// Both are nothing from near and grow as the camera rises. Needs the noise of `cena/glsl.js`.
+// The air between the land and the eye: shadows of drifting clouds, a veil that thickens towards the back of the view, and the mist of
+// the morning. The first two are nothing from near and grow as the camera rises; the mist lies where `engine/neblina.js` says. Needs the noise of `cena/glsl.js`.
 import * as THREE from 'three'
 import { LUZES } from '../cena/dia.js'
+import { neblinaNaHora } from '../engine/neblina.js'
+import { CELA } from './nevoa.js'
 
 // The layer of clouds, high above any hill, and how far along the ground the sun throws their shadows.
 export const NUVENS = { base: 72, topo: 104 }
@@ -28,19 +30,55 @@ export const AR = /* glsl */ `
   float nuvemEm(vec2 p) { return smoothstep(0.55, 0.65, fartura(p)); }
   // Light left on the ground at p: the cloud that stands between it and the sun.
   float nuvem(vec2 p) { return uAr.x <= 0.0 ? 1.0 : 1.0 - uAr.x * nuvemEm(p + uSolNuvem); }
+  uniform sampler2D uNevoa; uniform vec4 uAreaNevoa; uniform vec3 uCorNevoa; // top and thickness of the mist; corner of that map, one over its size, how much there is now
+  // How much of the light from p the mist takes on its way to the eye. The layer is added up from p to its top along the line of sight,
+  // so a wall comes out of it as it rises, and what stands behind a pool of mist is seen through all of it. Then how full it is there.
+  vec2 neblina(vec3 p) {
+    vec2 c = textureLod(uNevoa, (p.xz - uAreaNevoa.xy) * uAreaNevoa.z, 0.0).rg;
+    float h = c.x + 1.3 - p.y;
+    if (h <= 0.0 || c.y <= 0.02) return vec2(0.0);
+    // The noise is read half-way through the layer: banks that drift with the wind, thinner between them.
+    vec2 q = p.xz + uMira.zw * min(h, 7.0) * 0.7 - vec2(0.94, 0.34) * uAr.w * 0.22;
+    float n = ru(vec3(q * 0.062, uAr.w * 0.025)) * 0.66 + ru(vec3(q * 0.19 + 9.0, p.y * 0.16 + uAr.w * 0.04)) * 0.34;
+    n = smoothstep(0.24, 0.76, n); h = max(0.0, c.x + (n - 0.5) * 2.4 - p.y);
+    return vec2(1.0 - exp(-max(0.0, c.y * uAreaNevoa.w * 1.1 - (1.0 - n) * 0.40) * h * h / (h + 1.2) * 0.55), n);
+  }
   vec3 comAr(vec3 cor, vec3 p) {
+    if (uAreaNevoa.w > 0.0) { vec2 v = neblina(p); cor = mix(cor, uCorNevoa * (0.88 + 0.24 * v.y), v.x * 0.92); }
     if (uAr.y <= 0.0) return cor;
     float fundo = dot(uMira.xy - p.xz, uMira.zw) / (uAr.z * 1.75), v = smoothstep(-0.35, 1.25, fundo + (ru(vec3(p.xz * 0.012, 31.0)) - 0.5) * 0.35 - p.y * 0.006);
     return mix(cor, uCorDoAr, uAr.y * v);
   }
 `
+const LADO = 128 // points of the mist's map each way: a kilometre, more than the highest view shows
 export function criarAr(uni) {
-  Object.assign(uni, { uCorDoAr: LUZES.uCorDoAr, uSolNuvem: { value: new THREE.Vector2() }, uClaro: { value: 0 }, uAr: { value: new THREE.Vector4() }, uMira: { value: new THREE.Vector4() } })
+  const mapa = new THREE.DataTexture(new Uint16Array(LADO * LADO * 2), LADO, LADO, THREE.RGFormat, THREE.HalfFloatType), area = new THREE.Vector4(0, 0, 1 / (LADO * CELA), 0)
+  mapa.minFilter = mapa.magFilter = THREE.LinearFilter
+  let velha = true
+  Object.assign(uni, { uNevoa: { value: mapa }, uAreaNevoa: { value: area }, uCorNevoa: { value: new THREE.Vector3() }, uCorDoAr: LUZES.uCorDoAr, uSolNuvem: { value: new THREE.Vector2() }, uClaro: { value: 0 }, uAr: { value: new THREE.Vector4() }, uMira: { value: new THREE.Vector4() } })
   const sobe = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t) }
   return {
     // The maps of height and climate are drawings, not places: no weather over them.
     respirar(vista, semSombra) { const s = uni.uSol.value; uni.uSolNuvem.value.set(s.x, s.z).multiplyScalar(ALTURA_NUVEM / s.y); const k = Math.max(0, 1 - uni.uRelevo.value - uni.uClima.value); uni.uClaro.value = sobe(30, 48, vista.alt) * (1 - 0.3 * sobe(70, 150, vista.alt)); uni.uAr.value.set(semSombra ? 0 : 0.7 * sobe(24, 84, vista.alt) * k, 0.30 * sobe(30, 130, vista.alt) * k, vista.alt, uni.uTempo.value); uni.uMira.value.set(vista.x, vista.z, Math.sin(vista.giro), Math.cos(vista.giro)) },
+    // The mist at hour `hora` over the squares of land the page holds. While there is none nothing is worked out.
+    enevoar(hora, vista, pedacos) {
+      area.w = neblinaNaHora(hora) * Math.max(0, 1 - uni.uRelevo.value - uni.uClima.value)
+      if (area.w <= 0.004) { area.w = 0; return }
+      // It takes the colour of the hour, and shines when the sun stands behind it.
+      const s = uni.uSol.value, contra = Math.max(0, -(s.x * Math.sin(vista.giro) + s.z * Math.cos(vista.giro))) * LUZES.uFirme.value
+      uni.uCorNevoa.value.copy(LUZES.uCorDoAr.value).addScaledVector(LUZES.uLuz.value, 0.16 * contra)
+      const meio = LADO / 2, passo = 8, i0 = Math.round(vista.x / CELA / passo) * passo - meio, j0 = Math.round(vista.z / CELA / passo) * passo - meio, x = (i0 - 0.5) * CELA, z = (j0 - 0.5) * CELA
+      if (!velha && x === area.x && z === area.y) return
+      velha = false; area.x = x; area.y = z
+      const d = mapa.image.data.fill(0)
+      for (const { r, i, j } of pedacos) if (r) {
+        const n = Math.sqrt(r.nevoa.length / 2), a0 = i * (n - 1) - i0, b0 = j * (n - 1) - j0
+        for (let b = Math.max(0, -b0); b < n && b + b0 < LADO; b++) for (let a = Math.max(0, -a0); a < n && a + a0 < LADO; a++) { const o = (a + b * n) * 2, q = (a + a0 + (b + b0) * LADO) * 2; d[q] = THREE.DataUtils.toHalfFloat(r.nevoa[o]); d[q + 1] = THREE.DataUtils.toHalfFloat(r.nevoa[o + 1]) }
+      }
+      mapa.needsUpdate = true
+    },
+    outraTerra() { velha = true },
     // Runs `f` in still, clear air near the ground.
-    semAr(f) { const v = uni.uAr.value.clone(); uni.uAr.value.set(0, 0, 10, 0); try { return f() } finally { uni.uAr.value.copy(v) } },
+    semAr(f) { const v = uni.uAr.value.clone(), w = area.w; uni.uAr.value.set(0, 0, 10, 0); area.w = 0; try { return f() } finally { uni.uAr.value.copy(v); area.w = w } },
   }
 }
