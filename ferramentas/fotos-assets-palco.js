@@ -314,7 +314,8 @@ window.cenas = {
 
   // One blow of the smith, six moments of it.
   'gesture-steps'() {
-    const b = vizinho({ ...FERREIRO, gesto: 'martelar', ang: 0 }), m = povoado([b], { alcance: 2 })
+    // Turned so that the sun falls on the face, which looks down at the anvil: the camera is low and nearly in front.
+    const ang = -1.2, b = vizinho({ ...FERREIRO, gesto: 'martelar', ang }), m = povoado([b], { alcance: 2 })
     b.roupa = sortearPessoa(b)
     // The animation keeps its own clock for each person: a blow takes 1.05 of its seconds.
     const ciclo = 1.05 / b.roupa.jeito.ritmo, inicio = 3 * ciclo - (b.roupa.jeito.fase % 1.05) / b.roupa.jeito.ritmo
@@ -326,7 +327,7 @@ window.cenas = {
       for (; t < alvo; t = Math.min(alvo, t + 1 / 60)) m.posar(t)
       m.posar(alvo)
       const [c, g] = folhaEmBranco(533, 613)
-      desenhar(g, m.cena, m.olhar([[0, 0, -0.25], [0, 0, 0.95], [0, 1.4, -0.25], [0, 1.4, 0.95]], 533, 613, { giro: 1.15, eleva: 0.3, folga: 1.04 }), 0, 0, 533, 613)
+      desenhar(g, m.cena, m.olhar([[0, -0.25], [0, 0.95], [1.4, -0.25], [1.4, 0.95]].map(([y, z]) => [z * Math.sin(ang), y, z * Math.cos(ang)]), 533, 613, { giro: ang + 0.85, eleva: 0.18, folga: 1.04 }), 0, 0, 533, 613)
       return { rotulo, imagem: c }
     }).map(({ rotulo, imagem }) => ({ rotulo, cena: new THREE.Scene(), camera: () => new THREE.Camera(), sobre: (g, x, y, w, h) => g.drawImage(imagem, x, y, w, h) })), { colunas: 3, alto: Math.round((Math.floor(LARGURA / 3) * 460) / 400), rotulo: 28 })
   },
