@@ -222,7 +222,10 @@ function geral(qual) {
 
 if (!isMainThread) parentPort.on('message', (s) => { const t = performance.now(); let r; try { r = typeof s === 'string' ? geral(s) : conferir(s) } catch (e) { r = { semente: s, falhas: [['não quebra', e.stack.slice(0, 600)]], n: {} } } parentPort.postMessage({ ...r, ms: performance.now() - t }) })
 else {
-  const quantas = +(process.argv[2] ?? 12), primeira = +(process.argv[3] ?? 1), fila = ['agua', 'serra', 'mata', 'gente', 'regra', ...Array.from({ length: quantas }, (_, k) => primeira + k)], total = {}, todas = [], tempos = [], t0 = performance.now()
+  // Worlds where somebody once walked on water, one for each way it happened, checked along with whatever range is asked for:
+  // a way that failed and became a straight line over the river, a tree worked from its wet side, the door of a water mill over the river.
+  const JA_MOLHARAM = [202, 240, 546]
+  const quantas = +(process.argv[2] ?? 12), primeira = +(process.argv[3] ?? 1), mundos = [...new Set([...Array.from({ length: quantas }, (_, k) => primeira + k), ...JA_MOLHARAM])], fila = ['agua', 'serra', 'mata', 'gente', 'regra', ...mundos], total = {}, todas = [], tempos = [], t0 = performance.now()
   await Promise.all(Array.from({ length: Math.min(4, fila.length) }, () => new Promise((fim) => {
     const w = new Worker(new URL(import.meta.url)), pede = () => { const s = fila.shift(); if (s === undefined) { w.terminate(); fim() } else w.postMessage(s) }
     w.on('message', (r) => { if (r.nota) console.log('     ', r.nota); tempos.push(r.ms); for (const [k, v] of Object.entries(r.n)) total[k] = (total[k] ?? 0) + v; for (const f of r.falhas) todas.push([r.semente, ...f]); pede() }); w.on('error', (e) => { todas.push(['?', 'não quebra', String(e)]); fim() })
@@ -231,6 +234,6 @@ else {
   const por = {}; for (const [s, regra, onde] of todas) (por[regra] ??= []).push(`mundo ${s}: ${onde}`)
   for (const [k, v] of Object.entries(total)) console.log(por[k] ? `FALHA ${k}: ${por[k].length} de ${Math.round(v)}\n      ${por[k].slice(0, 4).join('\n      ')}` : `ok    ${k} (${Math.round(v).toLocaleString('pt-BR')})`)
   if (por['não quebra']) console.log('FALHA quebrou:', por['não quebra'].slice(0, 3).join('\n'))
-  console.log(`${quantas} mundos, ${todas.length} falhas, ${Math.round((performance.now() - t0) / 1000)} s (o mais demorado levou ${Math.round(Math.max(...tempos) / 1000)} s)`)
+  console.log(`${mundos.length} mundos, ${todas.length} falhas, ${Math.round((performance.now() - t0) / 1000)} s (o mais demorado levou ${Math.round(Math.max(...tempos) / 1000)} s)`)
   process.exit(todas.length ? 1 : 0)
 }

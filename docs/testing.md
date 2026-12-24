@@ -28,7 +28,7 @@ It runs these five, which also work on their own:
 | `node ferramentas/conferir.mjs` | 306 towers: nothing floats or appears before its support, and the same seed gives the same tower. |
 | `node ferramentas/conferir-vila.mjs 32` | Village geometry from the pieces alone, without the planner's own rules. |
 | `node ferramentas/conferir-jogo.mjs 32` | Whole games played by a robot: every site reachable, nobody through walls, coins add up, a saved game comes back the same. |
-| `node ferramentas/conferir-mundo.mjs 12 500` | 12 worlds from seed 500: rivers, bridges, roads, houses, residents and the numbers quoted in explanations. |
+| `node ferramentas/conferir-mundo.mjs 12 500` | 12 worlds from seed 500, and three where a resident once walked on water: rivers, bridges, roads, houses, residents and the numbers quoted in explanations. |
 | `node ferramentas/conferir-lingua.mjs` | The engine in Portuguese and English: the same world from the same seed, and no Portuguese in the English sentences. |
 
 ## In the browser
