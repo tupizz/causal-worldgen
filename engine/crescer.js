@@ -37,7 +37,7 @@ export function criarObras({ mundo, chao, v, gente, moradia }) {
   const passos = (p) => comprimento(p) / 2
   const andar = (q, p, extra) => { if (p.length > 3) fazer(q, Math.max(0.2, passos(p)), { p, anda: true, ...extra }); else fazer(q, 0.2, { p, ...extra }) }
   // Across the village from where someone stands.
-  const via = (de, para) => pontos(chao, v, [de, ...(chao.caminho(de, para) ?? []), para])
+  const via = (de, para) => pontos(chao, v, [de, ...(chao.contornar(de, para) ?? []), para])
 
   const obras = []
   let inicio = 0
