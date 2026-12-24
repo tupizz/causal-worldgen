@@ -44,7 +44,7 @@ function criarNivel(nivel, uni) {
   malha.castShadow = malha.receiveShadow = true; malha.frustumCulled = sombra.frustumCulled = false; malha.renderOrder = 3; sombra.renderOrder = 1; malha.visible = sombra.visible = false
   malha.customDepthMaterial = ossudo(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }), uOssos, uni, false)
   const lugares = Array.from({ length: MAX }, () => ({ dono: null, chave: '', visto: -1 }))
-  let attr = null
+  let attr = null, versoes = 0, assinatura = ''
   function alocar() {
     const g = malha.geometry, a = (nome, T, n, norm) => { const q = new THREE.BufferAttribute(new T(V * MAX * n), n, norm); q.setUsage(THREE.DynamicDrawUsage); g.setAttribute(nome, q); return q }
     attr = { position: a('position', Float32Array, 3), normal: a('normal', Int8Array, 3, true), color: a('color', Uint16Array, 3, true), osso: a('osso', Uint8Array, 3), peso: a('peso', Uint8Array, 3, true), pessoa: a('pessoa', Uint8Array, 1) }
@@ -61,11 +61,23 @@ function criarNivel(nivel, uni) {
     // The three weights must add up to exactly one: a part in 255 short moves a corner by metres far from the origin.
     for (let k = de * 3; k < (de + f.n) * 3; k += 3) { const p = attr.peso.array, resto = 255 - p[k] - p[k + 1] - p[k + 2], m = p[k] >= p[k + 1] && p[k] >= p[k + 2] ? k : p[k + 1] >= p[k + 2] ? k + 1 : k + 2; p[m] += resto }
     attr.pessoa.array.fill(i, de, de + f.n)
-    const q = attr.index.array, ini = i * T * 3
-    for (let k = 0; k < T * 3; k++) q[ini + k] = de + (k < f.idx.length ? f.idx[k] : 0)
-    for (const [n, a] of Object.entries(attr)) { const por = n === 'index' ? T * 3 : V * a.itemSize; a.addUpdateRange(i * por, n === 'index' ? T * 3 : f.n * a.itemSize); a.needsUpdate = true }
+    lugares[i].faces = f.idx.map((k) => de + k); lugares[i].versao = ++versoes
+    for (const [n, a] of Object.entries(attr)) if (n !== 'index') { a.addUpdateRange(i * V * a.itemSize, f.n * a.itemSize); a.needsUpdate = true }
   }
-  return { nivel, malha, sombra, textura, dados, lugares, gravar, V, T, donos: new Map() }
+  // The faces of whoever is here this frame, one after another, so the card never works through empty room. Returns the player's.
+  function juntar(quadro) {
+    if (!attr) return 0
+    const aqui = lugares.filter((l) => l.faces && l.visto === quadro), nova = aqui.map((l) => l.versao).join()
+    const jogador = aqui[0] && aqui[0] === lugares[0] && lugares[0].dono?.tipo === 'voce' ? lugares[0].faces.length : 0
+    if (nova !== assinatura) {
+      assinatura = nova
+      let n = 0
+      for (const l of aqui) { attr.index.array.set(l.faces, n); n += l.faces.length }
+      malha.geometry.setDrawRange(0, n); attr.index.clearUpdateRanges(); attr.index.addUpdateRange(0, n); attr.index.needsUpdate = true
+    }
+    return jogador
+  }
+  return { nivel, malha, sombra, textura, dados, lugares, gravar, juntar, V, T, donos: new Map() }
 }
 
 export function criarBonecos(uni) {
@@ -83,7 +95,7 @@ export function criarBonecos(uni) {
     if (i < 0) return -1
     const l = n.lugares[i]
     if (l.dono) n.donos.delete(l.dono)
-    l.dono = b; l.chave = ''; n.donos.set(b, i)
+    l.dono = b; l.chave = ''; l.faces = null; n.donos.set(b, i)
     return i
   }
 
@@ -94,7 +106,7 @@ export function criarBonecos(uni) {
     const px = uni.uPixel?.value ?? 0.01, n = niveis[px < TROCA[0] ? 0 : px < TROCA[1] ? 1 : 2]
     if (ordem.length && (Math.abs(ordem[0].x - origem[0]) > 96 || Math.abs(ordem[0].z - origem[1]) > 96)) { origem[0] = Math.round(ordem[0].x / 64) * 64; origem[1] = Math.round(ordem[0].z / 64) * 64 }
     const inicio = performance.now()
-    let novos = 0, ultimo = -1, temVoce = false
+    let novos = 0, algum = false
     for (const b of ordem) {
       const r = (b.roupa ??= vestir(b))
       let e = b.boneco
@@ -105,23 +117,20 @@ export function criarBonecos(uni) {
       const l = n.lugares[i]
       if (l.chave !== quer.chave || l.r !== r) {
         // Building a body takes a moment: a few per frame, so nobody makes the picture stutter.
-        if (novos > 1 && performance.now() - inicio > 5) { n.dados.fill(0, i * NB * 12, (i + 1) * NB * 12); l.visto = quadro; ultimo = Math.max(ultimo, i); continue }
+        if (novos > 1 && performance.now() - inicio > 5) { l.visto = quadro; continue }
         const malha = malhaDe(r, n.nivel, quer)
         n.gravar(i, malha); l.partes = malha.partes; l.chave = quer.chave; l.r = r; novos++
       }
-      l.visto = quadro; ultimo = Math.max(ultimo, i)
-      if (b.tipo === 'voce') temVoce = true
+      l.visto = quadro; algum = true
       const cresce = Math.min(1, (tempo - (b.nasceu ?? -10)) / 0.3 + 0.01), some = b.some == null ? 1 : Math.max(0.01, 1 - (tempo - b.some) / 0.35)
       e.gravar(n.dados, i * NB * 12, ESCALA * r.alto * cresce * some, origem)
     }
-    // Whoever is not here this frame folds away to nothing.
-    for (let i = 0; i <= MAX - 1; i++) if (n.lugares[i].visto === quadro - 1) n.dados.fill(0, i * NB * 12, (i + 1) * NB * 12)
     for (const q of niveis) {
-      const este = q === n && ultimo >= 0
-      q.malha.visible = este; q.sombra.visible = este && temVoce
+      const este = q === n && algum, jogador = este ? q.juntar(quadro) : 0
+      q.malha.visible = este; q.sombra.visible = jogador > 0
       if (!este) continue
       q.malha.position.set(origem[0], 0, origem[1]); q.sombra.position.copy(q.malha.position)
-      q.malha.geometry.setDrawRange(0, (ultimo + 1) * q.T * 3); q.sombra.geometry.setDrawRange(0, temVoce ? q.T * 3 : 0)
+      q.sombra.geometry.setDrawRange(0, jogador)
       q.textura.needsUpdate = true
     }
   }
@@ -131,9 +140,9 @@ export function criarBonecos(uni) {
   function pele(b) {
     const n = niveis.find((q) => q.malha.visible), i = n?.donos.get(b)
     if (i === undefined) return null
-    const g = n.malha.geometry, a = g.attributes, de = i * n.V, faces = [], usados = new Map(), antes = [], depois = [], foras = []
-    for (let k = i * n.T * 3; k < (i + 1) * n.T * 3; k += 3) {
-      const t = [0, 1, 2].map((q) => g.index.array[k + q])
+    const a = n.malha.geometry.attributes, de = i * n.V, faces = [], usados = new Map(), antes = [], depois = [], foras = [], todas = n.lugares[i].faces ?? []
+    for (let k = 0; k < todas.length; k += 3) {
+      const t = [todas[k], todas[k + 1], todas[k + 2]]
       if (t[0] === t[1]) continue
       faces.push(t.map((v) => {
         let w = usados.get(v)
