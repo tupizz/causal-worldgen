@@ -19,14 +19,16 @@ renderer.shadowMap.type = THREE.PCFShadowMap
 
 // --- cameras and cards ---
 // An orthographic camera that looks from `giro` around and `eleva` up, framed on the points it is given.
-function camera(pontos, w, h, { giro = Math.PI / 4, eleva = 0.6155, folga = 1.08 } = {}) {
+// `chao` is the height of the floor that catches the shadow: the frame makes room for all of it, so no edge of the picture cuts it.
+function camera(pontos, w, h, { giro = Math.PI / 4, eleva = 0.6155, folga = 1.08, chao = 0 } = {}) {
+  const sombras = chao === null ? [] : pontos.map((p) => { const t = Math.max(0, p[1] - chao) / SOL.y; return [p[0] - SOL.x * t, chao, p[2] - SOL.z * t] })
   const c = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 400)
   const de = new THREE.Vector3(Math.sin(giro) * Math.cos(eleva), Math.sin(eleva), Math.cos(giro) * Math.cos(eleva))
   c.position.copy(de).multiplyScalar(100)
   c.lookAt(0, 0, 0)
   c.updateMatrixWorld()
   const inversa = c.matrixWorldInverse, v = new THREE.Vector3(), min = [Infinity, Infinity], max = [-Infinity, -Infinity]
-  for (const p of pontos) {
+  for (const p of [...pontos, ...sombras]) {
     v.set(...p).applyMatrix4(inversa)
     min[0] = Math.min(min[0], v.x); max[0] = Math.max(max[0], v.x)
     min[1] = Math.min(min[1], v.y); max[1] = Math.max(max[1], v.y)
@@ -185,7 +187,7 @@ window.cenas = {
       const cena = cenaSimples()
       cena.add(solido(faces, (i) => (novas.has(i) ? 0xe0975a : 0xaeb0aa)))
       chaoDeSombra(cena, -medidas[1] / 2)
-      return { rotulo, cena, camera: (w, h) => camera(vertices(caixa), w, h, { giro: 0.6, eleva: 0.5, folga: 1.2 }) }
+      return { rotulo, cena, camera: (w, h) => camera(vertices(caixa), w, h, { giro: 0.6, eleva: 0.5, folga: 1.14, chao: -medidas[1] / 2 }) }
     })
     return cartaz(paineis, { colunas: 4, alto: 320 })
   },
