@@ -5,6 +5,8 @@ Start with the idea, then how things are made.
 - [The idea](idea.md): what we set out to do, the principles and what they cost.
 - [How the assets are made](assets.md): from a seed to the screen, for every kind of thing.
   - [Stones, timber and buildings](assets/buildings.md): cut stones, walls, roofs, ruins and how support is checked.
+  - [Plants](assets/plants.md): trees that grow towards points, folded leaves, grass, ivy and wind.
+  - [Surfaces and ground](assets/materials.md): stone, wood and tile by formula, and seven ground tiles that meet grain by grain.
 - [Architecture](architecture.md): the parts of the code and how they talk.
 - [The engine and its rules](engine.md): the endless world, and a worked example of teaching it something new.
 - [Rendering](rendering.md): ground, water, clouds and buildings from afar.
