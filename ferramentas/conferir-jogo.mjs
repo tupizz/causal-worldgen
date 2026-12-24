@@ -4,7 +4,8 @@
 // What could break, listed before the scenarios were written:
 //   a site nobody can reach; a village that never ends; somebody inside a wall or in the river, or crossing before the bridge;
 //   a piece laid twice, out of order or before its support; coins below zero or that do not add up; help that never leaves;
-//   hiring that does not speed the work up; clicks on roofs or water leaving the player stuck.
+//   hiring that does not speed the work up; clicks on roofs or water leaving the player stuck;
+//   a stick pushed into a wall, fence or river leaving him there; a saved game coming back different or impossible to finish.
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads'
 import { availableParallelism } from 'node:os'
 import { gerarVila, vilaAleatoria } from '../gerador/vila.js'
@@ -48,9 +49,52 @@ function jogar(vila, modo) {
   return { falhas, seg: j.duracao, contratados: j.contratados(), sobra: j.moedas, primeira: primeira.contratou ?? 0, parado, eventos }
 }
 
+// Pushes a stick around at random, into walls, fences and the river. Wherever he ends up, turning back must get him away.
+function aEsmo(vila) {
+  const j = criarSimulacao(vila), falhas = [], anotar = (t, d) => falhas.push([t, `semente ${vila.receita.semente}: ${d}`])
+  let k = vila.receita.semente
+  const sorte = () => (k = (k * 16807) % 2147483647) / 2147483647
+  for (let q = 0; q < 400 && !falhas.length; q++) {
+    const a = sorte() * Math.PI * 2, direcao = [Math.cos(a), Math.sin(a)]
+    for (let i = 0; i < 40; i++) {
+      j.avancar(DT, direcao)
+      if (!j.mapa.livre(j.voce.x, j.voce.z)) { anotar('empurrado para dentro de obra ou rio', `${j.voce.x.toFixed(2)},${j.voce.z.toFixed(2)}`); break }
+    }
+    const x = j.voce.x, z = j.voce.z
+    let saiu = false
+    // Some way out among eight directions, a second each, from the very same spot.
+    for (let d = 0; d < 8 && !saiu; d++) {
+      const b = a + Math.PI + (d * Math.PI) / 4
+      for (let i = 0; i < 30; i++) j.avancar(DT, [Math.cos(b), Math.sin(b)])
+      saiu = Math.hypot(j.voce.x - x, j.voce.z - z) > 1
+    }
+    if (!saiu) anotar('preso', `${x.toFixed(2)},${z.toFixed(2)}`)
+  }
+  return falhas
+}
+
+// A game saved halfway and brought back is the same game, and can be finished.
+function guardado(vila) {
+  const a = criarSimulacao(vila), falhas = [], anotar = (t, d) => falhas.push([t, `semente ${vila.receita.semente}: ${d}`])
+  const passo = (j) => {
+    if (!j.obraPerto && !j.voce.caminho.length) { const casa = j.mapa.areaDe(j.voce.x, j.voce.z), o = [...j.obras.values()].find((o) => !o.pronta && j.mapa.postos(o.lote, casa).length); if (o) j.irPara(o.lote.x, o.lote.z) }
+    j.contratar()
+    j.avancar(DT)
+  }
+  for (let q = 0; q < 30 * 60; q++) passo(a)
+  const b = criarSimulacao(vila, { salvo: JSON.parse(JSON.stringify(a.guardar())) })
+  const retrato = (j) => JSON.stringify([j.colocadas, j.moedas, j.contratados(), [...j.obras.values()].map((o) => [o.feito, o.pronta]), j.quando.map((t) => +(t >= 0)).join('')])
+  if (retrato(a) !== retrato(b)) anotar('partida retomada diferente', `${a.colocadas}/${b.colocadas} peças, ${a.moedas}/${b.moedas} moedas`)
+  if (!b.mapa.livre(b.voce.x, b.voce.z)) anotar('retomou dentro de obra ou rio', '')
+  for (let q = 0; !b.pronta && q < 30 * 60 * 20; q++) passo(b)
+  if (!b.pronta || b.quando.some((t) => t < 0)) anotar('partida retomada não termina', `${b.colocadas}/${b.total}`)
+  return falhas
+}
+
 if (!isMainThread) parentPort.postMessage(workerData.map((n) => {
   const vila = gerarVila(vilaAleatoria(n), { nova: true }), a = jogar(vila, 'sozinho'), b = jogar(vila, 'equipe')
   if (b.seg >= a.seg * 0.75) b.falhas.push(['contratar quase não acelera', `semente ${n}: ${a.seg.toFixed(0)} s sozinho, ${b.seg.toFixed(0)} s com equipe`])
+  b.falhas.push(...aEsmo(vila), ...guardado(vila))
   return { a, b }
 }))
 else {
@@ -60,6 +104,6 @@ else {
   console.log(`${quantas} vilas jogadas duas vezes | sozinho: ${media((x) => x.a.seg)} s | com equipe: ${media((x) => x.b.seg)} s | primeira contratação aos ${media((x) => x.b.primeira)} s | contratados: ${media((x) => x.b.contratados)} | moedas no fim: ${media((x) => x.b.sobra)}`)
   const falhas = Object.groupBy(r.flatMap((x) => [...x.a.falhas, ...x.b.falhas]), ([t]) => t)
   for (const [k, l] of Object.entries(falhas)) console.log(`FALHA ${k}: ${l.length}`, l.slice(0, 6).map((f) => f[1]))
-  if (!Object.keys(falhas).length) console.log('ok: toda obra é alcançável, a vila sempre termina, ninguém atravessa parede ou rio, peças em ordem, moedas fecham, a ajuda vai embora, contratar acelera')
+  if (!Object.keys(falhas).length) console.log('ok: toda obra é alcançável, a vila sempre termina, ninguém atravessa parede ou rio, peças em ordem, moedas fecham, a ajuda vai embora, contratar acelera, ninguém prende, a partida guardada volta igual')
   process.exitCode = Object.keys(falhas).length ? 1 : 0
 }

@@ -8,10 +8,15 @@ import { criarSimulacao, REGRAS } from './simulacao.js'
 import { criarBonecos } from './bonecos.js'
 import { criarCanteiros } from './canteiro.js'
 import { criarSom } from './som.js'
+import { criarToque } from './toque.js'
+import { vibrar, voarMoedas, bater, criarOndas, porRumo } from './tela.js'
 
 const $ = (id) => document.getElementById(id)
 const url = new URLSearchParams(location.search)
 const tempo = { value: 0 }, som = criarSom()
+// Fingers get their own layout, framing and controls; a mouse keeps the page as it always was.
+const dedo = matchMedia('(pointer: coarse)').matches, captura = url.has('captura')
+document.documentElement.classList.toggle('toque', dedo)
 
 const renderer = new THREE.WebGLRenderer({ canvas: $('cena'), antialias: true, preserveDrawingBuffer: url.has('captura') })
 renderer.shadowMap.enabled = true
@@ -19,12 +24,13 @@ renderer.shadowMap.type = THREE.PCFShadowMap
 const cena = new THREE.Scene()
 const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 260)
 const mundo = criarMundo({ cena, renderer, tempo, cinza: url.has('cinza') })
+const festejos = criarOndas(cena)
 const bonecos = criarBonecos(mundo.uni)
 const marca = new THREE.Mesh(new THREE.RingGeometry(0.26, 0.36, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xf2a81d, transparent: true }))
 marca.visible = false
 cena.add(bonecos.grupo, bonecos.silhueta, marca)
 
-const j = { sim: null, vila: null, malhas: null, estacas: new Map(), canteiros: null, pisadaEm: -1, giro: Math.PI / 4, giroAlvo: Math.PI / 4, vista: 19, vistaAlvo: 19, foco: new THREE.Vector3(), andou: false, festaEm: 0 }
+const j = { sim: null, vila: null, malhas: null, estacas: new Map(), canteiros: null, pisadaEm: -1, giro: Math.PI / 4, giroAlvo: Math.PI / 4, vista: 19, vistaAlvo: 19, zoom: 1, foco: new THREE.Vector3(), frente: [0, 0], antes: [0, 0], rumo: null, rumoEm: -1, andou: false, festaEm: 0 }
 
 // --- a building site before the first stone: four stakes and a rope ---
 function estacas(lote) {
@@ -45,17 +51,18 @@ function estacas(lote) {
   return g
 }
 
-function comecar(receita, { equipe = 0, moedas = 0 } = {}) {
+function comecar(receita, { equipe = 0, moedas = 0, salvo = null } = {}) {
   if (j.malhas) {
     cena.remove(j.canteiros.grupo)
     j.canteiros.liberar()
     for (const g of j.estacas.values()) { cena.remove(g); g.traverse((o) => { o.geometry?.dispose(); o.material?.dispose() }) }
   }
   j.vila = gerarVila(receita, { nova: true })
-  j.sim = criarSimulacao(j.vila, { equipe, moedas })
-  tempo.value = 0
+  j.sim = criarSimulacao(j.vila, { equipe, moedas, salvo })
+  tempo.value = j.sim.tempo
   mundo.carregar(j.vila)
   j.malhas = mundo.pecas
+  if (salvo) retomar()
   j.canteiros = criarCanteiros(j.sim, j.vila.pecas, mundo.uni)
   cena.add(j.canteiros.grupo)
   j.pisadaEm = -1
@@ -63,22 +70,68 @@ function comecar(receita, { equipe = 0, moedas = 0 } = {}) {
   for (const g of j.estacas.values()) cena.add(g)
   j.alturas = new Map([...j.sim.obras.values()].map((o) => [o.id, o.fila.reduce((m, i) => Math.max(m, j.vila.pecas[i].solidos ? limites(j.vila.pecas[i].solidos.flat()).max[1] : 0), 0)]))
   j.foco.set(j.sim.voce.x, 0, j.sim.voce.z)
-  j.vistaAlvo = 19
+  j.zoom = 1
+  j.vista = j.vistaAlvo = enquadrar()
+  j.antes = [j.sim.voce.x, j.sim.voce.z]
+  j.frente = [0, 0]
+  j.rumo = null
+  j.rumoEm = -1
   j.festaEm = 0
   marca.visible = false
   document.documentElement.classList.remove('festa')
   $('fim').hidden = true
   $('acoes').hidden = false
   $('vila').querySelector('b').textContent = receita.nome
-  document.querySelectorAll('.ganho').forEach((e) => e.remove())
+  document.querySelectorAll('.ganho, .voa').forEach((e) => e.remove())
   painel(true)
+  guardar()
+}
+// A game brought back: what was already built stands, and the ground around it is awake.
+function retomar() {
+  const s = j.sim
+  s.quando.forEach((q, i) => {
+    if (q < 0) return
+    j.malhas.nascer(i, q, null)
+    const p = j.vila.pecas[i]
+    if (!p.obra) mundo.chao.pisar(...(p.flora ? [p.flora.x, p.flora.z] : [p.solidos[0][0][0][0], p.solidos[0][0][0][2]]), 1.6)
+  })
+  for (const o of s.obras.values()) if (o.feito) mundo.chao.pisar(o.lote.x, o.lote.z, Math.hypot(o.lote.L, o.lote.D) / 2 + (o.pronta ? 2.5 : 1))
+  j.andou = true
+  $('dica').hidden = true
+}
+
+// --- saved game, only where the browser lets a page keep one ---
+const CHAVE = 'construtor-de-vilas'
+function guardar() {
+  if (captura || !j.sim) return
+  // A finished village leaves only what goes on to the next one.
+  try { localStorage.setItem(CHAVE, JSON.stringify(j.sim.pronta ? { v: 1, pronta: true, equipe: j.sim.contratados(), moedas: j.sim.moedas } : j.sim.guardar())) } catch {}
+}
+function lembrado() {
+  if (captura) return null
+  try { const s = JSON.parse(localStorage.getItem(CHAVE)); return s?.v === 1 ? s : null } catch { return null }
 }
 
 // --- camera ---
 const cheia = () => { const a = innerWidth / innerHeight; return Math.max(37, 54 / a) }
+// How much of the ground fits from top to bottom. A phone shows about 14 units across standing up, so people and doors are big enough to see.
+function enquadrar() {
+  if (!dedo || Math.min(innerWidth, innerHeight) >= 600) return 19
+  const a = innerWidth / innerHeight
+  return a < 1 ? Math.min(26, Math.max(20, 14.5 / a)) : 14.5
+}
 function mirar(dt) {
   const v = j.sim.voce, k = 1 - Math.exp(-dt * 5)
   const alvo = j.festaEm ? [-0.4, 0.5, -1.4] : [v.x, 0.8, v.z]
+  if (dedo && !j.festaEm) {
+    // Look a little ahead of the walk, easing in and out, and keep the builder above the middle of a standing screen, clear of the thumb.
+    const dx = v.x - j.antes[0], dz = v.z - j.antes[1], d = Math.hypot(dx, dz), passo = d > 1e-3 && d < 1 ? 1.7 / d : 0, m = 1 - Math.exp(-dt * 1.8), desce = innerWidth < innerHeight ? (0.045 * j.vista) / Math.sin(ELEVACAO) : 0
+    j.frente[0] += (dx * passo - j.frente[0]) * m
+    j.frente[1] += (dz * passo - j.frente[1]) * m
+    alvo[0] += j.frente[0] + Math.sin(j.giro) * desce
+    alvo[2] += j.frente[1] + Math.cos(j.giro) * desce
+  }
+  j.antes = [v.x, v.z]
   j.foco.x += (alvo[0] - j.foco.x) * k
   j.foco.y += (alvo[1] - j.foco.y) * k
   j.foco.z += (alvo[2] - j.foco.z) * k
@@ -91,6 +144,7 @@ function mirar(dt) {
   camera.updateProjectionMatrix()
   camera.updateMatrixWorld()
 }
+const emTela = (x, y, z) => { natela.set(x, y, z).project(camera); return [((natela.x + 1) / 2) * innerWidth, ((1 - natela.y) / 2) * innerHeight] }
 const natela = new THREE.Vector3()
 function prender(el, x, y, z) {
   natela.set(x, y, z).project(camera)
@@ -102,67 +156,152 @@ function prender(el, x, y, z) {
 // --- numbers on screen ---
 const visto = {}
 const escrever = (id, valor, fazer) => { if (visto[id] !== valor) { visto[id] = valor; fazer(valor) } }
+// The open site the marker points to: the closest one somebody can reach from here.
+function proxima() {
+  const s = j.sim, v = s.voce, casa = s.mapa.areaDe(v.x, v.z), longe = (o) => s.mapa.distancia(o.lote, v.x, v.z)
+  return [...s.obras.values()].filter((o) => !o.pronta).sort((a, b) => longe(a) - longe(b)).find((o) => s.mapa.postos(o.lote, casa).length) ?? null
+}
+function marcar() {
+  const s = j.sim, el = $('rumo')
+  if (s.tempo - j.rumoEm > 0.4 || j.rumo?.pronta || j.rumoEm > s.tempo) { j.rumoEm = s.tempo; j.rumo = proxima() }
+  const o = j.rumo, v = s.voce, mostra = !!o && !s.obraPerto && !j.festaEm
+  el.hidden = !mostra
+  if (!mostra) return
+  escrever('rumo', o.nome, (n) => (el.querySelector('b').textContent = n))
+  const topo = $('topo').getBoundingClientRect().bottom, base = $('acoes').getBoundingClientRect().top
+  porRumo(el, emTela(o.lote.x, 1.2, o.lote.z), emTela(v.x, s.mapa.altura(v.x, v.z) + 0.6, v.z), { esq: 10, dir: innerWidth - 10, topo: topo + 46, base: base - 8 })
+}
 function painel(tudo = false) {
   if (tudo) for (const k in visto) delete visto[k]
   const s = j.sim, contratar = $('contratar'), ajuda = $('ajuda'), custo = s.custo()
   escrever('moedas', s.moedas, (v) => ($('moedas').textContent = v))
   escrever('equipe', s.bonecos.length, (v) => ($('equipe').textContent = v))
-  escrever('pct', Math.floor((s.colocadas / s.total) * 100), (v) => { $('vila').querySelector('span').textContent = `${v}%`; $('vila').querySelector('i').style.transform = `scaleX(${v / 100})` })
+  const o = s.obraPerto, vila = $('vila'), inteira = Math.floor((s.colocadas / s.total) * 100), aqui = o ? Math.floor((o.feito / o.fila.length) * 100) : 0
+  // On a phone one card says both things: the site at hand, or the village and how many sites are left.
+  const cartao = !dedo ? [j.vila.receita.nome, `${inteira}%`, inteira] : o ? [o.nome, `${aqui}%`, aqui] : [j.vila.receita.nome, `${[...s.obras.values()].filter((q) => !q.pronta).length} obras`, inteira]
+  escrever('cartao', cartao[0], (v) => (vila.querySelector('b').textContent = v))
+  escrever('resta', cartao[1], (v) => (vila.querySelector('span').textContent = v))
+  escrever('pct', cartao[2], (v) => (vila.querySelector('i').style.transform = `scaleX(${v / 100})`))
   escrever('custo', custo, (v) => { contratar.querySelector('span').textContent = v === null ? 'Equipe completa' : 'Contratar'; contratar.querySelector('b').textContent = v ?? ''; contratar.querySelector('.moeda').hidden = v === null })
-  escrever('pode', custo !== null && s.moedas >= custo, (v) => (contratar.disabled = !v))
+  escrever('pode', custo !== null && s.moedas >= custo, (v) => {
+    contratar.disabled = !v
+    // The moment hiring becomes possible is worth noticing.
+    if (v && dedo && !tudo) { bater(contratar, 1.04); som.pode(); vibrar(15) }
+  })
+  if (dedo) {
+    escrever('junta', custo === null ? 1 : Math.min(1, s.moedas / custo), (v) => contratar.style.setProperty('--cheio', v))
+    escrever('descansa', Math.max(0, Math.min(1, 1 - (s.ajudaEm - s.tempo) / REGRAS.ajudaEspera)), (v) => ajuda.style.setProperty('--cheio', v.toFixed(2)))
+    escrever('quantos', s.vizinhosPerto(), (v) => (ajuda.querySelector('b').textContent = `+${v}`))
+  }
   const espera = Math.ceil(s.ajudaEm - s.tempo), dura = Math.ceil(s.ajudaAte - s.tempo)
   escrever('ajuda', dura > 0 ? `Ajudando ${dura} s` : espera > 0 ? `Pedir ajuda em ${espera} s` : 'Pedir ajuda', (v) => { ajuda.querySelector('span').textContent = v; ajuda.disabled = v !== 'Pedir ajuda' })
-  const o = s.obraPerto, etiqueta = $('obra')
+  const etiqueta = $('obra')
   etiqueta.classList.toggle('on', !!o)
-  if (o) {
+  if (o && !dedo) {
     escrever('obra', o.nome, (v) => (etiqueta.querySelector('b').textContent = v))
     escrever('feito', Math.floor((o.feito / o.fila.length) * 100), (v) => { etiqueta.querySelector('span').textContent = `${v}%`; etiqueta.querySelector('i').style.transform = `scaleX(${v / 100})` })
     prender(etiqueta, o.lote.x, Math.max(1.4, j.alturas.get(o.id) * Math.min(1, (o.feito / o.fila.length) * 1.1) + 0.9), o.lote.z)
   }
-  if (!j.andou) prender($('dica'), s.voce.x, 2.6, s.voce.z)
+  if (!j.andou && !dedo) prender($('dica'), s.voce.x, 2.6, s.voce.z)
+  if (dedo) marcar()
 }
 function ganho(o, premio) {
+  // On a phone the coins fly to the counter and the sum shows under it, away from the builder.
+  const anterior = dedo ? document.querySelector('.ganho') : null, soma = premio + Number(anterior?.dataset.soma ?? 0)
+  anterior?.remove()
   const e = document.createElement('div')
   e.className = 'solto ganho placa'
-  e.innerHTML = `<i class="moeda"></i>+${premio}`
+  e.dataset.soma = soma
+  e.innerHTML = `<i class="moeda"></i>+${soma}`
   document.body.append(e)
-  const y = Math.min(4, j.alturas.get(o.id)) + 1
-  prender(e, o.lote.x, y, o.lote.z)
   setTimeout(() => e.remove(), 1500)
+  if (!dedo) return prender(e, o.lote.x, Math.min(4, j.alturas.get(o.id)) + 1, o.lote.z)
+  const r = $('conta').getBoundingClientRect()
+  e.style.transform = `translate(${Math.round(r.left)}px, ${Math.round(r.bottom + 8)}px)`
+  voarMoedas(emTela(o.lote.x, 1.2, o.lote.z), $('moedas').parentElement)
 }
+let zumbiu = 0
 
 function ouvirEventos() {
   for (const e of j.sim.eventos.splice(0)) {
     if (e.tipo === 'peca') {
       j.malhas.nascer(e.i, e.quando, e.de)
       const p = j.vila.pecas[e.i]
-      if (!p.flora) som.peca(p.tipo === 'viga')
+      if (!p.flora) {
+        som.peca(p.tipo === 'viga')
+        // A tick under the thumb for your own hands only.
+        if (dedo && e.de && e.de[0] === j.sim.voce.x && e.de[2] === j.sim.voce.z && performance.now() - zumbiu > 260) { zumbiu = performance.now(); vibrar(4) }
+      }
     } else if (e.tipo === 'obra') {
       som.obra()
       ganho(e.obra, e.premio)
       e.obra.fim = j.sim.tempo
       mundo.chao.pisar(e.obra.lote.x, e.obra.lote.z, Math.hypot(e.obra.lote.L, e.obra.lote.D) / 2 + 2.5)
-    } else if (e.tipo === 'ajuda' || e.tipo === 'contratou') som.chamar()
-    else if (e.tipo === 'vila') j.festaEm = j.sim.tempo + 1.2
+      festejos.abrir(e.obra.lote.x, 0, e.obra.lote.z, Math.hypot(e.obra.lote.L, e.obra.lote.D) / 2 + 0.6, j.sim.tempo)
+      som.moeda()
+      vibrar([22, 50, 34])
+      guardar()
+    } else if (e.tipo === 'ajuda' || e.tipo === 'contratou') {
+      som.chamar()
+      vibrar(e.tipo === 'ajuda' ? [15, 40, 15] : 30)
+      if (dedo) { bater($('equipe').parentElement); const b = e.boneco; if (b) festejos.abrir(b.x, j.sim.mapa.altura(b.x, b.z), b.z, 0.8, j.sim.tempo) }
+      guardar()
+    } else if (e.tipo === 'vila') { j.festaEm = j.sim.tempo + 1.2; vibrar([30, 60, 30, 60, 60]); guardar() }
   }
 }
 
 // --- input ---
-const teclas = new Set(), dedos = new Map()
+const teclas = new Set()
 const LADO = { a: [-1, 0], arrowleft: [-1, 0], d: [1, 0], arrowright: [1, 0], w: [0, 1], arrowup: [0, 1], s: [0, -1], arrowdown: [0, -1] }
 function direcao() {
-  let a = 0, b = 0
+  let a = 0, b = 0, forca = 1
   for (const t of teclas) if (LADO[t]) { a += LADO[t][0]; b += LADO[t][1] }
-  if (!a && !b) return null
-  const n = Math.hypot(a, b), c = Math.cos(j.giro), s = Math.sin(j.giro)
+  if (!a && !b) {
+    const e = controle.empurrao()
+    if (!e) return null
+    // The ground is seen at a slant: undo it, so he walks where the thumb points on the glass.
+    a = e[0]; b = e[1] / Math.sin(ELEVACAO); forca = e[2]
+  }
+  const n = Math.hypot(a, b) / forca, c = Math.cos(j.giro), s = Math.sin(j.giro)
   return [(a * c - b * s) / n, (-a * s - b * c) / n]
 }
-const andou = () => { som.abrir(); if (j.andou) return; j.andou = true; $('dica').style.opacity = 0; setTimeout(() => ($('dica').hidden = true), 300) }
+const andou = () => { if (!dedo) som.abrir(); if (j.andou) return; j.andou = true; $('dica').style.opacity = 0; $('alavanca').classList.remove('mostra'); setTimeout(() => ($('dica').hidden = true), 300) }
 const raio = new THREE.Raycaster(), plano = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), ponto = new THREE.Vector3()
 function irAte(x, y) {
   raio.setFromCamera(new THREE.Vector2((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2), camera)
   if (!raio.ray.intersectPlane(plano, ponto)) return
   j.sim.irPara(ponto.x, ponto.z)
+  marcarDestino()
+}
+// A finger aims at what it sees: on a building or its lot, go to the closest place to work on it.
+const caixa = new THREE.Box3(), local = new THREE.Ray(), Y = new THREE.Vector3(0, 1, 0), bate = new THREE.Vector3()
+function obraEm(x, y) {
+  raio.setFromCamera(new THREE.Vector2((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2), camera)
+  let melhor = null, d = Infinity
+  for (const o of j.sim.obras.values()) {
+    const l = o.lote, alto = Math.max(0.5, j.alturas.get(o.id) * Math.min(1, (o.feito / o.fila.length) * 1.1))
+    local.copy(raio.ray)
+    local.origin.sub(bate.set(l.x, 0, l.z)).applyAxisAngle(Y, -l.giro)
+    local.direction.applyAxisAngle(Y, -l.giro)
+    caixa.min.set(-l.L / 2, 0, -l.D / 2)
+    caixa.max.set(l.L / 2, alto, l.D / 2)
+    if (!local.intersectBox(caixa, bate)) continue
+    const e = bate.distanceTo(local.origin)
+    if (e < d) { d = e; melhor = o }
+  }
+  return melhor
+}
+function irAObra(o) {
+  const s = j.sim, v = s.voce, perto = s.mapa.postos(o.lote, s.mapa.areaDe(v.x, v.z)).sort((a, b) => Math.hypot(a[0] - v.x, a[1] - v.z) - Math.hypot(b[0] - v.x, b[1] - v.z))[0]
+  s.irPara(...(perto ?? [o.lote.x, o.lote.z]))
+  marcarDestino()
+}
+function tocar(x, y) {
+  const o = obraEm(x, y)
+  if (o) irAObra(o)
+  else irAte(x, y)
+}
+function marcarDestino() {
   const fim = j.sim.voce.caminho.at(-1)
   if (fim) { marca.position.set(fim[0], j.sim.mapa.altura(...fim) + 0.1, fim[1]); marca.visible = true; marca.userData.em = j.sim.tempo }
   andou()
@@ -180,42 +319,86 @@ addEventListener('keydown', (e) => {
   if (t === 'e') j.giroAlvo += Math.PI / 2
 })
 addEventListener('keyup', (e) => teclas.delete(e.key.toLowerCase()))
-addEventListener('blur', () => { teclas.clear(); dedos.clear() })
 const tela = $('cena')
-let segura = 0, pinca = 0
+const aproximar = (v) => { j.vistaAlvo = Math.min(cheia(), Math.max(8, v)); j.zoom = j.vistaAlvo / enquadrar() }
+const controle = criarToque(tela, $('alavanca'), {
+  tocar: (x, y) => { if (!menu(false)) tocar(x, y) },
+  pegou: () => { menu(false); j.sim.voce.caminho = []; marca.visible = false; andou() },
+  zoom: () => j.vistaAlvo, aproximar, acordar: () => som.abrir(),
+})
+// The mouse stays as it was: click to go, hold to keep going.
+let segura = null, seguraEm = 0
 tela.addEventListener('pointerdown', (e) => {
-  dedos.set(e.pointerId, [e.clientX, e.clientY])
+  if (e.pointerType !== 'mouse' || e.button !== 0) return
   tela.setPointerCapture(e.pointerId)
-  if (dedos.size === 1 && e.button === 0) { irAte(e.clientX, e.clientY); segura = performance.now() }
-  if (dedos.size === 2) { const [a, b] = [...dedos.values()]; pinca = Math.hypot(a[0] - b[0], a[1] - b[1]) * j.vistaAlvo }
+  irAte(e.clientX, e.clientY)
+  segura = [e.clientX, e.clientY]
+  seguraEm = performance.now()
 })
-tela.addEventListener('pointermove', (e) => {
-  if (!dedos.has(e.pointerId)) return
-  dedos.set(e.pointerId, [e.clientX, e.clientY])
-  if (dedos.size === 2) { const [a, b] = [...dedos.values()]; aproximar(pinca / Math.max(20, Math.hypot(a[0] - b[0], a[1] - b[1]))) }
+tela.addEventListener('pointermove', (e) => { if (segura && e.pointerType === 'mouse') segura = [e.clientX, e.clientY] })
+for (const f of ['pointerup', 'pointercancel']) tela.addEventListener(f, (e) => { if (e.pointerType === 'mouse') segura = null })
+// Nothing stays pressed when the app, the orientation or the focus changes under the fingers.
+const soltar = () => { teclas.clear(); controle.soltar(); segura = null }
+addEventListener('blur', soltar)
+addEventListener('pagehide', () => { soltar(); guardar() })
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'hidden') return
+  soltar()
+  if (dedo) { j.sim.voce.caminho = []; som.calar() }
+  guardar()
 })
-for (const f of ['pointerup', 'pointercancel']) tela.addEventListener(f, (e) => dedos.delete(e.pointerId))
-const aproximar = (v) => (j.vistaAlvo = Math.min(cheia(), Math.max(8, v)))
+addEventListener('contextmenu', (e) => { if (dedo) e.preventDefault() })
+document.addEventListener('gesturestart', (e) => e.preventDefault())
 addEventListener('wheel', (e) => { e.preventDefault(); aproximar(j.vistaAlvo * Math.exp(e.deltaY * 0.0018)) }, { passive: false })
 $('ajuda').onclick = pedir
+$('rumo').onclick = () => { som.abrir(); if (j.rumo) irAObra(j.rumo); andou() }
+// Returns whether it was open, so the tap that closes it does nothing else.
+function menu(abrir) {
+  const estava = document.documentElement.classList.contains('menu')
+  document.documentElement.classList.toggle('menu', abrir)
+  $('menu').setAttribute('aria-expanded', abrir)
+  if (!abrir) desarmar()
+  return estava
+}
+$('menu').onclick = () => menu(!document.documentElement.classList.contains('menu'))
 $('contratar').onclick = contratar
 $('som').onclick = () => { som.abrir(); const l = som.alternar(); $('som').setAttribute('aria-pressed', l); $('som').textContent = l ? 'Som' : 'Sem som' }
 const outra = (manter) => comecar(vilaAleatoria(Math.floor(Math.random() * 1e6)), manter ? { equipe: j.sim.contratados(), moedas: j.sim.moedas } : {})
 $('cor').onclick = () => { const v = mundo.uni.uCinza.value === 0; mundo.cinza(v); $('cor').textContent = v ? 'Colorir' : 'Cinza' }
 if (url.has('cinza')) $('cor').textContent = 'Colorir'
-$('outra').onclick = () => outra(false)
+// Leaving a village with work in it takes two taps.
+let armado = 0, desarme = 0
+function desarmar() {
+  armado = 0
+  clearTimeout(desarme)
+  $('outra').textContent = 'Outra vila'
+  $('outra').classList.remove('perigo')
+}
+$('outra').onclick = () => {
+  const agora = performance.now(), comecada = !j.sim.pronta && (j.sim.moedas > 0 || j.sim.contratados() > 0 || [...j.sim.obras.values()].some((o) => o.feito))
+  if (comecada && !armado) {
+    armado = agora
+    $('outra').textContent = 'Apagar vila?'
+    $('outra').classList.add('perigo')
+    desarme = setTimeout(desarmar, 4000)
+  } else if (!comecada || agora - armado > 450) { menu(false); outra(false) }
+}
 $('proxima').onclick = () => outra(true)
-for (const b of document.querySelectorAll('button')) b.addEventListener('click', () => b.blur()) // keep the space bar and arrows for walking
+for (const b of document.querySelectorAll('button')) {
+  b.addEventListener('click', () => b.blur()) // keep the space bar and arrows for walking
+  // Browsers only make a click out of the first finger down: a second one, with the thumb still walking, presses here.
+  b.addEventListener('pointerup', (e) => { if (e.pointerType === 'touch' && !e.isPrimary && !b.disabled) b.click() })
+}
 
 // --- loop ---
-let razao = Math.min(devicePixelRatio, 2)
+let razao = Math.min(devicePixelRatio, 2), largura = innerWidth
 function medir() {
   renderer.setPixelRatio(razao)
   renderer.setSize(innerWidth, innerHeight, false)
 }
 function passo(dt) {
   j.sim.avancar(dt, direcao())
-  if (dedos.size === 1 && segura && performance.now() - segura > 220) { segura = performance.now() - 100; irAte(...dedos.values().next().value) }
+  if (segura && performance.now() - seguraEm > 220) { seguraEm = performance.now() - 100; irAte(...segura) }
   ouvirEventos()
   // The land wakes up around everybody who walks on it.
   if (j.sim.tempo - j.pisadaEm > 0.1) { j.pisadaEm = j.sim.tempo; for (const b of j.sim.bonecos) mundo.chao.pisar(b.x, b.z, b.tipo === 'voce' ? 4.4 : 2.6) }
@@ -242,6 +425,9 @@ function desenhar(dt) {
   if (festa && $('fim').hidden) {
     const t = Math.round(j.sim.duracao), n = j.sim.contratados()
     som.vila()
+    menu(false)
+    // A tap already on its way must not skip the ending.
+    if (dedo) { $('proxima').disabled = true; setTimeout(() => ($('proxima').disabled = false), 700) }
     $('acoes').hidden = true
     document.documentElement.classList.add('festa')
     $('fim').hidden = false
@@ -250,26 +436,46 @@ function desenhar(dt) {
   }
   mirar(dt)
   painel()
+  festejos.atualizar(tempo.value)
   const v = j.sim.voce
   olho.set(v.x, j.sim.mapa.altura(v.x, v.z) + 0.8, v.z).applyMatrix4(camera.matrixWorldInverse)
   mundo.uni.uOlho.value.set(-olho.x, -olho.y, -olho.z, j.festaEm ? 0 : 1)
-  mundo.desenhar(camera, [bonecos.silhueta, marca], obraPronta)
+  mundo.desenhar(camera, [bonecos.silhueta, marca, ...festejos.meshes()], obraPronta)
 }
-let antes = 0, lentos = 0
+let antes = 0, lentos = 0, guardou = 0, mexeu = 0
 function laco(agora) {
   requestAnimationFrame(laco)
   const real = (agora - antes) / 1000, dt = Math.min(0.05, real)
+  // A phone draws at most 60 times a second, and half that while nothing happens, so it stays cool.
+  if (dedo) {
+    const v = j.sim.voce
+    if (v.andando || v.trabalhando || controle.segurando || j.festaEm) mexeu = agora
+    if (real < (agora - mexeu > 3000 ? 1 / 32 : 1 / 64)) return
+  }
+  if (agora - guardou > 4000) { guardou = agora; guardar() }
   antes = agora
   // Slower graphics card: draw fewer pixels instead of dropping frames.
-  lentos = real > 0.026 && real < 0.5 ? lentos + 1 : Math.max(0, lentos - 1)
+  lentos = real > (dedo && agora - mexeu > 3000 ? 0.045 : 0.026) && real < 0.5 ? lentos + 1 : Math.max(0, lentos - 1)
   if (lentos > 90 && razao > 1) { razao = Math.max(1, razao - 0.5); lentos = 0; medir() }
   passo(dt)
   desenhar(dt)
 }
-addEventListener('resize', () => { medir(); if (j.festaEm) j.vistaAlvo = cheia() })
+addEventListener('resize', () => {
+  if (innerWidth !== largura) { largura = innerWidth; controle.soltar() }
+  medir()
+  j.vistaAlvo = j.festaEm ? cheia() : Math.min(cheia(), Math.max(8, enquadrar() * j.zoom))
+})
 medir()
-$('dica').textContent = matchMedia('(hover: none)').matches ? 'Toque no chão para andar' : 'Ande com W A S D ou clique no chão'
-comecar(url.has('semente') ? vilaAleatoria(Number(url.get('semente'))) : VILAS[Math.max(0, Number(url.get('vila') ?? 1) - 1) % VILAS.length])
+// With fingers there is no sentence to read: a ghost stick shows the gesture.
+if (dedo) { $('dica').hidden = true; $('alavanca').classList.add('mostra') }
+else $('dica').textContent = 'Ande com W A S D ou clique no chão'
+{
+  const pedida = url.has('semente') ? vilaAleatoria(Number(url.get('semente'))) : url.has('vila') ? VILAS[Math.max(0, Number(url.get('vila')) - 1) % VILAS.length] : null, salvo = lembrado()
+  if (salvo?.pronta && !pedida) comecar(vilaAleatoria(Math.floor(Math.random() * 1e6)), salvo)
+  else if (salvo && !salvo.pronta && (!pedida || pedida.semente === salvo.semente)) comecar(vilaAleatoria(salvo.semente), { salvo })
+  else comecar(pedida ?? VILAS[0])
+  if (j.andou) $('alavanca').classList.remove('mostra')
+}
 
 window.jogo = {
   estado: j, mundo, tempo, renderer, comecar, vilaAleatoria, REGRAS, camera,

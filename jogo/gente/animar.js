@@ -1,0 +1,266 @@
+// One person's body this frame: what they are doing, where the feet go, how the arms reach, where they look. No Three.js here.
+import { O, NB, ESCALA } from './corpo.js'
+import { M, em, filho, dobrar, apontar, orientar, encolher, gravar, norm } from './pose.js'
+import { novoPasso, passar, volta, CALCANHAR, PLANTA } from './passo.js'
+import { GESTO, BANCADA, N, PEL, CIN, PEI, CAB, BOCA, CENHO, MAO, POS, EIXO, CIMA, POLO, ABRE, andar, parado, carregar, qualGesto, mao, braco } from './gestos.js'
+import { FERRAMENTA, NOS_BRACOS, NO_OMBRO } from './objetos.js'
+
+const limitar = (v, a, b) => Math.min(b, Math.max(a, v)), suave = (t) => { t = limitar(t, 0, 1); return t * t * (3 - 2 * t) }, frac = (v) => v - Math.floor(v)
+const SOLTA = new Set(['martelo', 'machado', 'colher', 'balde', 'vara', 'enxada', 'pa', 'vassoura'])
+const MISTURA = 0.45 // seconds to pass from one thing to another
+
+export function novoEstado(r, m) {
+  return {
+    r, m, W: M(), C: new Float64Array(N), antes: new Float64Array(N), novo: new Float64Array(N), mix: 1, modo: '', desde: 0, passo: novoPasso(), cabeca: [0, 0], solto: [0, 0, 0, 0], pisca: 1 + frac(r.jeito.fase * 0.37) * 4, t: 0,
+    b: null, k: 1, y: 0, gesto: null, obj: null, banca: null, ancora: null, info: {},
+    gravar(dados, base, escala, origem) { this.k = escala; gravar(this.W, this.m.P, this.passo.giro, escala, this.b.x - origem[0], this.y + (this.pulo ?? 0), this.b.z - origem[1], dados, base) },
+  }
+}
+
+const s = [0, 0, 0], S = [0, 0, 0], T = [0, 0, 0], E = [0, 0, 0], POL = [0, 0, 0], F = [0, 0, 0], X = [0, 0, 0], Y = [0, 0, 0], G = [0, 0, 0]
+
+export function animar(e, b, tempo, altura, festa) {
+  const { r, m, W } = e, j = r.jeito, P = m.P
+  e.b = b
+  const chao = b.y === undefined ? altura : (x, z) => b.y + (b.rampa ?? 0) * ((x - b.x) * Math.sin(e.passo.giro) + (z - b.z) * Math.cos(e.passo.giro))
+  const y = b.y === undefined ? altura(b.x, b.z) : b.y
+  e.y = y
+  const k = ESCALA * r.alto
+  const c = (e.medida ??= { perna: (m.coxa + m.canela) * k, abertura: m.lq * k * j.abertura, meio: [0, 0], ponta: j.pe, erguer: j.erguer, passada: j.passada })
+  const { dt, anda, novo } = passar(e.passo, { x: b.x, y, z: b.z, ang: b.ang, andando: b.andando }, tempo, c, chao)
+  const leva0 = b.carga !== undefined ? (b.carga === 'ferramenta' ? 'martelo' : b.carga) : r.leva
+  const gesto = festa ? 'festa' : qualGesto(b, r), g = gesto ? GESTO[gesto] : null
+  const modo = gesto ?? (anda ? 'andar' : 'parado')
+  if (modo !== e.modo) {
+    if (e.modo && !novo) { e.antes.set(e.C); e.mix = 0 } else e.mix = 1
+    e.modo = modo; e.desde = tempo; e.ancora = null
+  }
+  if (novo) { e.mix = 1; e.cabeca[0] = e.cabeca[1] = 0; e.solto.fill(0) }
+
+  const leva = g ? null : leva0
+  const bengala = r.bengala && !g && !leva
+  const obj = g ? g.obj ?? null : leva && SOLTA.has(leva) ? leva : bengala ? 'bengala' : null
+  const carga = !g && leva && !SOLTA.has(leva) ? leva : null
+  // Workbenches belong to work at home; on a building site the work is the house itself.
+  const banca = g?.banca && !b.andando && (g.sempre || (b.gesto && b.obra == null && !b.alvo)) ? g.banca : null
+
+  // --- the pose asked for, then eased from the one before ---
+  const C = e.novo
+  C.fill(0)
+  for (const l of [0, 1]) mao(C, l, l ? 0.2 : -0.2, m.cintura, 0)
+  const ctx = e.ctx ?? (e.ctx = {})
+  Object.assign(ctx, { m, r, j, e: e.passo, t: tempo * j.ritmo + j.fase, desde: tempo - e.desde, alvo: null, livre: !!banca, olha: null, contato: false, u: 0, outro: null })
+  if (b.outro) ctx.outro = paraDentro(e, b.outro, k, [])
+  if (g) {
+    ctx.alvo = b.alvo ? paraDentro(e, b.alvo, k, []) : BANCADA[g.banca]?.alvo ?? [0, 0.45, 0.35]
+    if (g.senta) { C[PEL + 1] = 0.262 - m.H; C[PEL + 2] = -0.15 }
+    g.fn(C, ctx)
+    if (!b.alvo && !g.senta && b.andando) parado(C, ctx)
+  } else {
+    if (anda) andar(C, ctx)
+    else parado(C, ctx)
+    if (b.andando && b.gesto === 'brincar') GESTO.brincar.fn(C, ctx)
+    if (leva) carregar(C, ctx, leva, anda)
+    if (bengala) { const q = anda ? Math.sin((e.passo.fase ?? 0) * Math.PI * 2) * 0.07 : 0; mao(C, 1, m.lo + 0.085, m.H + 0.02, 0.11 + q, 0.02, -1, 0.12 + q, 0, 0, 0.12, 1) }
+  }
+  C[PEI] += r.curva * 0.7; C[CIN] += r.curva * 0.3
+  if (e.mix < 1) {
+    e.mix = Math.min(1, e.mix + dt / MISTURA)
+    const q = suave(e.mix)
+    for (let i = 0; i < N; i++) e.C[i] = e.antes[i] + (C[i] - e.antes[i]) * q
+  } else e.C.set(C)
+
+  solver(e, ctx, g, obj, dt, anda, k, chao, tempo)
+  e.pulo = festa ? Math.abs(Math.sin(ctx.t * 5)) * 0.4 : 0
+  e.gesto = gesto; e.obj = obj; e.banca = banca; e.info.contato = !!g && ctx.contato && e.mix >= 1; e.info.alvo = g ? ctx.alvo : null; e.info.u = ctx.u
+  // The workbench stays where the work began.
+  if (banca) {
+    e.ancora ??= { x: b.x, y, z: b.z, ang: b.ang }
+    const a = e.ancora, giro = e.passo.giro, dx = (a.x - b.x) / k, dz = (a.z - b.z) / k, co = Math.cos(giro), se = Math.sin(giro), d = volta(a.ang - giro), q = Math.max(0.01, suave((tempo - e.desde) / 0.35))
+    orientar(W, O.bancada, [dx * co - dz * se, (a.y - y) / k, dx * se + dz * co], [Math.sin(d), 0, Math.cos(d)], [0, 1, 0], q)
+  }
+  return { obj, leva: carga, banca, chave: `${obj}|${carga}|${banca}` }
+}
+
+// A point of the world seen from the person, in model units.
+function paraDentro(e, p, k, sai) {
+  const b = e.b, co = Math.cos(e.passo.giro), se = Math.sin(e.passo.giro), dx = (p[0] - b.x) / k, dz = (p[2] - b.z) / k
+  sai[0] = dx * co - dz * se; sai[1] = (p[1] - e.y) / k; sai[2] = dx * se + dz * co
+  return sai
+}
+
+function tronco(e, desce) {
+  const { m, W, C } = e, P = m.P
+  filho(W, P, O.quadril, -1, C[PEL + 3], C[PEL + 4], C[PEL + 5], C[PEL], C[PEL + 1] - desce, C[PEL + 2])
+  filho(W, P, O.cintura, O.quadril, C[CIN], C[CIN + 1], C[CIN + 2])
+  filho(W, P, O.peito, O.cintura, C[PEI], C[PEI + 1], C[PEI + 2])
+}
+const ombro = (e, l, sai) => { const P = e.m.P, i = l ? O.bracoD : O.bracoE; return em(e.W, O.peito, P[i * 3] - P[O.peito * 3], P[i * 3 + 1] - P[O.peito * 3 + 1], P[i * 3 + 2] - P[O.peito * 3 + 2], sai) }
+
+// One arm to one grip: the wrist sits wherever puts the hollow of the fist on it.
+function braçoAte(e, l, grip, eixo, polo, abre) {
+  const { m, W } = e, P = m.P, d = l ? 1 : -1, br = l ? O.bracoD : O.bracoE, an = br + 1, mão = br + 2, dedos = br + 3
+  ombro(e, l, S)
+  norm(eixo)
+  // The hand is rolled by the forearm, the forearm depends on the wrist: two rounds settle both.
+  X[0] = grip[0] - S[0]; X[1] = grip[1] - S[1]; X[2] = grip[2] - S[2]; norm(X)
+  for (let volta = 0; volta < 3; volta++) {
+    const q = -(X[0] * eixo[0] + X[1] * eixo[1] + X[2] * eixo[2])
+    Y[0] = -X[0] - eixo[0] * q; Y[1] = -X[1] - eixo[1] * q; Y[2] = -X[2] - eixo[2] * q
+    if (Math.hypot(Y[0], Y[1], Y[2]) < 0.05) { Y[0] = 0; Y[1] = 1; Y[2] = -0.01 }
+    norm(Y)
+    // grip offset in the hand: a little inwards and below the wrist
+    const ox = -d * 0.008, oy = -0.045, ax = Y[1] * eixo[2] - Y[2] * eixo[1], ay = Y[2] * eixo[0] - Y[0] * eixo[2], az = Y[0] * eixo[1] - Y[1] * eixo[0]
+    T[0] = grip[0] - ax * ox - Y[0] * oy; T[1] = grip[1] - ay * ox - Y[1] * oy; T[2] = grip[2] - az * ox - Y[2] * oy
+    dobrar(S, T, m.braco, m.ante, polo, E)
+    X[0] = T[0] - E[0]; X[1] = T[1] - E[1]; X[2] = T[2] - E[2]; norm(X)
+  }
+  POL[0] = polo[0]; POL[1] = polo[1]; POL[2] = polo[2]
+  apontar(W, P, br, an, S, E, [0, 0, -1], POL)
+  apontar(W, P, an, mão, E, T, [0, 0, -1], POL)
+  orientar(W, mão, T, eixo, Y)
+  filho(W, P, dedos, mão, 0, 0, d * abre * 1.6)
+}
+
+function solver(e, ctx, g, obj, dt, anda, k, chao, tempo) {
+  const { m, W, C, r } = e, P = m.P, b = e.b, st = e.passo
+  // --- feet: from the world into the body ---
+  const pes = [0, 1].map((l) => {
+    const p = st.pes[l], d = volta(p.giro - st.giro), pz = p.arfa < 0 ? CALCANHAR : p.arfa > 0 ? PLANTA : 0, ca = Math.cos(p.arfa), sa = Math.sin(p.arfa)
+    const sola = paraDentro(e, [p.x, p.y, p.z], k, [])
+    // Rock about the heel or the ball: that spot stays on the ground.
+    const alto = m.tornozelo * ca + pz * sa, frente = pz - pz * ca + m.tornozelo * sa
+    return { p, d, tornozelo: [sola[0] + Math.sin(d) * frente, sola[1] + alto, sola[2] + Math.cos(d) * frente] }
+  })
+  // --- trunk, lowered as much as the legs ask for ---
+  tronco(e, 0)
+  let desce = 0
+  const L = (m.coxa + m.canela) * 0.992
+  for (let l = 0; l < 2; l++) {
+    const i = l ? O.coxaD : O.coxaE, { p, tornozelo } = pes[l]
+    em(W, O.quadril, P[i * 3] - P[0], P[i * 3 + 1] - P[1], P[i * 3 + 2] - P[2], s)
+    const h = Math.hypot(tornozelo[0] - s[0], tornozelo[2] - s[2]), alto = tornozelo[1] + Math.sqrt(Math.max(0.0004, L * L - h * h)), falta = s[1] - alto
+    const peso = p.s < 0 ? 1 : Math.max(0, 1 - p.s * 3, (p.s - 0.55) / 0.45)
+    if (falta * peso > desce) desce = falta * peso
+  }
+  desce = Math.min(desce, 0.17)
+  if (desce > 0) tronco(e, desce)
+
+  // --- work out of reach: bend and crouch until the hands get there ---
+  let mais = 0
+  if (g) {
+    const alcance = (m.braco + m.ante) * 0.99 + 0.02
+    for (let volta = 0; volta < 3; volta++) {
+      let sobra = 0
+      for (let l = 0; l < 2; l++) { const o = MAO[l]; ombro(e, l, S); const d = Math.hypot(C[o] - S[0], C[o + 1] - S[1], C[o + 2] - S[2]) - alcance; if (d > sobra && !(l === 0 && g.duas)) sobra = d }
+      if (sobra < 0.004) break
+      const antes = [C[CIN], C[PEL + 1], C[PEL + 2]], baixo = (C[MAO[1] + 1] + C[MAO[0] + 1]) / 2 < m.peito
+      C[CIN] = Math.min(1.0, C[CIN] + sobra * 2.4); if (!g.senta) { C[PEL + 1] = Math.max(-0.17, C[PEL + 1] - (baixo ? sobra * 0.85 : 0)); C[PEL + 2] -= sobra * 0.25 }
+      tronco(e, desce)
+      mais += C[CIN] - antes[0]
+    }
+  }
+
+  // --- legs ---
+  for (let l = 0; l < 2; l++) {
+    const i = l ? O.coxaD : O.coxaE, { d, tornozelo, p } = pes[l], lado = l ? 1 : -1
+    em(W, O.quadril, P[i * 3] - P[0], P[i * 3 + 1] - P[1], P[i * 3 + 2] - P[2], S)
+    T[0] = tornozelo[0]; T[1] = tornozelo[1]; T[2] = tornozelo[2]
+    POL[0] = Math.sin(d) + lado * 0.04; POL[1] = 0; POL[2] = Math.cos(d)
+    dobrar(S, T, m.coxa, m.canela, POL, E)
+    apontar(W, P, i, i + 1, S, E, [0, 0, 1], POL)
+    apontar(W, P, i + 1, i + 2, E, T, [0, 0, 1], POL)
+    const ca = Math.cos(p.arfa), sa = Math.sin(p.arfa)
+    orientar(W, i + 2, T, [Math.sin(d) * ca, -sa, Math.cos(d) * ca], [Math.sin(d) * sa, ca, Math.cos(d) * sa])
+    e.info['perna' + l] = Math.atan2(E[2] - S[2], S[1] - E[1])
+  }
+
+  // --- arms ---
+  const eixo = [0, 0, 0], polo = [0, 0, 0], maos = (e.info.maos ??= [[0, 0, 0], [0, 0, 0]]), quer = (e.info.quer ??= [[0, 0, 0], [0, 0, 0]])
+  for (const l of [1, 0]) {
+    const o = MAO[l]
+    G[0] = C[o + POS]; G[1] = C[o + POS + 1]; G[2] = C[o + POS + 2]
+    eixo[0] = C[o + EIXO]; eixo[1] = C[o + EIXO + 1]; eixo[2] = C[o + EIXO + 2]
+    polo[0] = C[o + POLO]; polo[1] = C[o + POLO + 1]; polo[2] = C[o + POLO + 2]
+    // The second hand follows the handle where the first one really holds it, sliding along it when it cannot reach.
+    if (l === 0 && g?.duas && e.mix > 0.35) {
+      const a = norm([C[MAO[1] + EIXO], C[MAO[1] + EIXO + 1], C[MAO[1] + EIXO + 2]]), h = maos[1], alcance = (m.braco + m.ante) * 0.98 + 0.035
+      ombro(e, 0, S)
+      let d = g.duas
+      for (let q = 0; q < 10 && Math.hypot(h[0] + a[0] * d - S[0], h[1] + a[1] * d - S[1], h[2] + a[2] * d - S[2]) > alcance; q++) { const perto = limitar((S[0] - h[0]) * a[0] + (S[1] - h[1]) * a[1] + (S[2] - h[2]) * a[2], Math.min(0.045, g.duas), Math.max(-0.045, g.duas)); d += (perto - d) * 0.35 }
+      const q = suave((e.mix - 0.35) / 0.65)
+      for (let v = 0; v < 3; v++) { G[v] += (h[v] + a[v] * d - G[v]) * q }
+      e.info.pega = d
+    } else if (l === 0) e.info.pega = null
+    quer[l][0] = G[0]; quer[l][1] = G[1]; quer[l][2] = G[2]
+    // Hands stay outside the trunk.
+    const raio = (m.g > 1 ? m.g : 1) * 0.105
+    if (G[1] > m.H - 0.05 && G[1] < m.peito + 0.05) { const q = Math.hypot(G[0] / (raio * 1.25), G[2] / raio); if (q < 1 && !g) { G[0] /= Math.max(0.5, q); G[2] /= Math.max(0.5, q) } }
+    braçoAte(e, l, G, eixo, polo, C[o + ABRE])
+    const d = l ? 1 : -1
+    em(W, l ? O.maoD : O.maoE, -d * 0.008, -0.045, 0, maos[l])
+  }
+  // --- the tool, in the right fist ---
+  if (obj) {
+    const o = MAO[1], a = norm([C[o + EIXO], C[o + EIXO + 1], C[o + EIXO + 2]]), u = [C[o + CIMA], C[o + CIMA + 1], C[o + CIMA + 2]]
+    orientar(W, O.objeto, maos[1], a, u)
+    em(W, O.objeto, ...(obj === 'bengala' ? [0, 0, m.P[O.maoE * 3 + 1] - 0.04] : FERRAMENTA[obj].ponta), (e.info.ponta ??= [0, 0, 0]))
+  }
+
+  // --- head and eyes ---
+  filho(W, P, O.pescoco, O.peito, -(mais + C[CIN]) * 0.25, 0, 0)
+  let yaw = C[CAB], arfa = C[CAB + 1]
+  const olha = ctx.olha
+  if (olha) {
+    em(W, O.pescoco, 0, m.hc - m.pescoco, 0.05, s)
+    const dx = olha[0] - s[0], dy = olha[1] - s[1], dz = olha[2] - s[2]
+    yaw = limitar(Math.atan2(dx, dz) - C[PEI + 1] - C[CIN + 1] - C[PEL + 4], -1.15, 1.15) + C[CAB] * 0.15
+    arfa = limitar(Math.atan2(-dy, Math.hypot(dx, dz)), -0.5, 0.75) + C[CAB + 1] * 0.3
+  } else arfa -= (C[CIN] + C[PEI]) * 0.6 + 0.07
+  if (olha) arfa -= (C[CIN] + C[PEI]) * 0.75
+  const q = Math.min(1, dt * 6.5), h = e.cabeca
+  const hy = limitar((yaw - h[0]) * q, -3.2 * dt, 3.2 * dt), hp = limitar((arfa - h[1]) * q, -2.6 * dt, 2.6 * dt)
+  h[0] += hy; h[1] += hp
+  filho(W, P, O.cabeca, O.pescoco, h[1], h[0], C[CAB + 2])
+  filho(W, P, O.maxila, O.cabeca, C[BOCA] * 0.28)
+  // Blinks, and the eyes get there before the head does.
+  e.pisca -= dt
+  if (e.pisca < -0.13) e.pisca = 1.8 + frac(tempo * 7.31 + r.jeito.fase) * 4
+  filho(W, P, O.palpebras, O.cabeca, 0, 0, 0, 0, e.pisca < 0 ? -0.021 * r.cabecaT * Math.sin((-e.pisca / 0.13) * Math.PI) : 0, 0)
+  filho(W, P, O.sobrancelhas, O.cabeca, 0, 0, 0, 0, C[CENHO] * 0.007, 0)
+  filho(W, P, O.olhos, O.cabeca, 0, 0, 0, limitar((yaw - h[0]) * 0.012, -0.005, 0.005), limitar((h[1] - arfa) * 0.008, -0.003, 0.003), 0)
+
+  // --- what trails behind: skirt, hair and load follow late and swing to rest ---
+  const v = st.v, mola = (i, alvo, k2, amort) => { const x = e.solto[i], vx = e.solto[i + 1], h2 = Math.min(0.033, dt), a = (alvo - x) * k2 - vx * amort; e.solto[i + 1] = vx + a * h2; e.solto[i] = limitar(x + e.solto[i + 1] * h2, -0.6, 0.6) }
+  mola(0, limitar(v * 0.07 + st.acc * 0.035, -0.25, 0.45), 70, 7); mola(2, limitar(-st.curva * v * 0.05, -0.25, 0.25), 55, 6)
+  const a0 = e.info.perna0, a1 = e.info.perna1, solto = e.solto[0]
+  filho(W, P, O.saiaF, O.quadril, -Math.max(0, a0 - C[PEL + 3], a1 - C[PEL + 3]) * 0.95 + solto * 0.12, 0, e.solto[2] * 0.3)
+  filho(W, P, O.saiaT, O.quadril, -Math.min(0, a0, a1) * 0.95 + solto * 0.55, 0, e.solto[2] * 0.5)
+  filho(W, P, O.cabelo, O.cabeca, solto * 0.9 - Math.min(0, h[1]) * 0.6 + Math.max(0, h[1] + C[CIN] + C[PEI]) * -0.5, 0, e.solto[2] - C[CAB + 2])
+  if (obj !== 'bengala' && e.b) {
+    const passo = (st.fase ?? 0) * Math.PI * 2, pula = anda ? Math.cos(passo * 2) * 0.007 : 0
+    const ombroCarga = NO_OMBRO.has(e.b.carga)
+    if (ombroCarga) filho(W, P, O.carga, O.peito, -C[CIN] * 0.7, -C[CIN + 1] * 0.5, 0, m.lo * 0.9, m.ombroY + 0.045 - m.peito - 0.02 + pula, -0.2)
+    else filho(W, P, O.carga, O.peito, -(C[CIN] + C[PEI]) * 0.7, 0, 0, 0, pula, Math.max(0, m.g - 1) * 0.09)
+  }
+}
+
+// Where everything is in the world, for the checks.
+export function sondar(e) {
+  const b = e.b, co = Math.cos(e.passo.giro), se = Math.sin(e.passo.giro), k = e.k, m = e.m
+  const mundo = (p) => [b.x + (co * p[0] + se * p[2]) * k, e.y + (e.pulo ?? 0) + p[1] * k, b.z + (-se * p[0] + co * p[2]) * k]
+  const junta = (n) => { const o = O[n] * 12; return mundo([e.W[o + 3], e.W[o + 7], e.W[o + 11]]) }, ponto = (n, x, y, z) => mundo(em(e.W, O[n], x, y, z, []))
+  const pes = [0, 1].map((l) => {
+    const p = e.passo.pes[l], n = l ? 'peD' : 'peE', pz = p.arfa < -0.001 ? CALCANHAR : p.arfa > 0.001 ? PLANTA : 0
+    return { apoio: p.apoio && p.s < 0, onde: p.arfa < -0.001 ? 'calcanhar' : p.arfa > 0.001 ? 'ponta' : 'sola', calcanhar: ponto(n, 0, -m.tornozelo, CALCANHAR), ponta: ponto(n, 0, -m.tornozelo, PLANTA), meio: ponto(n, 0, -m.tornozelo, 0), pivo: ponto(n, 0, -m.tornozelo, pz), arfa: p.arfa }
+  })
+  const maos = [0, 1].map((l) => mundo(e.info.maos[l]))
+  return {
+    k, medidas: m, gordo: m.g, juntas: Object.fromEntries(['quadril', 'cintura', 'peito', 'cabeca', 'bracoE', 'anteE', 'maoE', 'bracoD', 'anteD', 'maoD', 'coxaE', 'canelaE', 'peE', 'coxaD', 'canelaD', 'peD'].map((n) => [n, junta(n)])), raiz: [b.x, e.y, b.z], giro: e.passo.giro, pes, maos,
+    modo: e.modo, mistura: e.mix, obj: e.obj, gesto: e.gesto, pega: e.info.pega,
+    ferramenta: e.obj ? { ponta: mundo(e.info.ponta), alvo: e.info.alvo && e.gesto ? mundo(e.info.alvo) : null, contato: e.info.contato } : null,
+    // Both fists against what they are meant to hold.
+    pegaErro: [0, 1].map((l) => Math.hypot(e.info.maos[l][0] - e.info.quer[l][0], e.info.maos[l][1] - e.info.quer[l][1], e.info.maos[l][2] - e.info.quer[l][2]) * k),
+    pegaE: e.info.pega == null || !e.obj ? null : (() => { const a = [], h = mundo(em(e.W, O.objeto, 0, 0, e.info.pega, a)); return Math.hypot(h[0] - maos[0][0], h[1] - maos[0][1], h[2] - maos[0][2]) })(),
+  }
+}

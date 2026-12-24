@@ -31,6 +31,9 @@ export function criarSom() {
     },
     obra() { if (pronto()) [523, 659, 784].forEach((f, i) => nota(f, f, 0.28, 0.3, 'sine', i * 0.08)) },
     chamar() { if (pronto()) [659, 880].forEach((f, i) => nota(f, f * 1.02, 0.14, 0.26, 'triangle', i * 0.1)) },
+    moeda() { if (pronto()) [988, 1319].forEach((f, i) => nota(f, f, 0.09, 0.2, 'sine', 0.3 + i * 0.07)) },
+    pode() { if (pronto()) [784, 1175].forEach((f, i) => nota(f, f, 0.12, 0.18, 'sine', i * 0.09)) },
+    calar() { ctx?.suspend() },
     vila() { if (pronto()) [523, 659, 784, 1047, 1319].forEach((f, i) => nota(f, f, 0.5, 0.3, 'sine', i * 0.12)) },
     alternar() { ligado = !ligado; if (saida) saida.gain.setTargetAtTime(ligado ? 0.3 : 0, ctx.currentTime, 0.02); return ligado },
   }

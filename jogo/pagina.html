@@ -56,15 +56,70 @@
     #fim button { justify-content: center }
     #acoes button { flex: 1; justify-content: center; padding: 0 8px }
   }
+  /* Desktop: the top bar is only a grouping; each piece keeps its own place. */
+  #topo { display: contents }
+  #menu, #rumo, #ajuda b, #alavanca { display: none }
+  .perigo, .perigo:hover { background: #f6d9cf; box-shadow: 0 0 0 1px #b4533a }
+  .voa { position: fixed; left: -6px; top: -6px; pointer-events: none; will-change: transform }
+  /* Fingers. */
+  .toque, .toque body { touch-action: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent }
+  .toque #topo { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; position: fixed; top: max(10px, env(safe-area-inset-top)); left: max(10px, env(safe-area-inset-left)); right: max(10px, env(safe-area-inset-right)); pointer-events: none }
+  .toque #topo > * { pointer-events: auto }
+  .toque #conta { position: static; height: 48px; padding: 0 12px; gap: 12px; align-items: center; flex: none }
+  .toque #conta span { gap: 6px }
+  .toque #vila { position: static; transform: none; width: auto; flex: 1; min-width: 0; max-width: 340px; height: 48px; padding: 8px 12px; gap: 8px 10px; align-content: center }
+  .toque #vila b { grid-column: 1 / -1; font-size: 13px }
+  .toque #vila .trilho { grid-column: 1; grid-row: 2; align-self: center }
+  .toque #vila span { grid-column: 2; grid-row: 2; font-size: 11px; line-height: 9px }
+  .toque #menu { display: flex; flex: none; width: 48px; height: 48px; padding: 0; justify-content: center }
+  .toque #canto { display: none; position: absolute; top: 56px; right: 0; flex-direction: column; gap: 8px }
+  .toque.menu #canto { display: flex }
+  .toque #canto button { height: 48px; min-width: 150px; justify-content: center; box-shadow: 0 0 0 1px rgb(44 49 49 / .1), 0 6px 16px rgb(44 49 49 / .14) }
+  .toque #obra { display: none }
+  .toque button:hover { background: #edf0ef }
+  .toque kbd { display: none }
+  .toque #acoes { left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); bottom: max(16px, calc(env(safe-area-inset-bottom) + 6px)); transform: none; gap: 12px }
+  .toque #acoes button { position: relative; overflow: hidden; flex: 1; height: 60px; justify-content: center; padding: 0 8px; box-shadow: 0 0 0 1px rgb(44 49 49 / .1), 0 4px 12px rgb(44 49 49 / .1) }
+  .toque #acoes button::after { content: ''; position: absolute; left: 0; bottom: 0; height: 4px; width: 100%; background: #f2a81d; transform: scaleX(var(--cheio, 0)); transform-origin: left; transition: transform .2s }
+  .toque #contratar:not(:disabled), .toque #fim button:not(:disabled) { background: #f2a81d; box-shadow: 0 0 0 1px #c9820a, 0 4px 12px rgb(44 49 49 / .14) }
+  .toque #ajuda b { display: inline; font-size: 12px; opacity: .7 }
+  .toque #ajuda:disabled b { display: none }
+  .toque .ganho { animation-name: surgir }
+  @keyframes surgir { from { opacity: 0 } 15% { opacity: 1 } 75% { opacity: 1 } to { opacity: 0 } }
+  .toque #rumo { pointer-events: auto; display: flex; height: 48px; padding: 0 14px; gap: 8px; box-shadow: 0 0 0 1px #c9820a, 0 4px 12px rgb(44 49 49 / .14); transition: none }
+  .toque #alavanca { display: block; position: fixed; left: 0; top: 0; pointer-events: none; opacity: 0 }
+  .toque #alavanca::before, #alavanca i { content: ''; position: absolute; border-radius: 50% }
+  .toque #alavanca::before { width: 104px; height: 104px; left: -52px; top: -52px; background: rgb(237 240 239 / .35); box-shadow: 0 0 0 2px rgb(44 49 49 / .28) }
+  .toque #alavanca i { width: 48px; height: 48px; left: -24px; top: -24px; background: rgb(237 240 239 / .9); box-shadow: 0 0 0 2px rgb(44 49 49 / .35) }
+  .toque #alavanca.on { opacity: 1 }
+  /* Before the first step: a ghost stick above the buttons, moving on its own. */
+  .toque #alavanca.mostra:not(.on) { opacity: .9; left: 50%; top: auto; bottom: 150px }
+  .toque #alavanca.mostra:not(.on) i { animation: empurra 1.8s ease-in-out infinite }
+  @keyframes empurra { 0%, 100% { translate: 0 0 } 35% { translate: 30px -14px } 70% { translate: -30px -14px } }
+  .festa .ganho, .festa #rumo, .festa #alavanca, .festa #menu, .festa #canto { display: none !important }
+  @media (pointer: coarse) and (orientation: landscape) {
+    /* Held sideways, one button under each thumb and the middle left to the village. */
+    .toque #alavanca.mostra:not(.on) { left: 27%; bottom: 100px }
+    .toque #acoes { justify-content: space-between; pointer-events: none }
+    .toque #acoes button { flex: 0 0 164px; pointer-events: auto }
+    .toque #fim { left: auto; right: max(12px, env(safe-area-inset-right)); transform: none; bottom: max(12px, env(safe-area-inset-bottom)) }
+  }
+  @media (pointer: coarse) and (orientation: portrait) { .toque #fim { left: 12px; right: 12px; transform: none; flex-direction: column; gap: 14px; text-align: center } .toque #fim button { justify-content: center } }
+  .toque #fim button { height: 56px }
   @media (prefers-reduced-motion: reduce) { .ganho { animation-duration: 2s; animation-timing-function: steps(1) } button { transition: none } }
 </style>
 <canvas id="cena"></canvas>
+<div id="alavanca"><i></i></div>
 <div id="obra" class="solto placa"><b style="font-weight:400"></b><span></span><div class="trilho"><i></i></div></div>
 <div id="dica" class="solto placa"></div>
+<div id="topo">
 <div id="conta" class="placa"><span aria-label="Moedas"><i class="moeda"></i><b id="moedas" style="font-weight:400">0</b></span><span aria-label="Construtores"><svg class="boneco" viewBox="0 0 13 14" fill="currentColor"><path d="M2.4 5a4.1 4.1 0 0 1 8.2 0h.9v1.2h-10V5zM1 14c0-3.6 2.2-6 5.5-6S12 10.4 12 14z"/></svg><b id="equipe" style="font-weight:400">1</b></span></div>
 <div id="vila" class="placa"><b></b><span></span><div class="trilho"><i></i></div></div>
+<button id="menu" aria-label="Menu" aria-expanded="false"><svg viewBox="0 0 18 14" width="18" height="14" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M1 1h16M1 7h16M1 13h16"/></svg></button>
 <div id="canto"><button id="cor">Cinza</button><button id="som" aria-pressed="true">Som</button><button id="outra">Outra vila</button></div>
-<div id="acoes"><button id="ajuda"><span>Pedir ajuda</span><kbd>F</kbd></button><button id="contratar"><span>Contratar</span><i class="moeda"></i><b style="font-weight:400"></b><kbd>C</kbd></button></div>
+</div>
+<button id="rumo" class="placa solto" hidden><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8h11M8.5 3.5 13 8l-4.500 4.500"/></svg><b style="font-weight:400"></b></button>
+<div id="acoes"><button id="ajuda"><span>Pedir ajuda</span><b style="font-weight:400"></b><kbd>F</kbd></button><button id="contratar"><span>Contratar</span><i class="moeda"></i><b style="font-weight:400"></b><kbd>C</kbd></button></div>
 <div id="fim" class="placa" hidden role="status"><div><h1></h1><p></p></div><button id="proxima">Construir outra vila</button></div>
 <script type="module">/*CODIGO*/</script>
 </html>

@@ -2,6 +2,7 @@
 // Simulated: `jogo.avancar` runs the same rules faster than the clock to reach late moments of the game.
 import { mkdirSync } from 'node:fs'
 import { abrir, raiz } from './navegador.mjs'
+import { testarToque } from './testar-toque.mjs'
 mkdirSync(raiz + 'fotos', { recursive: true })
 const { navegador, novaPagina } = await abrir({ largura: 1440, altura: 900, escala: 2, arquivo: 'construtor.html' })
 let falhas = 0
@@ -60,35 +61,16 @@ const ateOFim = async () => {
   await jogarAte(p, 20, false); await espera(200)
   limpos(p, 'até o fim')
 }
-const celular = async () => {
-  const c = await navegador.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true })
-  const p = await c.newPage(), erros = (p.erros = [])
-  p.on('pageerror', (e) => erros.push(String(e)))
-  await p.goto(`file://${raiz}construtor.html?vila=3`)
-  await p.waitForSelector('html[data-pronto]')
-  await espera(300)
-  conferir('celular: a dica fala em toque', 'Toque no chão para andar', await p.evaluate(() => dica.textContent))
-  await p.screenshot({ path: raiz + 'fotos/construtor-celular.png' })
-  const a = await ler(p)
-  await p.touchscreen.tap(120, 600); await espera(1500)
-  const b = await ler(p)
-  conferir('celular: tocar no chão faz andar', 'andou', Math.hypot(b.x - a.x, b.z - a.z).toFixed(1), Math.hypot(b.x - a.x, b.z - a.z) > 1)
-  await jogarAte(p, 12, false); await p.tap('#ajuda'); await espera(300)
-  const fora = await p.evaluate(() => [...document.querySelectorAll('button, .placa')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && getComputedStyle(e).opacity !== '0' && (r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight) }).map((e) => e.id || e.className))
-  conferir('celular: nada passa das bordas', '', fora.join())
-  const encobre = await p.evaluate(() => { const v = ['conta', 'vila', 'canto', 'acoes'].map((i) => document.getElementById(i).getBoundingClientRect()); return v.some((a, i) => v.some((b, k) => k > i && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom)) })
-  conferir('celular: os painéis não se cobrem', false, encobre)
-  limpos(p, 'celular')
-}
 const memoria = async () => {
   const p = await novaPagina('captura')
   const m = await p.evaluate(() => { const r = []; for (const s of [1, 2, 1, 3, 1]) { jogo.comecar(jogo.vilaAleatoria(s)); jogo.avancar(1); jogo.desenhar(1 / 30); const i = jogo.renderer.info.memory; if (s === 1) r.push(`${i.geometries}/${i.textures}`) } return r })
   conferir('voltar à mesma vila não acumula memória', 'mesmas malhas/texturas', m.join(' '), new Set(m).size === 1)
 }
-// `uso` runs only the steps, `fluidez` only the frame rate, so suites can share the machine without spoiling the measurement.
+// `uso` runs only the steps, `toque` only the phone scenarios, `fluidez` only the frame rate, so suites can share the machine without spoiling the measurement.
 const parte = process.argv[2]
-if (parte !== 'fluidez') await Promise.all([uso(), ateOFim(), celular(), memoria()])
-if (parte === 'uso') { await navegador.close(); process.exit(falhas ? 1 : 0) }
+if (!parte || parte === 'uso') await Promise.all([uso(), ateOFim(), memoria()])
+if (parte !== 'fluidez') await testarToque(navegador, conferir, limpos)
+if (parte === 'uso' || parte === 'toque') { await navegador.close(); process.exit(falhas ? 1 : 0) }
 for (const c of navegador.contexts()) await c.close()
 // Alone, with a crowd and most of the village up.
 const p = await novaPagina('vila=1')
