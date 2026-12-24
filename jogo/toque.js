@@ -17,7 +17,8 @@ export function criarToque(tela, anel, { tocar, pegou, zoom, aproximar, acordar 
   tela.addEventListener('pointerdown', (e) => {
     if (e.pointerType === 'mouse') return
     e.preventDefault()
-    const d = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), morto: false }
+    // Times come from the events: a page that stalls handles them late, and that must not stretch a tap.
+    const d = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: e.timeStamp, morto: false }
     dedos.set(e.pointerId, d)
     tela.setPointerCapture(e.pointerId)
     if (dedos.size === 1) return
@@ -37,7 +38,7 @@ export function criarToque(tela, anel, { tocar, pegou, zoom, aproximar, acordar 
     if (veneno) { const [a, b] = par(); if (b && !d.morto) aproximar(abertura / Math.max(20, Math.hypot(a.x - b.x, a.y - b.y))); return }
     if (alavanca === null && !d.morto && Math.hypot(d.x - d.x0, d.y - d.y0) > FOLGA) {
       alavanca = e.pointerId
-      desde = performance.now()
+      desde = e.timeStamp
       d.ox = d.x0
       d.oy = d.y0
       anel.classList.add('on')
@@ -54,7 +55,7 @@ export function criarToque(tela, anel, { tocar, pegou, zoom, aproximar, acordar 
     if (!d) return
     dedos.delete(e.pointerId)
     if (alavanca === e.pointerId) { alavanca = null; esconder() }
-    else if (e.type === 'pointerup' && !veneno && !d.morto && performance.now() - d.t < TOQUE && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) <= FOLGA) tocar(d.x0, d.y0)
+    else if (e.type === 'pointerup' && !veneno && !d.morto && e.timeStamp - d.t < TOQUE && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) <= FOLGA) tocar(d.x0, d.y0)
     if (!dedos.size) veneno = false
     // Sound and vibration may only start from a finger that lifts.
     if (e.type === 'pointerup') acordar()

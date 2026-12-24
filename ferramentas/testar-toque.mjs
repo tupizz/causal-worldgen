@@ -249,6 +249,19 @@ export async function testarToque(navegador, conferir, limpos) {
     conferir('voltar do segundo plano não dá salto no jogo', '< 0.5 s de jogo', salto.toFixed(2), salto < 0.5)
     await p.context().close()
   }
+  // A slow phone stalls between the finger going down and coming up: a short tap is still a tap.
+  {
+    const p = await aparelho([390, 664])
+    await passar(p, 0.5)
+    const eu = await noTela(p), a = await ler(p)
+    await p.toque.baixo(1, eu[0] - 90, eu[1] + 90)
+    // The page is busy when the finger lifts, so the event waits its turn.
+    await p.evaluate(() => setTimeout(() => { const t = performance.now(); while (performance.now() - t < 900); }, 0))
+    await p.toque.solta(1); await passar(p, 1.6)
+    const b = await ler(p)
+    conferir('toque curto com a página engasgada anda até lá', 'andou', dist(a, b).toFixed(1), dist(a, b) > 0.8)
+    await p.context().close()
+  }
   // The published viewer refuses storage: the game must live without it.
   {
     const p = await aparelho([390, 664], 'vila=1', { antes: () => Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('recusado', 'SecurityError') } }) })

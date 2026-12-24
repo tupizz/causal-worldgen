@@ -377,8 +377,8 @@ function desarmar() {
   $('outra').textContent = 'Outra vila'
   $('outra').classList.remove('perigo')
 }
-$('outra').onclick = () => {
-  const agora = performance.now(), comecada = !j.sim.pronta && (j.sim.moedas > 0 || j.sim.contratados() > 0 || [...j.sim.obras.values()].some((o) => o.feito))
+$('outra').onclick = (e) => {
+  const agora = e.timeStamp, comecada = !j.sim.pronta && (j.sim.moedas > 0 || j.sim.contratados() > 0 || [...j.sim.obras.values()].some((o) => o.feito))
   if (comecada && !armado) {
     armado = agora
     $('outra').textContent = 'Apagar vila?'
