@@ -75,7 +75,8 @@ export function criarOficina() {
     return r
   }
 
-  // What stands in the water and makes it foam: pillars of bridges, mill wheels, piles of piers and rocks. One byte per point, trailing downstream.
+  // What stands in the water and makes it foam: pillars of bridges, mill wheels, piles of piers and rocks, trailing downstream.
+  // Two bytes per point, what was built apart from what is rock, so the page shows foam only around what it is showing.
   function espumas(agua, fluxo, x0, z0, lado, plantas) {
     const passo = lado / N, causas = [], meio = [x0 + lado / 2, z0 + lado / 2], por = (t, u, v, raio, forca) => { const c = Math.cos(t.giro), k = Math.sin(t.giro); causas.push([t.x + u * c + v * k, t.z - u * k + v * c, raio, forca]) }
     for (const p of m.povo.pontesPerto(...meio, lado * 0.72 + 12)) for (const u of [0, -p.vao / 2 + 0.15, p.vao / 2 - 0.15]) for (const v of [-1, 0, 1]) por(p, u, v, u ? 0.55 : 0.75, p.tipo === 'ponte' ? 1 : 0.6)
@@ -85,16 +86,16 @@ export function criarOficina() {
       if (t.tipo === 'cais') for (const u of [-0.5, 0.5]) for (const v of [0.1, 0.45]) por(t, u * (t.L ?? 3), v * (t.D ?? 1.6), 0.35, 0.55)
     }
     // Rocks already in the list of plants, at twice the height of the picture's size.
-    for (let k = 0; k < plantas.length; k += 8) { const x = x0 + plantas[k], z = z0 + plantas[k + 2], h = m.solo(x, z), n = m.P.lago < 0 ? m.P.oLago.nivel : m.P.rio < 0 ? m.P.nivel : h < 0 ? 0 : -99; if (n > h && rochas.has(plantas[k + 4] | 0)) causas.push([x, z, 0.35 + 0.45 * plantas[k + 3], 0.8]) }
-    const r = new Uint8Array(V1 * V1)
-    for (const [cx, cz, raio, forca] of causas) {
+    for (let k = 0; k < plantas.length; k += 8) { const x = x0 + plantas[k], z = z0 + plantas[k + 2], h = m.solo(x, z), n = m.P.lago < 0 ? m.P.oLago.nivel : m.P.rio < 0 ? m.P.nivel : h < 0 ? 0 : -99; if (n > h && rochas.has(plantas[k + 4] | 0)) causas.push([x, z, 0.35 + 0.45 * plantas[k + 3], 0.8, 1]) }
+    const r = new Uint8Array(V1 * V1 * 2)
+    for (const [cx, cz, raio, forca, rocha = 0] of causas) {
       const a0 = Math.max(0, Math.floor((cx - x0 - 5) / passo)), a1 = Math.min(N, Math.ceil((cx - x0 + 5) / passo)), b0 = Math.max(0, Math.floor((cz - z0 - 5) / passo)), b1 = Math.min(N, Math.ceil((cz - z0 + 5) / passo))
       for (let b = b0; b <= b1; b++) for (let a = a0; a <= a1; a++) {
         const o = a + b * V1
         if (agua[o] < -90) continue
         const dx = x0 + a * passo - cx, dz = z0 + b * passo - cz, fx = fluxo[o * 4] / 127, fz = fluxo[o * 4 + 1] / 127, corre = Math.hypot(fx, fz), ao = corre > 0.1 ? (dx * fx + dz * fz) / corre : 0, de = Math.sqrt(Math.max(0, dx * dx + dz * dz - ao * ao))
         const d = corre > 0.1 ? Math.hypot(ao > 0 ? ao / (1 + 2.6 * corre) : ao * 1.5, de) : Math.hypot(dx, dz) * 1.2, f = forca * (1 - degrau(raio * 0.4, raio * 1.6, d))
-        if (f * 255 > r[o]) r[o] = f * 255
+        if (f * 255 > r[o * 2 + rocha]) r[o * 2 + rocha] = f * 255
       }
     }
     return r
