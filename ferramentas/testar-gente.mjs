@@ -251,7 +251,7 @@ if (['andar', 'gestos', 'ladeira'].some(quer)) {
   await pagina.evaluate(() => {
     window.filme = (lista, segundos, mexer, rampa = 0) => {
       palco.vestirGrupo(lista); palco.por(lista); palco.ladeira(rampa); palco.olhar({ alt: 4 })
-      const DT = 1 / 60, nota = { escorrega: 0, salto: 0, saltoOnde: '', sola: 0, alvo: 0, golpes: 0, mao: 0, dentro: 0, pes: 0 }, antes = new Map()
+      const DT = 1 / 60, nota = { cai: 0, caiOnde: '', escorrega: 0, salto: 0, saltoOnde: '', sola: 0, alvo: 0, golpes: 0, mao: 0, dentro: 0, pes: 0 }, antes = new Map()
       for (let f = 0, t = 10; f < segundos * 60; f++, t += DT) {
         lista.forEach((b, i) => mexer?.(b, f * DT, DT, i))
         for (const b of lista) if (b.rampaX !== undefined) { b.y = b.rampaX * b.x; b.rampa = b.rampaX * Math.sin(b.ang) }
@@ -260,6 +260,7 @@ if (['andar', 'gestos', 'ladeira'].some(quer)) {
         lista.forEach((b, i) => {
           const s = palco.bonecos.sonda(b), a = antes.get(i), chao = (p) => (b.rampaX ?? 0) * p[0]
           const nome = `${s.modo} aos ${(f * DT).toFixed(2)} s`
+          if (b.rampaX === undefined && s.modo === 'andar') { const h = s.juntas.quadril[1], h0 = ((nota.alto ??= {})[i] ??= h); if (h0 - h > nota.cai) { nota.cai = h0 - h; nota.caiOnde = `${b.oficio}, ${nome}` } }
           s.pes.forEach((p, l) => {
             if (!p.apoio) return
             nota.sola = Math.max(nota.sola, Math.abs(p.pivo[1] - chao(p.pivo)))
@@ -284,6 +285,7 @@ if (['andar', 'gestos', 'ladeira'].some(quer)) {
     window.seguir = (b, v, dt) => { b.andando = v > 0; b.x += Math.sin(b.ang) * v * dt; b.z += Math.cos(b.ang) * v * dt; b.andou += v * dt }
   })
   const limites = (nome, n, { golpe = false } = {}) => {
+    if (nome.startsWith('andar')) conferir(`${nome}: quanto o quadril afunda andando no plano`, 'até 12 cm', `${cm(n.cai)} (${n.caiOnde})`, n.cai <= 0.12)
     conferir(`${nome}: pé apoiado escorrega`, 'até 1 cm', cm(n.escorrega), n.escorrega <= 0.01)
     conferir(`${nome}: maior salto de junta em 1/60 s`, 'até 12 cm', `${cm(n.salto)} (${n.saltoOnde})`, n.salto <= 0.12)
     conferir(`${nome}: mão ou antebraço dentro do corpo, pé dentro de pé`, 'até 3 cm', `${cm(Math.max(0, n.dentro))} e ${cm(Math.max(0, n.pes))}`, n.dentro <= 0.03 && n.pes <= 0.03)
