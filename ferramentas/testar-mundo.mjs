@@ -244,6 +244,20 @@ const CENAS = {
       await vista(c.x, c.z, alt); const r = await comparar(a, a, Math.round(2.56 * metro))
       conferir(`a ${alt} m, o chão não se repete de um ladrilho ao outro`, 'semelhança menor que 0,3', r.igual.toFixed(2), r.igual < 0.3)
     }
+    // The bed of the pond, water taken away: broad changes of colour are welcome, a hard line round a patch is not.
+    await vista(370, -130, 22)
+    await p.evaluate(() => { mundo.cena.traverse((o) => { if (o.material?.customProgramCacheKey?.() === 'mundo-agua') o.material.visible = false }) }); await espera(500)
+    const degraus = await p.evaluate(async (f) => {
+      const i = new Image(); i.src = 'data:image/png;base64,' + f; await i.decode(); const w = 500, h = 280, c = document.createElement('canvas'), g = c.getContext('2d'); c.width = w; c.height = h; g.drawImage(i, 640, 440, w, h, 0, 0, w, h)
+      const q = g.getImageData(0, 0, w, h).data, s = new Float64Array((w + 1) * (h + 1))
+      for (let y = 0; y < h; y++) for (let x = 0, r = 0; x < w; x++) { const k = (y * w + x) * 4; r += q[k] * 0.3 + q[k + 1] * 0.6 + q[k + 2] * 0.1; s[(y + 1) * (w + 1) + x + 1] = s[y * (w + 1) + x + 1] + r }
+      // Mean light of a small box, and the jump between the boxes on the two sides of each point.
+      const m = (a, b, c2, d) => (s[d * (w + 1) + c2] - s[b * (w + 1) + c2] - s[d * (w + 1) + a] + s[b * (w + 1) + a]) / ((c2 - a) * (d - b))
+      let n = 0, duros = 0
+      for (let y = 8; y < h - 8; y++) for (let x = 8; x < w - 8; x++) { n++; if (Math.max(Math.abs(m(x - 7, y - 4, x, y + 5) - m(x + 1, y - 4, x + 8, y + 5)), Math.abs(m(x - 4, y - 7, x + 5, y) - m(x - 4, y + 1, x + 5, y + 8))) > 14) duros++ }
+      return (100 * duros) / n
+    }, (await p.screenshot()).toString('base64'))
+    conferir('o fundo do lago não tem manchas de borda dura', 'menos de 5% dos pontos com degrau', `${degraus.toFixed(2)}%`, degraus < 5)
     await fim()
   },
   // Each part of the world keeps within its share (see orcamento.mjs); going past it fails here.

@@ -62,23 +62,25 @@ export function materialDoTerreno(uni) {
       peso[2] = max(max(pisado * 1.05, smoothstep(0.40, 0.14, u + (m2 - 0.5) * 0.3) * 0.74), max(corte * 1.2, smoothstep(0.55, 0.95, mata) * 0.45 + smoothstep(0.62, 0.9, m2 * 0.6 + m3 * 0.4) * (0.62 - 0.4 * u))) * seco;
       peso[3] = max(praia * 1.3, submerso * 0.8);
       peso[4] = smoothstep(0.85, 0.1, agua + (m2 - 0.5) * 0.5) * smoothstep(0.30, 0.6, u) * (1.0 - praia) * (1.0 - smoothstep(0.08, 0.22, ladeira)) * (1.2 - 0.6 * submerso);
-      peso[5] = max(max(nua * 1.5, cascalho * 1.05), submerso * smoothstep(0.32, 0.68, m2 + serra * 0.4 + (m1 - 0.5) * 0.4) * 1.1);
+      peso[5] = max(max(nua * 1.5, cascalho * 1.05), submerso * smoothstep(0.05, 0.95, m2 + serra * 0.4 + (m1 - 0.5) * 0.4) * 1.1);
       peso[6] = smoothstep(0.20, 0.85, mata + (m2 - 0.5) * 0.5) * 1.02 * seco * (1.0 - pisado * 0.6);
-      int c1 = 0, c2 = 0; float w1 = -1.0, w2 = -1.0, w3 = 0.0;
-      for (int i = 0; i < 7; i++) { float w = peso[i]; if (w > w1) { w3 = w2; w2 = w1; c2 = c1; w1 = w; c1 = i; } else if (w > w2) { w3 = w2; w2 = w; c2 = i; } else if (w > w3) w3 = w; }
-      w2 = max(0.0, w2 - max(0.0, w3));
-      // The two strongest meet by their own relief: the taller grains of one stand out of the other.
+      int c1 = 0, c2 = 0, c3 = 0; float w1 = -1.0, w2 = -1.0, w3 = -1.0;
+      for (int i = 0; i < 7; i++) { float w = peso[i]; if (w > w1) { w3 = w2; c3 = c2; w2 = w1; c2 = c1; w1 = w; c1 = i; } else if (w > w2) { w3 = w2; c3 = c2; w2 = w; c2 = i; } else if (w > w3) { w3 = w; c3 = i; } }
+      // The strongest meet by their own relief: the taller grains of one stand out of the others. A third is read
+      // where it is close enough to show, so no two changing places ever leave a seam.
       // On a steep face stone is read along the face, or it would stretch down it.
       bool ingreme = ladeira > 0.28; vec2 pp = ingreme ? vec2(p.x + p.y, y * 1.4) : p; vec2 ppx = dFdx(vec2(vMundo.x + vMundo.z, y * 1.4)), ppy = dFdy(vec2(vMundo.x + vMundo.z, y * 1.4)); if (!ingreme) { ppx = dpx; ppy = dpy; }
-      vec4 t1 = c1 == 5 ? materia(c1, pp, ppx, ppy, lugar) : materia(c1, p, dpx, dpy, lugar), t2 = w2 > 0.001 ? (c2 == 5 ? materia(c2, pp, ppx, ppy, lugar) : materia(c2, p, dpx, dpy, lugar)) : t1;
-      float mistura = w2 > 0.001 ? smoothstep(-0.30, 0.30, (w2 - w1) / (w1 + w2) + (t2.a - t1.a) * 0.75) : 0.0;
+      bool ve2 = w2 > max(0.001, w1 - 0.75), ve3 = w3 > max(0.001, w1 - 0.75);
+      vec4 t1 = c1 == 5 ? materia(c1, pp, ppx, ppy, lugar) : materia(c1, p, dpx, dpy, lugar), t2 = ve2 ? (c2 == 5 ? materia(c2, pp, ppx, ppy, lugar) : materia(c2, p, dpx, dpy, lugar)) : t1, t3 = ve3 ? (c3 == 5 ? materia(c3, pp, ppx, ppy, lugar) : materia(c3, p, dpx, dpy, lugar)) : t1;
+      vec3 alt3 = vec3(w1 + (t1.a - 0.5) * 0.5, ve2 ? w2 + (t2.a - 0.5) * 0.5 : -9.0, ve3 ? w3 + (t3.a - 0.5) * 0.5 : -9.0);
+      vec3 fatia = max(alt3 - max(alt3.x, max(alt3.y, alt3.z)) + 0.25, 0.0); fatia /= fatia.x + fatia.y + fatia.z;
 
       // --- the colour of each ---
       vec3 rocha = rochaDe(serra, geo);
       vec3 capim = mix(vec3(0.56, 0.47, 0.21), vec3(0.42, 0.49, 0.18), smoothstep(0.22, 0.52, u)); capim = mix(capim, vec3(0.245, 0.385, 0.105), smoothstep(0.55, 0.86, u));
       capim = mix(capim, vec3(0.45, 0.46, 0.29), smoothstep(17.0, 30.0, y + m2 * 5.0) * 0.75) * (0.93 + 0.14 * m1) * (0.90 + 0.2 * m3);
       vec3 pedra = vec3(0.0); float camada = 0.0;
-      if (c1 == 5 || (c2 == 5 && mistura > 0.0)) {
+      if (c1 == 5 || (c2 == 5 && fatia.y > 0.0) || (c3 == 5 && fatia.z > 0.0)) {
         camada = ru(vec3(p * 0.35, y * 1.7)); pedra = rocha * (0.76 + 0.3 * camada) * (0.86 + 0.28 * m2);
         // Beds of stone: bands that follow the height, seen only where the slope cuts through them.
         float talho = smoothstep(0.05, 0.22, ladeira), leitoY = y * 0.62 + ru(vec3(p * 0.06, 2.0)) * 5.0 + m3 * 0.5, faixa = ru(vec3(floor(leitoY) * 7.3, 1.0, 4.0)), junta = smoothstep(0.16, 0.0, abs(fract(leitoY) - 0.78) * 2.0);
@@ -86,9 +88,9 @@ export function materialDoTerreno(uni) {
         pedra = mix(pedra, rocha * (0.78 + 0.13 * quebra) * (0.90 + 0.2 * m2), serrano * 0.7);
       }
       vec3 cor = vec3(0.0); vec2 relevo = vec2(0.0); float molha = 0.0;
-      for (int q = 0; q < 2; q++) {
-        float parte = q == 0 ? 1.0 - mistura : mistura; if (parte <= 0.0) continue;
-        int c = q == 0 ? c1 : c2; vec4 t = q == 0 ? t1 : t2; float tom = t.b, alto = t.a; vec3 k; float forca = 1.0;
+      for (int q = 0; q < 3; q++) {
+        float parte = fatia[q]; if (parte <= 0.0) continue;
+        int c = q == 0 ? c1 : q == 1 ? c2 : c3; vec4 t = q == 0 ? t1 : q == 1 ? t2 : t3; float tom = t.b, alto = t.a; vec3 k; float forca = 1.0;
         if (c == 0) { k = capim * (0.42 + 1.18 * tom); k = mix(k, k * vec3(1.14, 1.08, 0.78), smoothstep(0.55, 0.9, tom)); forca = 0.8; }
         else if (c == 1) { k = mix(capim, vec3(0.22, 0.40, 0.13), 0.6) * (0.55 + 0.92 * tom); forca = 0.7; }
         else if (c == 2) { vec3 barro = mix(vec3(0.52, 0.39, 0.24), vec3(0.37, 0.27, 0.17), smoothstep(0.3, 0.75, u)); k = mix(barro * (0.50 + 1.05 * tom), rocha * (0.7 + 0.5 * tom), smoothstep(0.70, 0.80, tom)); }
@@ -108,7 +110,9 @@ export function materialDoTerreno(uni) {
       // Wet ground by the water is darker; under it the bed takes the colour of the depth and the light plays on it.
       cor *= mix(vec3(1.0), vec3(0.60, 0.57, 0.50), smoothstep(0.75, 0.1, agua + (m3 - 0.5) * 0.5) * (1.0 - smoothstep(-0.05, -0.3, agua)));
       if (submerso > 0.0) {
+        // Silt settles on whatever lies under water: its grain stays, the big differences of colour do not.
         cor = mix(cor, cor * vec3(0.90, 0.93, 0.84), submerso);
+        cor = mix(cor, vec3(0.66, 0.60, 0.45) * mix(1.0, dot(cor, vec3(0.3, 0.6, 0.1)) * 1.6, 0.35), submerso * 0.6);
         if (agua < -0.08) { float rede = 1.0 - abs(ru(vec3(p * 4.6 + vec2(0.0, uTempo * 0.5), uTempo * 0.5)) - ru(vec3(p * 4.1 + vec2(9.0, uTempo * 0.7), uTempo * 0.4 + 7.0))) * 3.2; cor *= 0.90 + 0.42 * smoothstep(0.45, 1.0, rede) * smoothstep(-0.1, -0.5, agua) * nit(4.6); }
       }
       // A stream narrower than a couple of pixels is still a line across the land.
