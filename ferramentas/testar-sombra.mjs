@@ -60,7 +60,10 @@ const construtor = { quem: 'jogo', arquivo: 'construtor.html?vila=1&captura', re
 const CENAS = {
   'construtor, começo': { ...construtor, cordas: CORDAS, copa: '() => [jogo.estado.sim.voce.x + 1.15, 0, jogo.estado.sim.voce.z + 0.1]', antes: () => { jogo.estado.zoom = 1.8; for (let q = 0; q < 30; q++) { jogo.andar(1 / 30); jogo.desenhar(1 / 30) } } },
   'vila': { quem: 'ruina', arquivo: 'vila.html?captura&torre=1', repintar: 'ruina.quadro(899, 4)', antes: () => ruina.quadro(899, 4) },
-  'mundo de perto': { quem: 'mundo', arquivo: 'mundo.html?captura#m=7', ver: [-300, -165, 9] },
+  'mundo de perto': { quem: 'mundo', arquivo: 'mundo.html?captura&hora=11#m=7', ver: [-300, -165, 9] },
+  // The longest shadows of the day, where each point of the map lies stretched over the ground.
+  'mundo ao amanhecer': { quem: 'mundo', arquivo: 'mundo.html?captura&hora=6.5#m=7', ver: [-300, -165, 9] },
+  'mundo no fim da tarde': { quem: 'mundo', arquivo: 'mundo.html?captura&hora=18.25#m=7', ver: [-300, -165, 9] },
 }
 for (const [nome, c] of Object.entries(CENAS)) for (const densidade of [1, 2, 3]) {
   const fone = densidade === 3, p = await (await navegador.newContext(fone ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true } : { viewport: { width: 1280, height: 800 }, deviceScaleFactor: densidade })).newPage()
