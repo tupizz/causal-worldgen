@@ -1,5 +1,5 @@
 // Uses the endless world the way a person does and prints expected vs. actual for each step.
-//   node ferramentas/testar-mundo.mjs [obra] [semGuardar] [uso] [passeio] [telefone] [deitado] [faixa] [longe] [sozinho] [fluidez] [desempenho]
+//   node ferramentas/testar-mundo.mjs [obra] [semGuardar] [uso] [passeio] [telefone] [deitado] [faixa] [longe] [sozinho] [chao] [fluidez] [desempenho]
 import { mkdirSync } from 'node:fs'
 import { abrir, raiz } from './navegador.mjs'
 import { CENAS as VISTAS, abrirMedida, quantil } from './medidor.mjs'
@@ -169,10 +169,9 @@ const CENAS = {
     for (const e of o.etapas) {
       await p.evaluate((t) => mundo.relogio.por(t), e.t0 + (e.t1 - e.t0) * 0.7); await espera(1200)
       await p.screenshot({ path: raiz + `fotos/obra-${String(++k).padStart(2, '0')}-${e.id}.png` })
-      await p.evaluate((l) => mundo.perguntar(...l), await naTela(p, o.x + 0, o.y + 0.3, o.z)); await espera(200)
-      let c = (await ler()).cartao
       // Someone standing in front answers first; a step to the side reaches the site.
-      if (!c?.[0].startsWith('Obra')) { await p.evaluate((l) => mundo.perguntar(...l), await naTela(p, o.x + 1.6, o.y + 0.1, o.z + 1.2)); await espera(200); c = (await ler()).cartao }
+      let c = null
+      for (const [dx, dy, dz] of [[0, 0.3, 0], [1.6, 0.1, 1.2], [-1.6, 0.1, 1.2], [1.6, 0.1, -1.2], [-1.6, 0.1, -1.2]]) { await p.evaluate((l) => mundo.perguntar(...l), await naTela(p, o.x + dx, o.y + dy, o.z + dz)); await espera(200); c = (await ler()).cartao; if (c?.[0].startsWith('Obra')) break }
       ler1.push(c)
     }
     const agora = ler1.map((c) => c?.find((t) => t.startsWith('Agora: '))?.match(/etapa (\d+) de/)?.[1])
@@ -218,6 +217,49 @@ const CENAS = {
     conferir('sem ajudantes, a página faz tudo sozinha', 'menos de 40 s', `${(abriu / 1000).toFixed(1)} s, local ${await p.evaluate(() => mundo.oficiais.local)}`, abriu < 40000 && await p.evaluate(() => mundo.oficiais.local))
     await p.mouse.click(640, 420); await p.waitForFunction(() => !cartao.hidden, null, { timeout: 15000 }).catch(() => {}); conferir('e responde', 'nome e motivos', JSON.stringify((await ler()).cartao), (await ler()).cartao?.length > 1); conferir('tela cheia', 'menos de 0,1% vazio', await buracos(), (await buracos()) < 0.001); await fim()
   },
+  // The ground by itself: it must not sparkle when the camera moves, nor show the same tile again and again.
+  async chao() {
+    const { p, conferir, pronta, parada, fim } = await abrirPagina('chao', '#m=2')
+    await p.evaluate(() => { Object.defineProperty(mundo.uni.uTempo, 'value', { get: () => 30, set() {} }) })
+    const vista = async (x, z, alt) => { await p.evaluate(([x, z, alt]) => { mundo.mostrar(3); mundo.ver(x, z, alt, 0) }, [x, z, alt]); await espera(400); await pronta(); await parada(); await espera(900) }
+    const foto = async () => (await p.screenshot({ clip: { x: 140, y: 100, width: 1000, height: 560 } })).toString('base64')
+    // Luminance of two pictures, the second read `dx` pixels to the side; `fino` keeps only what changes within a few pixels.
+    const comparar = (a, b, dx) => p.evaluate(async ([fs, dx]) => {
+      const d = []
+      for (const f of fs) { const i = new Image(); i.src = 'data:image/png;base64,' + f; await i.decode(); const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = i.width; c.height = i.height; g.drawImage(i, 0, 0); const q = g.getImageData(0, 0, c.width, c.height).data, l = new Float32Array(c.width * c.height); for (let k = 0; k < l.length; k++) l[k] = q[k * 4] * 0.3 + q[k * 4 + 1] * 0.6 + q[k * 4 + 2] * 0.1; d.push({ l, w: c.width, h: c.height }) }
+      const [A, B] = d, { w, h } = A, fino = (l) => { const o = new Float32Array(l.length); for (let y = 4; y < h - 4; y++) for (let x = 4; x < w - 4; x++) { let s = 0; for (let v = -4; v <= 4; v += 2) for (let u = -4; u <= 4; u += 2) s += l[(y + v) * w + x + u]; o[y * w + x] = l[y * w + x] - s / 25 } return o }, fa = fino(A.l), fb = fino(B.l)
+      let mudou = 0, n = 0, ab = 0, aa = 0, bb = 0
+      for (let y = 4; y < h - 4; y++) for (let x = 4; x < w - 4 - dx; x++) { const i = y * w + x, j = i + dx; n++; if (B.l[i] < Math.min(A.l[j], A.l[j + 1]) - 24 || B.l[i] > Math.max(A.l[j], A.l[j + 1]) + 24) mudou++; ab += fa[i] * fb[j]; aa += fa[i] ** 2; bb += fb[j] ** 2 }
+      return { mudou: (100 * mudou) / n, igual: ab / Math.sqrt(aa * bb) }
+    }, [[a, b], dx])
+    // A meadow away from the village, near and from the middle distance.
+    const c = await p.evaluate(() => ({ x: mundo.vista.x + 34, z: mundo.vista.z - 30 }))
+    for (const alt of [9, 30]) {
+      const metro = 800 / (2 * alt)
+      await vista(c.x, c.z, alt); const a = await foto()
+      // Half a pixel past three: every point of the new picture has to lie between the two it came from, or the ground is sparkling.
+      await vista(c.x + 3.5 / metro, c.z, alt); const b = await foto(), m = await comparar(a, b, 3)
+      conferir(`a ${alt} m, andar três pontos e meio da tela não faz o chão cintilar`, 'menos de 1,5% muda', `${m.mudou.toFixed(2)}%`, m.mudou < 1.5)
+      // The same picture against itself one tile of grass to the side: a repeated tile would match.
+      await vista(c.x, c.z, alt); const r = await comparar(a, a, Math.round(2.56 * metro))
+      conferir(`a ${alt} m, o chão não se repete de um ladrilho ao outro`, 'semelhança menor que 0,3', r.igual.toFixed(2), r.igual < 0.3)
+    }
+    // The bed of the pond, water taken away: broad changes of colour are welcome, a hard line round a patch is not.
+    await vista(370, -130, 22)
+    await p.evaluate(() => { mundo.cena.traverse((o) => { if (o.material?.customProgramCacheKey?.() === 'mundo-agua') o.material.visible = false }) }); await espera(500)
+    const degraus = await p.evaluate(async (f) => {
+      const i = new Image(); i.src = 'data:image/png;base64,' + f; await i.decode(); const w = 500, h = 280, c = document.createElement('canvas'), g = c.getContext('2d'); c.width = w; c.height = h; g.drawImage(i, 640, 440, w, h, 0, 0, w, h)
+      const q = g.getImageData(0, 0, w, h).data, s = new Float64Array((w + 1) * (h + 1))
+      for (let y = 0; y < h; y++) for (let x = 0, r = 0; x < w; x++) { const k = (y * w + x) * 4; r += q[k] * 0.3 + q[k + 1] * 0.6 + q[k + 2] * 0.1; s[(y + 1) * (w + 1) + x + 1] = s[y * (w + 1) + x + 1] + r }
+      // Mean light of a small box, and the jump between the boxes on the two sides of each point.
+      const m = (a, b, c2, d) => (s[d * (w + 1) + c2] - s[b * (w + 1) + c2] - s[d * (w + 1) + a] + s[b * (w + 1) + a]) / ((c2 - a) * (d - b))
+      let n = 0, duros = 0
+      for (let y = 8; y < h - 8; y++) for (let x = 8; x < w - 8; x++) { n++; if (Math.max(Math.abs(m(x - 7, y - 4, x, y + 5) - m(x + 1, y - 4, x + 8, y + 5)), Math.abs(m(x - 4, y - 7, x + 5, y) - m(x - 4, y + 1, x + 5, y + 8))) > 14) duros++ }
+      return (100 * duros) / n
+    }, (await p.screenshot()).toString('base64'))
+    conferir('o fundo do lago não tem manchas de borda dura', 'menos de 5% dos pontos com degrau', `${degraus.toFixed(2)}%`, degraus < 5)
+    await fim()
+  },
   // Each part of the world keeps within its share (see orcamento.mjs); going past it fails here.
   async desempenho() {
     const linhas = (feitas.desempenho = []), conferir = (o, esperado, obtido, ok) => { if (!ok) falhas++; linhas.push(`${ok ? 'ok   ' : 'FALHA'} desempenho: ${o} | esperado: ${esperado} | obtido: ${obtido}`) }
@@ -243,7 +285,7 @@ const CENAS = {
     await fim()
   },
 }
-const quais = process.argv.slice(2).length ? process.argv.slice(2) : ['uso', 'passeio', 'telefone', 'deitado', 'faixa', 'longe', 'sozinho', 'obra', 'semGuardar']
+const quais = process.argv.slice(2).length ? process.argv.slice(2) : ['uso', 'passeio', 'telefone', 'deitado', 'faixa', 'longe', 'sozinho', 'chao', 'obra', 'semGuardar']
 await Promise.all(quais.map((q) => CENAS[q]().catch((e) => { falhas++; console.log([...(feitas[q] ?? []), `FALHA ${q} parou: ${e.message.slice(0, 400)}`].join('\n')) })))
 await navegador.close()
 console.log(falhas ? `${falhas} falhas` : 'tudo certo')

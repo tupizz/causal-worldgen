@@ -19,7 +19,8 @@ import { criarFumaca } from '../cena/fumaca.js'
 import { Line2 } from 'three/addons/lines/Line2.js'
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js'
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js'
-import { texturaDeRuido, texturaDoChao } from '../cena/texturas.js'
+import { texturaDeRuido } from '../cena/texturas.js'
+import { texturaDosSolos } from '../cena/solo.js'
 import { SOL, ELEVACAO } from '../cena/luz.js'
 
 const $ = (id) => document.getElementById(id), url = new URLSearchParams(location.search), captura = url.has('captura'), limitar = (v, a, b) => Math.min(b, Math.max(a, v)), pequeno = Math.min(innerWidth, innerHeight) < 600
@@ -32,7 +33,7 @@ const renderer = new THREE.WebGLRenderer({ canvas: $('cena'), antialias: true, p
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false
 const cena = new THREE.Scene(), camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 1500)
 cena.background = new THREE.Color(0xe4ecec)
-const uni = { uTempo: { value: 0 }, uPixel: { value: 0.05 }, uSol: { value: SOL }, uRuido: { value: texturaDeRuido() }, uCinza: { value: 0 }, uDetalhe: { value: texturaDoChao(pequeno ? 512 : 1024) }, uRelevo: { value: 0 }, uClima: { value: 0 }, uAguas: { value: 1 }, uVias: { value: 1 }, uCampos: { value: 1 }, uCasas: { value: 1 }, uMata: { value: 1 } }
+const uni = { uTempo: { value: 0 }, uPixel: { value: 0.05 }, uSol: { value: SOL }, uRuido: { value: texturaDeRuido() }, uCinza: { value: 0 }, uSolos: { value: texturaDosSolos(pequeno ? 256 : 512) }, uRelevo: { value: 0 }, uClima: { value: 0 }, uAguas: { value: 1 }, uVias: { value: 1 }, uCampos: { value: 1 }, uCasas: { value: 1 }, uMata: { value: 1 } }
 const sol = new THREE.DirectionalLight(0xfff0d9, Math.PI * 0.92), apoio = new THREE.DirectionalLight(0xdfeaf7, Math.PI * 0.1)
 sol.castShadow = true; sol.shadow.mapSize.setScalar(pequeno ? 2048 : 4096); sol.shadow.radius = 1.6; sol.shadow.camera.near = 1; sol.shadow.camera.far = 1400
 apoio.position.set(1, 0.35, 0.6)
