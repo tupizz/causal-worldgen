@@ -62,7 +62,8 @@ Nada disso usa imagem pronta: toda textura é calculada.
 `bancada.html` mostra cada planta de perto.
 
 - `node ferramentas/build.mjs` refaz as páginas. Com nomes no fim (`vila.html construtor.html`), refaz só essas.
-  O código de `mundo.html` vai comprimido dentro da página, que se abre sozinha (`ferramentas/abrir-pacote.js`): sem isso ela passa do tamanho que o `orca artifacts` aceita.
+  O código de `mundo.html` e de `construtor.html` vai comprimido dentro da página, que se abre sozinha (`ferramentas/abrir-pacote.js`): sem isso elas passam do tamanho que o `orca artifacts` aceita.
+  Para comprimir outra página, ponha `comprimir: true` nela em `ferramentas/build.mjs`.
   O build para se alguma página levar o caminho da pasta pessoal desta máquina.
 - `node ferramentas/fotos-vila.mjs` tira as fotos.
 - `node ferramentas/testar-vila.mjs` usa a página como uma pessoa usaria.
