@@ -5,12 +5,24 @@
 // The passes, in the order their lists are kept.
 export const QUADRO = 0, SOMBRA = 1, REFLEXO = 2
 
+// Everything is taken this much larger (in metres), so what each pass draws is only decided again once the camera has moved half
+// as far.
+const FOLGA = 1.2
+
 // The screen of one orthographic camera: where a point falls on it, and which way it looks.
 function criarVisao() {
+  const antes = new Float64Array(11)
   const m = new Float64Array(6), olho = [0, 0, 0]
   let raioX = 0, raioY = 0
   return {
     olho,
+    // Whether this view is far enough from the one last decided on; if so it becomes that one.
+    andou() {
+      const agora = [...m, this.x, this.y, ...olho]
+      const igual = agora.every((v, i) => Math.abs(v - antes[i]) <= (i < 6 ? 0.002 * raioX : i < 8 ? 0.6 * (i === 6 ? raioX : raioY) : 0.004))
+      if (!igual) antes.set(agora)
+      return !igual
+    },
     apontar(camera) {
       const p = camera.projectionMatrix.elements, v = camera.matrixWorldInverse.elements, w = camera.matrixWorld.elements
       // The two rows of projection times view that give the screen position; the others do not matter to an orthographic camera.
@@ -24,6 +36,7 @@ function criarVisao() {
     // Whether a ball of radius `r`, swept from one point to another, can touch the screen.
     ve(ax, ay, az, bx, by, bz, r) {
       const u = m[0] * ax + m[1] * ay + m[2] * az + this.x, s = m[0] * bx + m[1] * by + m[2] * bz + this.x
+      r += FOLGA
       if (Math.min(u, s) - r * raioX > 1 || Math.max(u, s) + r * raioX < -1) return false
       const t = m[3] * ax + m[4] * ay + m[5] * az + this.y, q = m[3] * bx + m[4] * by + m[5] * bz + this.y
       return !(Math.min(t, q) - r * raioY > 1 || Math.max(t, q) + r * raioY < -1)
@@ -36,12 +49,16 @@ export function criarRecorte(sol) {
   let haEspelho = false, rio = null
   const r = {
     sol,
+    // Whether what each pass sees has to be decided again.
+    mudou: true,
     // `margem` is the river as [x, z, half width] points; without one nothing is reflected.
     rio(margem) { rio = margem ?? null },
     apontar(camera, mirada) {
       quadro.apontar(camera)
       haEspelho = !!mirada
       if (mirada) espelho.apontar(mirada)
+      const a = quadro.andou(), b = haEspelho && espelho.andou()
+      r.mudou = a || b
     },
     // The way towards the viewer of one pass: faces turned away from it can be left out of that pass.
     olho: (passe) => (passe === SOMBRA ? [sol.x, sol.y, sol.z] : passe === REFLEXO ? espelho.olho : quadro.olho),

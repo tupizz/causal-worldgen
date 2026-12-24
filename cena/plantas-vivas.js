@@ -115,7 +115,7 @@ export function criarPlantas(lista, mats) {
       return { matriz: M.toArray(), vida: [NUNCA, p.tom ?? 0, (p.x * 0.35 - p.z * 0.25) % 6.28, p.brilho ?? 1], x: p.x, y: (p.y ?? 0) + alto / 2, z: p.z, raio, alto: (p.y ?? 0) + alto, largo: m.raio * k, molha: false }
     })
     ps.forEach((p, n) => onde.set(p.i, [malhas.length, n]))
-    const F = { malha, todas, ordem: new Uint8Array(ps.length).fill(7), lugar: new Int32Array(ps.length), mudou: false, cheio: [0, m.idx.length], leve: [m.idx.length, leve.idx.length], modelos: [m, leve], quadro: ps.length, sombra: ps.length, reflexo: ps.length }
+    const F = { malha, todas, ordem: new Uint8Array(ps.length).fill(7), lugar: new Int32Array(ps.length), mudou: true, escrever: false, cheio: [0, m.idx.length], leve: [m.idx.length, leve.idx.length], modelos: [m, leve], quadro: ps.length, sombra: ps.length, reflexo: ps.length }
     const faixa = ([inicio, n], quantas) => { g.setDrawRange(inicio, n); malha.count = quantas }
     malha.onBeforeRender = (r, cena, camera) => (camera.userData.espelho ? faixa(F.leve, F.reflexo) : faixa(longe ? F.leve : F.cheio, F.quadro))
     malha.onBeforeShadow = () => faixa(F.leve, F.sombra)
@@ -153,11 +153,13 @@ export function criarPlantas(lista, mats) {
     // Decides what each pass of this frame draws. Without it, every pass draws every plant.
     recortar(recorte) {
       for (const F of malhas) {
+        if (!recorte.mudou && !F.mudou) continue
         F.todas.forEach((p, i) => {
           const bits = p.vida[0] >= NUNCA ? 0 : recorte.passes(p.x, p.y, p.z, p.raio, p.alto, p.molha)
-          if (F.ordem[i] !== bits) { F.ordem[i] = bits; F.mudou = true }
+          if (F.ordem[i] !== bits) { F.ordem[i] = bits; F.escrever = true }
         })
-        if (F.mudou) { escrever(F); F.mudou = false }
+        if (F.escrever) { escrever(F); F.escrever = false }
+        F.mudou = false
       }
     },
     // `parcela` of the leaves is drawn; the rest of the crown is filled by drawing those larger. Seen from far (`pixel` is the

@@ -51,17 +51,24 @@ export function criarMalhaEmPe(malha, dados, solidos) {
     }
     return { i, idx, faces, min, max, quadrado: null }
   })
-  const nascidas = new Uint8Array(pecas.length), indice = new THREE.BufferAttribute(new Uint32Array(tri.length * 3), 1)
+  // The index keeps a stretch for each pass, with room for the whole village, so a new piece only adds to the end of each.
+  const nascidas = new Uint8Array(pecas.length), cabe = tri.length, indice = new THREE.BufferAttribute(new Uint32Array(cabe * 3), 1)
   indice.setUsage(THREE.DynamicDrawUsage)
   malha.geometry.setIndex(indice)
-  // Until somebody asks for the passes to be told apart, everything built is one stretch that they all draw.
-  let recortando = false, total = 0, mudou = false, antes = ''
-  const faixas = [[0, 0], [0, 0], [0, 0]], vistas = [[0, 0, 0], [0, 0, 0], [0, 0, 0]]
-  const usar = (passe) => malha.geometry.setDrawRange(...faixas[passe])
+  // Until somebody asks for the passes to be told apart, everything built is the first stretch and all of them draw it.
+  let recortando = false, mudou = false
+  const quantos = [0, 0, 0], vistas = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], quais = ['', '', '']
+  const usar = (passe) => (recortando ? malha.geometry.setDrawRange(passe * cabe, quantos[passe]) : malha.geometry.setDrawRange(0, quantos[0]))
   malha.onBeforeRender = (r, cena, camera) => usar(camera.userData.espelho ? REFLEXO : QUADRO)
   malha.onBeforeShadow = () => usar(SOMBRA)
   malha.geometry.setDrawRange(0, 0)
-  const enviar = (quanto) => { indice.clearUpdateRanges(); indice.addUpdateRange(0, quanto); indice.needsUpdate = true }
+  function juntar(passe, lista) {
+    const em = passe * cabe + quantos[passe]
+    indice.array.set(lista, em)
+    indice.addUpdateRange(em, lista.length)
+    indice.needsUpdate = true
+    quantos[passe] += lista.length
+  }
 
   // Adds the triangles of one piece that face one pass to the list of its square.
   function virar(p, passe) {
@@ -70,36 +77,33 @@ export function criarMalhaEmPe(malha, dados, solidos) {
     for (let k = 0; k < idx.length; k += 3) if (faces[k] * x + faces[k + 1] * y + faces[k + 2] * z > -0.01) { lista[n++] = idx[k]; lista[n++] = idx[k + 1]; lista[n++] = idx[k + 2] }
     q.n[passe] = n
   }
-  function montar() {
-    let n = 0
-    for (const passe of PASSES) {
-      const inicio = n
-      for (const q of quadrados.values()) if (q.bits & (1 << passe) && q.n[passe]) { indice.array.set(q.listas[passe].subarray(0, q.n[passe]), n); n += q.n[passe] }
-      faixas[passe] = [inicio, n - inicio]
-    }
-    enviar(n)
+  function montar(passe) {
+    quantos[passe] = 0
+    for (const q of quadrados.values()) if (q.bits & (1 << passe) && q.n[passe]) juntar(passe, q.listas[passe].subarray(0, q.n[passe]))
   }
   return {
     nascer(i) {
       const p = pecas[i]
       if (!p || nascidas[i]) return
       nascidas[i] = 1
-      mudou = true
-      if (recortando) { for (const passe of PASSES) virar(p, passe); return }
-      indice.array.set(p.idx, total)
-      total += p.idx.length
-      faixas.forEach((f) => (f[1] = total))
-      enviar(total)
+      if (!recortando) return juntar(0, p.idx)
+      const q = p.quadrado
+      for (const passe of PASSES) {
+        const de = q.n[passe]
+        virar(p, passe)
+        if (q.bits & (1 << passe) && q.n[passe] > de) juntar(passe, q.listas[passe].subarray(de, q.n[passe]))
+      }
     },
     esquecer() {
       nascidas.fill(0)
       for (const q of quadrados.values()) q.n.fill(0)
-      total = 0; mudou = true
-      faixas.forEach((f) => (f[0] = f[1] = 0))
+      quantos.fill(0)
+      mudou = true
     },
     recortar(recorte) {
       if (!recortando) {
         recortando = true
+        mudou = true
         // Each piece goes to its square, apart from those of the square that the river cannot mirror.
         for (const p of pecas) if (p) {
           const x = (p.min[0] + p.max[0]) / 2, z = (p.min[2] + p.max[2]) / 2
@@ -107,23 +111,26 @@ export function criarMalhaEmPe(malha, dados, solidos) {
           for (let e = 0; e < 3; e++) { q.min[e] = Math.min(q.min[e], p.min[e]); q.max[e] = Math.max(q.max[e], p.max[e]) }
           q.pecas.push(p)
         }
-        for (const q of quadrados.values()) { const cabe = q.pecas.reduce((s, p) => s + p.idx.length, 0); q.listas = PASSES.map(() => new Uint32Array(cabe)) }
+        for (const q of quadrados.values()) { const n = q.pecas.reduce((s, p) => s + p.idx.length, 0); q.listas = PASSES.map(() => new Uint32Array(n)) }
       }
-      let chave = ''
+      if (!recorte.mudou && !mudou) return
       for (const q of quadrados.values()) {
         const x = (q.min[0] + q.max[0]) / 2, y = (q.min[1] + q.max[1]) / 2, z = (q.min[2] + q.max[2]) / 2
         q.bits = recorte.passes(x, y, z, Math.hypot(q.max[0] - x, q.max[1] - y, q.max[2] - z) + VOO, q.max[1] + VOO, q.molha)
-        chave += q.bits
       }
-      // A pass that turned sorts its faces again; the others only take the pieces born since.
+      // A pass is put together again when it turned, when the squares it sees changed, or after starting over.
       for (const passe of PASSES) {
+        let refazer = mudou, chave = ''
+        for (const q of quadrados.values()) chave += (q.bits >> passe) & 1
         const olho = recorte.olho(passe)
-        if (vistas[passe].every((v, e) => Math.abs(v - olho[e]) < 0.004)) continue
-        vistas[passe] = [...olho]
-        mudou = true
-        for (const q of quadrados.values()) { q.n[passe] = 0; for (const p of q.pecas) if (nascidas[p.i]) virar(p, passe) }
+        if (mudou || vistas[passe].some((v, e) => Math.abs(v - olho[e]) >= 0.004)) {
+          vistas[passe] = [...olho]
+          for (const q of quadrados.values()) { q.n[passe] = 0; for (const p of q.pecas) if (nascidas[p.i]) virar(p, passe) }
+          refazer = true
+        }
+        if (refazer || chave !== quais[passe]) { quais[passe] = chave; montar(passe) }
       }
-      if (mudou || chave !== antes) { mudou = false; antes = chave; montar() }
+      mudou = false
     },
   }
 }
