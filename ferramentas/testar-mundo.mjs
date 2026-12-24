@@ -44,15 +44,12 @@ const CENAS = {
     conferir('tocar numa casa diz por que ela está ali', 'nome e 3 motivos, um deles a pedra das paredes', JSON.stringify(b), b?.length === 4 && b.some((t) => t.startsWith('As paredes são de')))
     await p.screenshot({ path: raiz + 'fotos/mundo-resposta.png' })
     await p.click('#fechar'); conferir('o X fecha a resposta', null, (await ler()).cartao)
-    // Whoever walks may have moved on by the time the click lands on a busy machine: then try again, as anybody would.
-    let g = null
-    for (let vez = 0; vez < 5 && g?.length !== 2; vez++) {
-      await p.keyboard.press('Escape')
-      const gente = await p.waitForFunction(() => { const f = [Math.sin(mundo.vista.giro), Math.cos(mundo.vista.giro)], b = mundo.gente().find((g) => g.andando && ![...mundo.obras.values()].some((o) => { const x = o.x - g.x, z = o.z - g.z, frente = x * f[0] + z * f[1]; return frente > -1 && frente < 16 && Math.abs(x * f[1] - z * f[0]) < o.raio })); return b && [b.x, b.y + 0.8, b.z, b.faz] }, null, { timeout: 40000 }).then((h) => h.jsonValue())
-      const [gx, gy] = await naTela(p, ...gente.slice(0, 3)); await p.mouse.click(gx, gy); await espera(500)
-      g = (await ler()).cartao
-    }
+    // Somebody walking in sight: the page also moves those just past the edge of the screen, or under a button, where no finger reaches.
+    const gente = await p.waitForFunction(() => { const naTela = (g) => { const q = mundo.camera.position.clone().set(g.x, g.y + 0.8, g.z).project(mundo.camera); return document.elementFromPoint((q.x * 0.5 + 0.5) * innerWidth, (0.5 - q.y * 0.5) * innerHeight)?.id === 'cena' }, f = [Math.sin(mundo.vista.giro), Math.cos(mundo.vista.giro)], b = mundo.gente().find((g) => g.andando && naTela(g) && ![...mundo.obras.values()].some((o) => { const x = o.x - g.x, z = o.z - g.z, frente = x * f[0] + z * f[1]; return frente > -1 && frente < 16 && Math.abs(x * f[1] - z * f[0]) < o.raio })); return b && [b.x, b.y + 0.8, b.z, b.faz] }, null, { timeout: 40000 }).then((h) => h.jsonValue())
+    const [gx, gy] = await naTela(p, ...gente.slice(0, 3)); await p.mouse.click(gx, gy); await espera(500)
+    const g = (await ler()).cartao
     conferir('tocar num morador diz o que ele faz agora e por quê', 'nome e uma frase', JSON.stringify(g), !!g && g.length === 2 && g[1].split(' ').length > 2)
+    await p.screenshot({ path: raiz + 'fotos/mundo-morador.png' })
     await p.keyboard.press('Escape'); conferir('Esc fecha a resposta', null, (await ler()).cartao)
     // The layers tell the story from bare land to plants.
     const vistos = []
