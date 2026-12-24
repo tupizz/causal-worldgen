@@ -269,10 +269,11 @@ export function criarMundoDePecas(pecas, uni) {
     },
     // Enough points to frame the whole village from any side.
     pontos() {
-      const r = [], pos = alvos.get(null)?.pos ?? [], passo = Math.max(9, Math.ceil(pos.length / 3 / 24000) * 9)
-      for (let i = 0; i < pos.length; i += passo) r.push(pos[i], pos[i + 1], pos[i + 2])
+      // Sampled corner by corner of the triangles, not of the vertices they share, so the frame does not depend on the sharing.
+      const r = [], fixo = alvos.get(null), cantos = fixo?.idx.length ?? 0, passo = Math.max(3, Math.ceil(cantos / 24000) * 3)
+      for (let c = 0; c < cantos; c += passo) { const v = fixo.idx[c] * 3; r.push(fixo.pos[v], fixo.pos[v + 1], fixo.pos[v + 2]) }
       for (const p of plantas) { const [, , alto] = ESPECIES[p.sp]; r.push(p.x, 0, p.z, p.x, (p.y ?? 0) + alto * p.k, p.z) }
-      for (const { gira, m } of rodas) { const q = m.geometry.attributes.position.array; for (let i = 0; i < q.length; i += 90) r.push(q[i] + gira.centro[0], q[i + 1] + gira.centro[1], q[i + 2] + gira.centro[2]) }
+      for (const { gira, m } of rodas) { const q = m.geometry.attributes.position.array, idx = m.geometry.index.array; for (let c = 0; c < idx.length; c += 30) { const v = idx[c] * 3; r.push(q[v] + gira.centro[0], q[v + 1] + gira.centro[1], q[v + 2] + gira.centro[2]) } }
       return r
     },
     folhagem: floresta.folhagem,
