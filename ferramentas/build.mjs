@@ -1,7 +1,9 @@
 // Bundles each page into one HTML file that opens with a double click.
 import { build } from 'esbuild'
 import { readFileSync, writeFileSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { resolve } from 'node:path'
+import { gzipSync } from 'node:zlib'
 const raiz = new URL('..', import.meta.url).pathname
 const paginas = [
   { entrada: 'cena/torres.js', molde: 'cena/pagina.html', saida: 'torres-em-ruinas.html', titulo: 'Torres em ruínas', botoes: [['pausa', 'Pausar'], ['nova', 'Nova torre'], ['ritmo', 'Ritmo do vídeo']] },
@@ -25,6 +27,15 @@ await Promise.all(paginas.filter((p) => !so.length || so.includes(p.saida)).map(
   const comum = { bundle: true, minify: true, charset: 'utf8', target: 'es2022', write: false }, seguro = (t) => t.replaceAll('</script', '<\\/script').replace(/\n\s+/g, '\n') // the only line breaks left are inside shader strings
   const { motor, plugins } = oficina ? await separar(raiz + oficina, raiz + entrada, comum) : { motor: '', plugins: [] }
   const r = await build({ ...comum, entryPoints: [raiz + entrada], format: 'esm', plugins }), codigo = seguro(r.outputFiles[0].text)
-  writeFileSync(raiz + saida, readFileSync(raiz + molde, 'utf8').replace('/*TITULO*/', titulo).replace('/*BOTOES*/', botoes.map(([id, t]) => `<button id="${id}">${t}</button>`).join('')).replace('/*MOTOR*/', () => seguro(motor)).replace('/*CODIGO*/', () => codigo))
-  console.log(saida, Math.round((codigo.length + motor.length) / 1024) + ' KB')
+  // A published page must not carry where it was built.
+  if ((motor + codigo).includes(homedir())) throw new Error(`${saida} carrega o caminho desta máquina`)
+  let pagina = readFileSync(raiz + molde, 'utf8').replace('/*TITULO*/', titulo).replace('/*BOTOES*/', botoes.map(([id, t]) => `<button id="${id}">${t}</button>`).join(''))
+  if (oficina) {
+    // The endless world outgrew what the publisher takes, so its code travels compressed and the page unpacks itself.
+    const pacote = gzipSync(JSON.stringify([['motor', 'text/javascript', seguro(motor)], ['codigo', 'module', codigo]]), { level: 9 }).toString('base64')
+    const abrir = (await build({ ...comum, entryPoints: [raiz + 'ferramentas/abrir-pacote.js'], format: 'iife' })).outputFiles[0].text
+    pagina = pagina.replace('/*PACOTE*/', pacote).replace('/*ABRIR*/', () => seguro(abrir))
+  } else pagina = pagina.replace('/*CODIGO*/', () => codigo)
+  writeFileSync(raiz + saida, pagina)
+  console.log(saida, Math.round(Buffer.byteLength(pagina) / 1024) + ' KB')
 }))

@@ -136,8 +136,10 @@ const CENAS = {
     conferir('a roda afasta até a vista de longe', 'mais de 100 m', a.alt.toFixed(0), a.alt > 100)
     conferir('de longe cada construção tem o seu retrato', `${b.vistas} de ${b.vistas}`, `${b.retratos} de ${b.vistas}`, b.vistas > 20 && b.retratos === b.vistas && b.inteiras === 0)
     // While the camera turns the portraits are of the wrong side, so the buildings themselves have to be there.
-    await p.click('#direita'); await espera(120); const c = await casas(); await nitida(); const d = await casas()
-    conferir('ao girar, aparecem as construções de verdade', c.vistas, c.inteiras, c.inteiras === c.vistas && c.vistas > 0); conferir('e depois os retratos do novo lado', d.vistas, d.retratos, d.retratos === d.vistas)
+    // Every frame of the turn is looked at: one moment picked by the clock can miss it on a busy machine.
+    await p.evaluate(() => { const de = mundo.vista.giro, q = (window.quadros = []), olhar = () => { const g = mundo.vista.giro, l = [...mundo.obras.values()].filter((o) => o.vista && o.malha); if (Math.abs(g - de) > 0.1 && Math.abs(g - mundo.alvo.giro) > 0.1) q.push([l.length, l.filter((o) => o.malha.grupo.visible && !o.com).length]); window.quadros === q && requestAnimationFrame(olhar) }; requestAnimationFrame(olhar) })
+    await p.click('#direita'); await nitida(); const d = await casas(), c = await p.evaluate(() => { const q = window.quadros; window.quadros = null; return q }), certos = c.filter(([v, i]) => v > 0 && i === v).length
+    conferir('ao girar, aparecem as construções de verdade', 'em todos os quadros do giro', `${certos} de ${c.length} quadros`, c.length > 0 && certos === c.length); conferir('e depois os retratos do novo lado', d.vistas, d.retratos, d.retratos === d.vistas)
     await p.click('#camadas button:has-text("Estradas")'); await espera(1800); const e = await casas(); await p.click('#camadas button:has-text("Plantas")'); await espera(2600); await nitida(); const g = await casas()
     conferir('a camada das estradas não mostra casas, a das plantas sim', '0 e todas', `${e.retratos + e.inteiras} e ${g.retratos} de ${g.vistas}`, e.retratos + e.inteiras === 0 && g.retratos === g.vistas && g.vistas > 0)
     // Many villages one after the other fill the album more than once.
