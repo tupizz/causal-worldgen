@@ -41,7 +41,7 @@ const ar = criarAr(uni), matChao = materialDoTerreno(uni), matAgua = materialDaA
 const contorno = new Line2(new LineGeometry(), new LineMaterial({ color: 0xf2a81d, linewidth: 2.5, depthTest: false, transparent: true })); contorno.renderOrder = 9; contorno.visible = false; contorno.frustumCulled = false; cena.add(contorno)
 const bonecos = criarBonecos(uni), fumaca = criarFumaca(uni); cena.add(bonecos.grupo, fumaca.malha)
 const retratos = criarRetratos(renderer, uni, { pequeno, semAr: ar.semAr }); cena.add(retratos.malha)
-const moradores = criarMoradores({ vestir }), canteiros = criarCanteiros({ cena, matPredio, uni })
+const moradores = criarMoradores(), canteiros = criarCanteiros({ cena, matPredio, uni })
 for (const m of new Set(bonecos.grupo.children.map((o) => o.material))) comNevoa(m, uni)
 
 // --- which world ---
