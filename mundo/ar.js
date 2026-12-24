@@ -2,6 +2,7 @@
 // Both are nothing from near and grow as the camera rises. Needs the noise of `cena/glsl.js`.
 import * as THREE from 'three'
 import { SOL } from '../cena/luz.js'
+import { COR_DO_AR } from '../cena/dia.js'
 
 // The layer of clouds, high above any hill, and how far along the ground the sun throws their shadows.
 export const NUVENS = { base: 72, topo: 104 }
@@ -31,7 +32,7 @@ export const AR = /* glsl */ `
   vec3 comAr(vec3 cor, vec3 p) {
     if (uAr.y <= 0.0) return cor;
     float fundo = dot(uMira.xy - p.xz, uMira.zw) / (uAr.z * 1.75), v = smoothstep(-0.35, 1.25, fundo + (ru(vec3(p.xz * 0.012, 31.0)) - 0.5) * 0.35 - p.y * 0.006);
-    return mix(cor, vec3(0.58, 0.72, 0.84), uAr.y * v);
+    return mix(cor, ${COR_DO_AR}, uAr.y * v);
   }
 `
 export function criarAr(uni) {

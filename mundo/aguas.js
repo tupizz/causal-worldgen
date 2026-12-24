@@ -1,6 +1,7 @@
 // Rivers, lakes and sea: light blue, clear over the shallows, running where the engine says the current goes.
 // Foam only where something makes it: the bank of fast water, a fall, whatever stands in the current, waves on a beach.
 import * as THREE from 'three'
+import { LUZ } from '../cena/dia.js'
 import { RUIDO } from '../cena/glsl.js'
 import { AR, ALTURA_NUVEM } from './ar.js'
 import { gradeDaTerra } from './terreno.js'
@@ -79,7 +80,7 @@ export function materialDaAgua(uni) {
       }
       float bolha = smoothstep(0.25, 0.75, b * 0.45 + c * 0.55), branca = smoothstep(0.55, 0.90, espuma * 0.55 + bolha * 0.65 - 0.06) * smoothstep(0.03, 0.3, espuma);
       cor = mix(cor, vec3(0.93, 0.97, 0.98), branca * 0.9);
-      cor *= mix(vec3(0.52, 0.60, 0.70), vec3(1.0), sombra); cor = comAr(cor, vMundo);
+      cor *= ${LUZ} * mix(vec3(0.52, 0.60, 0.70), vec3(1.0), sombra); cor = comAr(cor, vMundo);
       cobre = max(cobre, max(branca * 0.92, brilho * 0.8));
       gl_FragColor = vec4(cor, cobre * smoothstep(-0.02, 0.07, vProf) * uAguas);`)
   }

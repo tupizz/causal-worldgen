@@ -1,6 +1,6 @@
 // Draws the land: one shared grid per square, coloured by what the engine knows about each point (climate, rock, road, field, shore).
 import * as THREE from 'three'
-import { NA_SOMBRA } from '../cena/dia.js'
+import { NA_SOMBRA, LUZ, ACESA } from '../cena/dia.js'
 import { RUIDO } from '../cena/glsl.js'
 import { MATERIAS } from '../cena/solo.js'
 import { N, DIST } from './oficina.js'
@@ -156,7 +156,10 @@ export function materialDoTerreno(uni) {
       if (uClima > 0.0) { float q = floor(umido * 14.0) / 14.0; vec3 m = mix(mix(vec3(0.86, 0.66, 0.36), vec3(0.80, 0.82, 0.52), smoothstep(0.12, 0.45, q)), mix(vec3(0.38, 0.66, 0.44), vec3(0.13, 0.44, 0.52), smoothstep(0.6, 0.95, q)), smoothstep(0.42, 0.66, q)); cor = mix(cor, m, uClima * step(0.0, agua) * step(0.0, y)); }
 
       float bate = clamp(dot(n, uSol) / uSol.y, 0.0, 1.32), sol = getShadowMask() * nuvem(p - uSol.xz / uSol.y * y), ab = mix(0.62, 1.0, smoothstep(-0.15, 0.85, lote)) * (1.0 - 0.28 * sombra * (1.0 - uRelevo) * (1.0 - uClima));
-      cor *= mix(${NA_SOMBRA}, vec3(1.0), sol * bate) * ab;
+      vec3 base = cor;
+      cor *= ${LUZ} * mix(${NA_SOMBRA}, vec3(1.0), sol * bate) * ab;
+      // What the windows and the open doors throw on the ground around a house.
+      cor += base * vec3(1.0, 0.56, 0.22) * ${ACESA} * 0.85 * pow(smoothstep(4.2, 0.0, lote), 2.0) * (0.55 + 0.9 * m2);
       // Water standing in the hollows of the mud gives back a little of the sky.
       cor = mix(cor, vec3(0.50, 0.62, 0.72), clamp(molha, 0.0, 1.0) * 0.32 * (1.0 - l));
       gl_FragColor = vec4(comAr(cor, vMundo), 1.0);`)

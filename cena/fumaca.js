@@ -1,5 +1,6 @@
 // Chimney smoke: soft puffs that always face the camera, moved entirely by the graphics card.
 import * as THREE from 'three'
+import { LUZ } from './dia.js'
 import { RUIDO } from './glsl.js'
 
 const TUFOS = 14
@@ -25,7 +26,7 @@ export function criarFumaca(uni) {
         float d = length(vUv), n = ru(vec3(vUv * 1.7 + vSemente, uTempo * 0.35)) * 0.65 + ru(vec3(vUv * 4.1 - vSemente, uTempo * 0.5)) * 0.35;
         float a = smoothstep(1.0, 0.1, d + (n - 0.5) * 0.9) * vForca * mix(0.42, 0.55, vTom);
         if (a < 0.004) discard;
-        gl_FragColor = vec4(mix(vec3(0.80, 0.81, 0.82), vec3(0.42, 0.42, 0.44), vTom) * (0.86 + 0.28 * vUv.y * 0.5 + 0.14 * n), a);
+        gl_FragColor = vec4(${LUZ} * mix(vec3(0.80, 0.81, 0.82), vec3(0.42, 0.42, 0.44), vTom) * (0.86 + 0.28 * vUv.y * 0.5 + 0.14 * n), a);
         #include <colorspace_fragment>
       }`,
   })

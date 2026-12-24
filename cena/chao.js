@@ -4,7 +4,7 @@ import { criarSorteio } from '../gerador/base.js'
 import { RUIDO, OCUPA } from './glsl.js'
 import { texturaDoChao, LADRILHO } from './texturas.js'
 import { FUNDO, SOL } from './luz.js'
-import { NA_SOMBRA } from './dia.js'
+import { NA_SOMBRA, LUZ } from './dia.js'
 
 const N = 384, LADO = 46
 // What grows or lies at a point. `terra` holds worn earth, awake grass, wet soil and fallen leaves, painted by the plan of the village.
@@ -72,7 +72,7 @@ export function criarChao(uni, { leve = false } = {}) {
       cor = mix(cor, vec3(dot(cor, vec3(0.3, 0.6, 0.1))) * 0.35 + uFundo * 0.62, uCinza);
       cor = mix(uFundo, cor, fica * (1.0 - uCinza * 0.55));
       float bate = clamp(dot(n, uSol) / uSol.y, 0.0, 1.45), luz = getShadowMask() * bate, ab = aberto(vMundo + vec3(0.0, 0.02, 0.0), vec3(0.0, 1.0, 0.0));
-      cor *= mix(${NA_SOMBRA}, vec3(1.0), luz) * mix(1.0, ab, 0.62);
+      cor *= ${LUZ} * mix(${NA_SOMBRA}, vec3(1.0), luz) * mix(1.0, ab, 0.62);
       gl_FragColor = vec4(cor, 1.0);`)
   }
   const malha = new THREE.Mesh(new THREE.BufferGeometry(), mat)
@@ -96,7 +96,7 @@ export function criarChao(uni, { leve = false } = {}) {
         vec3 transformed = onde.xyz + vec3(l.x * c + l.z * g + vento, l.y, -l.x * g + l.z * c + vento * 0.5);
         vCorRelva = relva(q, a, b) * mix(0.55, 1.5, position.y) * (0.86 + 0.28 * jeito.y); vCorRelva = mix(vCorRelva, vec3(0.80, 0.72, 0.42), step(0.93, jeito.y) * position.y * 0.7);
         vCorRelva = mix(vCorRelva, uFundo * (0.72 + 0.2 * position.y), uCinza * 0.7);`)
-    s.fragmentShader = 'varying vec3 vCorRelva;\n' + s.fragmentShader.replace(/gl_FragColor = [^;]+;/, `gl_FragColor = vec4(vCorRelva * mix(${NA_SOMBRA}, vec3(1.0), getShadowMask()), 1.0);`)
+    s.fragmentShader = 'varying vec3 vCorRelva;\n' + s.fragmentShader.replace(/gl_FragColor = [^;]+;/, `gl_FragColor = vec4(vCorRelva * ${LUZ} * mix(${NA_SOMBRA}, vec3(1.0), getShadowMask()), 1.0);`)
   }
   const relva = new THREE.Mesh(new THREE.InstancedBufferGeometry(), matRelva)
   relva.receiveShadow = true

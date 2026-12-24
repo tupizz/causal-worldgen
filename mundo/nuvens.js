@@ -2,6 +2,7 @@
 // Nothing of them near the ground; they gather as the camera rises. Their shape is the one in `ar.js`, so their shadows are theirs.
 import * as THREE from 'three'
 import { RUIDO } from '../cena/glsl.js'
+import { LUZ_NUVEM } from '../cena/dia.js'
 import { AR, NUVENS, ALTURA_NUVEM } from './ar.js'
 
 const cheia = () => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); return g }
@@ -65,7 +66,7 @@ export function criarNuvens(renderer, uni, { pequeno }) {
           soma += resto * tapa * cor; resto *= 1.0 - tapa;
           if (resto < 0.03) break;
         }
-        gl_FragColor = vec4(soma, 1.0 - resto) * uForca;
+        gl_FragColor = vec4(soma * ${LUZ_NUVEM}, 1.0 - resto) * uForca;
       }`,
   })
   volume.customProgramCacheKey = () => 'mundo-nuvem-volume'
