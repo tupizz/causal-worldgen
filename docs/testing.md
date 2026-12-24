@@ -58,19 +58,6 @@ The world test also takes `dia` (one whole day: opens by day, no jump in the lig
 `testar-gente.mjs` takes one group by name: `variedade`, `caras`, `piso`, `olhar`, `obra`, `pano`, `andar`, `gestos` or `ladeira`.
 The game and village tests take `uso` and `fluidez`, the game test also `toque`, and `PAGINA=/path/old.html node ferramentas/testar-jogo.mjs` runs the same steps against another version.
 
-## Known failures
-
-`npm run test:browser` ends in an error today, because three cloth checks in `testar-gente.mjs` fail.
-They concern how residents are drawn, and nobody is working on them for now.
-
-| Check | Measured | Limit | Worst pose |
-| --- | --- | --- | --- |
-| How much an edge of cloth stretches, far from the origin | 12.3 cm | 8 cm | mason sitting |
-| Corners of the apron that end up inside the skirt | 10% | 2% | mason sitting |
-| Covered corners of leg, knee or boot that show outside the skirt | 3% | 2% | farmer carrying stone |
-
-`testar-gente.mjs` runs last, so the other browser suites have already run by then.
-
 ## Pictures and videos
 
 Videos need `ffmpeg`.
