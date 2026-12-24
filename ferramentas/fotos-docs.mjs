@@ -58,7 +58,7 @@ async function filme(p, nome, total, passo, { fps = 10, largura = 720, cores = 1
 // --- the endless world ---
 const cheio = (p) => p.waitForFunction(() => window.mundo.cheio(), null, { timeout: 300000, polling: 500 })
 async function mundo(opcoes = {}, semente = 7) {
-  const p = await abrir('mundo.html', '', { hash: `#m=${semente}`, ...opcoes })
+  const p = await abrir('mundo.html', 'hora=11', { hash: `#m=${semente}`, ...opcoes })
   await cheio(p)
   return p
 }

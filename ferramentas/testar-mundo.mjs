@@ -1,5 +1,5 @@
 // Uses the endless world the way a person does and prints expected vs. actual for each step.
-//   node ferramentas/testar-mundo.mjs [obra] [semGuardar] [uso] [passeio] [telefone] [deitado] [faixa] [longe] [sozinho] [chao] [agua] [nuvens] [construtor] [fluidez] [desempenho]
+//   node ferramentas/testar-mundo.mjs [obra] [semGuardar] [dia] [uso] [passeio] [telefone] [deitado] [faixa] [longe] [sozinho] [chao] [agua] [nuvens] [construtor] [fluidez] [desempenho]
 import { RUMO_DO_SOL } from '../cena/sol.js'
 import { mkdirSync } from 'node:fs'
 import { criarEngine } from '../engine/engine.js'
@@ -12,11 +12,12 @@ const { navegador } = await abrir({ arquivo: 'mundo.html' })
 let falhas = 0
 const feitas = {}
 const espera = (ms) => new Promise((r) => setTimeout(r, ms))
-async function abrirPagina(quem, busca = '', opcoes = {}) {
+// The light is held at eleven in the morning, or a picture would depend on how long the machine took. `passa` lets the day go by.
+async function abrirPagina(quem, busca = '', { passa = false, ...opcoes } = {}) {
   const linhas = (feitas[quem] = []), ctx = await navegador.newContext({ viewport: { width: 1280, height: 800 }, ...opcoes }), p = await ctx.newPage(), erros = []
   p.on('console', (m) => ['error', 'warning'].includes(m.type()) && erros.push(m.text())); p.on('pageerror', (e) => erros.push(String(e)))
   const pronta = () => p.waitForFunction(() => window.mundo?.cheio(), null, { timeout: 60000 }), t0 = Date.now()
-  await p.goto(`file://${raiz}mundo.html${busca}`); await p.waitForSelector('html[data-pronto]', { timeout: 60000 })
+  await p.goto(`file://${raiz}mundo.html${passa ? '' : busca.startsWith('?') ? '?hora=11&' : '?hora=11'}${passa ? busca : busca.replace('?', '')}`); await p.waitForSelector('html[data-pronto]', { timeout: 60000 })
   const conferir = (o, esperado, obtido, ok = esperado === obtido) => { if (!ok) falhas++; linhas.push(`${ok ? 'ok   ' : 'FALHA'} ${quem}: ${o} | esperado: ${esperado} | obtido: ${obtido}`) }
   const ler = () => p.evaluate(() => ({ x: mundo.vista.x, z: mundo.vista.z, alt: mundo.vista.alt, giro: mundo.vista.giro, semente: mundo.mundo.semente, ajustes: { ...mundo.mundo.ajustes }, ped: mundo.pedacos.size, geo: mundo.renderer.info.memory.geometries, cartao: cartao.hidden ? null : [cartao.querySelector('h2').textContent, ...[...cartao.querySelectorAll('li')].map((l) => l.textContent)], hash: location.hash, nomes: [...document.querySelectorAll('.nome.on')].map((n) => n.textContent) }))
   // Share of the screen still showing the empty background.
@@ -155,7 +156,7 @@ const CENAS = {
   },
   // A whole house, from the empty lot to the family inside, as someone watching it would see it.
   async obra() {
-    const { p, conferir, ler, pronta, parada, fim } = await abrirPagina('obra', '#m=1')
+    const { p, conferir, ler, pronta, parada, fim } = await abrirPagina('obra', '#m=1', { passa: true })
     const espiar = () => p.waitForFunction(() => mundo.canteiros.sitios.size > 0 && mundo.gente().length > 0, null, { timeout: 60000 })
     await espiar(); await espera(1000)
     const primeira = () => p.evaluate(() => { const s = [...mundo.canteiros.sitios.values()][0].obra; return { t0: s.t0, t1: s.t1, x: s.lote.x, y: s.lote.y, z: s.lote.z, etapas: s.etapas } })
@@ -207,9 +208,41 @@ const CENAS = {
     conferir('outro mundo começa a própria obra do começo', 'menos de 260 s', `${outroMundo.toFixed(0)} s`, outroMundo < 260)
     await fim()
   },
+  // The day goes by on its own: it opens by day, turns without a jump, and at night the water is blue and some windows are lit.
+  async dia() {
+    const { p, conferir, pronta, parada, fim } = await abrirPagina('dia', '#m=7', { passa: true, viewport: { width: 1000, height: 700 } })
+    const hora = () => p.evaluate(() => mundo.hora), agora = () => p.evaluate(() => mundo.relogio.agora)
+    conferir('a primeira visita abre de dia', 'entre 10h e 12h', (await hora()).toFixed(1), (await hora()) > 10 && (await hora()) < 12)
+    const h0 = await hora(); await espera(7000); conferir('o dia passa sozinho', 'a hora andou', `${h0.toFixed(2)} -> ${(await hora()).toFixed(2)}`, (await hora()) > h0)
+    for (const t of [560, 700, 1300]) {
+      await p.evaluate((t) => mundo.relogio.por(t), t); await espera(200); const noite = await hora(); await p.reload(); await p.waitForSelector('html[data-pronto]', { timeout: 60000 })
+      const h = await hora(), a = await agora(); conferir(`deixada às ${noite.toFixed(1)}h, volta a abrir de dia sem desfazer nada`, 'entre 7h30 e 17h30, relógio não volta', `${h.toFixed(1)}h, ${t} -> ${a.toFixed(0)} s`, h >= 7.5 && h <= 17.5 && a >= t)
+    }
+    // One whole day on the same view. The seconds of each hour come from asking the page itself.
+    await p.evaluate(() => mundo.ver(-307, -168, 24)); await parada(); await pronta(); await espera(1500)
+    const v = criarEngine({ semente: 7 }).vilas(-307, -168, 60)[0].agua, rio = await naTela(p, v.x, v.nivel, v.z)
+    const ponto = async (t) => { await p.evaluate((t) => { mundo.relogio.por(t) }, t); await espera(230); const b = (await p.screenshot({ clip: { x: 0, y: 60, width: 1000, height: 570 } })).toString('base64'); return p.evaluate(async ([b, rx, ry]) => {
+      const i = new Image(); i.src = 'data:image/png;base64,' + b; await i.decode(); const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }); c.width = 1000; c.height = 570; g.drawImage(i, 0, 0); const d = g.getImageData(0, 0, 1000, 570).data
+      let luz = 0, acesa = 0; for (let k = 0; k < d.length; k += 4) { luz += d[k] * 0.3 + d[k + 1] * 0.59 + d[k + 2] * 0.11; if (d[k] > 215 && d[k + 1] > 150 && d[k + 2] < d[k] * 0.62) acesa++ }
+      const q = g.getImageData(rx - 6, ry - 66, 13, 13).data, rio = [0, 1, 2].map((k) => q.reduce((s, v, i) => s + (i % 4 === k ? v : 0), 0) / 169)
+      return { hora: mundo.hora, luz: luz / (d.length / 4), acesa, rio }
+    }, [b, ...rio]) }
+    // Close together while the light turns, further apart when it stands still.
+    const dia = []; for (let t = 1440, h = 0; t < 2160; t += (h > 4 && h < 7) || (h > 17.8 && h < 21.2) ? 3 : 18) { dia.push(await ponto(t)); h = dia.at(-1).hora }
+    const perto = (h) => dia.toSorted((a, b) => Math.abs(a.hora - h) - Math.abs(b.hora - h))[0], saltos = dia.slice(1).map((v, i) => Math.abs(v.luz - dia[i].luz)), maior = Math.max(...saltos), onde = dia[saltos.indexOf(maior) + 1].hora
+    conferir('a luz muda sem salto', 'menos de 6% da claridade do dia de uma foto a outra', `${((100 * maior) / perto(11).luz).toFixed(1)}%, às ${onde.toFixed(1)}h`, maior < perto(11).luz * 0.06)
+    conferir('a noite é mais escura que o dia', 'entre 25% e 70% da claridade', `${((100 * perto(23).luz) / perto(11).luz).toFixed(0)}%`, perto(23).luz > perto(11).luz * 0.25 && perto(23).luz < perto(11).luz * 0.7)
+    // Panes are asked of the picture itself, on the pictures of the night only: by day the straw is as yellow.
+    const [cedo, tarde, fundo] = [20.4, 22.8, 2].map((h) => perto(h).acesa)
+    conferir('as janelas acendem e vão apagando', 'muitas às 20h, menos às 23h, quase nenhuma às 2h', [cedo, tarde, fundo].join(' > '), cedo > 150 && tarde < cedo * 0.8 && fundo < cedo * 0.3)
+    // The river, whose middle the engine knows: blue leads the other two colours at every hour.
+    const cores = [6.5, 11, 18, 20, 23].map((h) => perto(h).rio.map(Math.round))
+    conferir('a água é azul a qualquer hora', 'azul acima do vermelho em 15% ou mais, e do verde', cores.map((c) => c.join(',')).join(' | '), cores.every(([r, g, b]) => b > r * 1.15 && b > g))
+    await fim()
+  },
   // Some viewers refuse storage: the page has to live without it.
   async semGuardar() {
-    const { p, conferir, fim } = await abrirPagina('semGuardar', '#m=1')
+    const { p, conferir, fim } = await abrirPagina('semGuardar', '#m=1', { passa: true })
     await p.addInitScript(() => Object.defineProperty(window, 'localStorage', { get() { throw new Error('recusado') } })); await p.reload(); await p.waitForSelector('html[data-pronto]', { timeout: 60000 })
     await p.waitForFunction(() => mundo.gente().length > 0, null, { timeout: 60000 }); const a = await p.evaluate(() => mundo.relogio.agora); await espera(2000)
     conferir('sem poder guardar, o tempo corre do mesmo jeito', 'relógio anda', (await p.evaluate(() => mundo.relogio.agora) - a).toFixed(1), await p.evaluate(() => mundo.relogio.agora) > a + 1)

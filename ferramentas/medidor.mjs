@@ -153,7 +153,7 @@ export const abrirNavegador = () => chromium.launch({ channel: 'chrome', headles
 const dormir = (ms) => new Promise((r) => setTimeout(r, ms))
 
 // Opens `arquivo` for measuring. `freio` slows the processor of the page that many times.
-export async function abrirMedida(navegador, arquivo, { celular = false, freio = 1, mundo = '#m=2' } = {}) {
+export async function abrirMedida(navegador, arquivo, { celular = false, freio = 1, mundo = '?hora=11#m=2' } = {}) {
   const ctx = await navegador.newContext(celular ? CELULAR : TELA), p = await ctx.newPage(), erros = []
   p.on('pageerror', (e) => erros.push(String(e)))
   await p.addInitScript(espiar)
