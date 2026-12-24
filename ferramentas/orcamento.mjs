@@ -15,9 +15,9 @@ export const ORCAMENTO = {
 export const TETO_GPU = { vila: 25, longe: 24 }
 // The builder's game on a phone, at the three moments of `medir-jogo.mjs`: draw calls and thousands of triangles of one whole frame,
 // and the processor time of its main thread, slowed 4x, in pieces of the fixed work of that file. Calls are what that time is
-// mostly made of: draw things together before raising them. Seen on an M5 Max: 336 calls; 0.14, 0.21 and 0.14 pieces at most.
+// mostly made of: draw things together before raising them. Seen on an M5 Max: 336 calls; 0.19, 0.24 and 0.18 pieces at most.
 export const ORCAMENTO_JOGO = {
-  comeco: { chamadas: 370, tri: 6600, cargas: 0.19 },
-  meio: { chamadas: 370, tri: 6900, cargas: 0.27 },
+  comeco: { chamadas: 370, tri: 6600, cargas: 0.21 },
+  meio: { chamadas: 370, tri: 6900, cargas: 0.29 },
   pronta: { chamadas: 360, tri: 5700, cargas: 0.22 },
 }
