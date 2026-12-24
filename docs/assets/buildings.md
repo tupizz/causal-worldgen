@@ -129,10 +129,10 @@ import { OFICIOS } from './gerador/oficios.js'
 
 const pieces = []
 const work = abrirObra(criarSorteio(12), pieces, { x: 0, z: 0, id: 1, paleta: { ...OFICIOS.padeiro.paleta, telhado: 'telha' } })
-casa(work, { L: 5.2, D: 3.6, andar: 1.8, oficio: OFICIOS.padeiro, anexoEm: 1 })
+casa(work, { L: 5.2, D: 3.6, terreo: 2.15, andar: 1.8, oficio: OFICIOS.padeiro, anexoEm: 1, empenaPedra: false, chamineEm: -1, portaEm: 0.3, sacada: true })
 pieces.sort((a, b) => a.ordem - b.ordem)
 
-console.log(pieces.length, 'pieces') // 553 pieces
+console.log(pieces.length, 'pieces') // 556 pieces
 console.log(pieces.slice(0, 3).map((p) => `${p.tipo} ${p.parte}`)) // the footing goes first
 ```
 
