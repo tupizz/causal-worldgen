@@ -42,8 +42,8 @@ export function vestir(b, sal = 0) {
     pele, rosto: { largo: s.entre(0.88, 1.12), alto: s.entre(0.92, 1.1), queixo: s.entre(0.72, 1.12), bochecha: s.entre(0.92, 1.14) },
     olho: { cor: s.um(OLHOS), sep: s.entre(0.86, 1.16), tam: s.entre(0.85, 1.2) * (crianca ? 1.15 : 1), alto: s.mais(0.008) },
     nariz: { tipo: s.um(['bola', 'reto', 'arrebitado', 'grande', 'largo']), tam: s.entre(0.85, 1.2) * (crianca ? 0.75 : 1) },
-    boca: { larga: s.entre(0.8, 1.25), sorriso: s.entre(-0.35, 1), cheia: s.entre(0.8, 1.3) },
-    sobrancelha: { grossa: s.entre(0.7, 1.5), queda: s.mais(0.3), alta: s.mais(0.007) },
+    boca: { larga: s.entre(0.8, 1.25), sorriso: s.entre(0.1, 1), cheia: s.entre(0.8, 1.3) },
+    sobrancelha: { grossa: s.entre(0.7, 1.3), queda: s.entre(0.02, 0.26), alta: s.entre(0.001, 0.008) },
     orelha: s.entre(0.85, 1.25), sardas: s.chance(crianca ? 0.3 : 0.12), rugas: velho,
     // Hair
     cabelo, penteado: fem ? (velho ? s.um(['coque', 'coque', 'medio', 'tranca']) : s.um(PENTEADOS_F)) : velho && s.chance(0.6) ? 'calvo' : !crianca && s.chance(0.08) ? 'calvo' : s.um(PENTEADOS_M),

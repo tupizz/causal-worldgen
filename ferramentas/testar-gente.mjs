@@ -55,12 +55,12 @@ if (quer('pano')) {
   await pagina.evaluate(PRONTOS)
   // Every trade, child and elder, in every pose the world puts people in, far from the world's origin as most of the map is.
   const r = await pagina.evaluate((oficios) => {
-    const poses = [{ anda: 1.2 }, { gesto: 'conversar' }, { gesto: 'abaixar' }, { gesto: 'sentar' }, { gesto: 'cavar' }, { gesto: 'misturar' }, { gesto: 'martelar' }, { gesto: 'serrar' }, { gesto: 'colher' }, { gesto: 'varrer' }, { gesto: 'tirar' }, { gesto: 'fiar' }, { carga: 'pedra', anda: 1.2 }, { carga: 'tabua', anda: 1.2 }, { carga: 'balde', anda: 1.2 }, { gesto: 'brincar', anda: 1.3 }, {}]
+    const poses = [{ anda: 1.2 }, { gesto: 'conversar' }, { gesto: 'abaixar' }, { gesto: 'sentar' }, { gesto: 'cavar' }, { gesto: 'misturar' }, { gesto: 'martelar' }, { gesto: 'serrar' }, { gesto: 'colher' }, { gesto: 'varrer' }, { gesto: 'tirar' }, { gesto: 'fiar' }, { carga: 'pedra', anda: 1.2 }, { carga: 'tabua', anda: 1.2 }, { carga: 'balde', anda: 1.2 }, { gesto: 'brincar', anda: 1.3 }, {}, { carga: 'pao', anda: 1.2 }, { carga: 'cesto', anda: 1.2 }, { carga: 'pedra' }]
     const quem = [...oficios.map((oficio, i) => ({ id: 100 + i * 7, oficio, fem: i % 2 === 0 })), ...oficios.map((oficio, i) => ({ id: 900 + i * 13, oficio, fem: i % 2 === 1 })), { id: 41, oficio: 'morador', idade: 'crianca', fem: true }, { id: 42, oficio: 'morador', idade: 'crianca', fem: false }, { id: 43, oficio: 'morador', idade: 'idoso', fem: true }, { id: 44, oficio: 'morador', idade: 'idoso', fem: false }]
     const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], vet = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], esc = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], tam = (a) => Math.hypot(...a)
     // Does the line from p along d meet the triangle within `ate`?
     const fura = (p, d, a, b, c, ate) => { const e1 = sub(b, a), e2 = sub(c, a), h = vet(d, e2), k = esc(e1, h); if (Math.abs(k) < 1e-9) return false; const s = sub(p, a), u = esc(s, h) / k; if (u < 0 || u > 1) return false; const q = vet(s, e1), v = esc(d, q) / k; if (v < 0 || u + v > 1) return false; const t = esc(e2, q) / k; return t > 0.004 && t < ate }
-    const nota = { estica: 0, onde: '', aventais: 0, cantos: 0, dentro: 0, pior: '', medidos: 0 }
+    const nota = { barra: 0, barraBaixa: 0, barraOnde: '', fura: 0, furaOnde: '', pega: 0, pegaOnde: '', estica: 0, onde: '', aventais: 0, cantos: 0, dentro: 0, pior: '', medidos: 0 }
     const longe = [3170, -2410]
     for (let n = 0; n < quem.length; n += 8) {
       const gente = quem.slice(n, n + 8).map((o, i) => fazer({ ...o, ang: 0.7, x: longe[0] + i * 2, z: longe[1] }))
@@ -80,6 +80,34 @@ if (quer('pano')) {
               if (depois - antes > nota.estica) { nota.estica = depois - antes; nota.onde = nome }
             }
             const av = s.partes.avental ?? [], saia = new Set(s.partes.saia ?? [])
+            const sonda = palco.bonecos.sonda(b), J = sonda.juntas
+            if (saia.size) {
+              const ys = [...saia].map((i) => s.antes[i][1]), yb = Math.min(...ys), yc = Math.max(...ys), pano = s.faces.filter((f) => f.every((i) => saia.has(i))).map((f) => f.map((i) => s.depois[i]))
+              // Where the hem of a long skirt hangs when its owner sits.
+              if (pose.gesto === 'sentar' && f > 100 && b.roupa.saia && b.roupa.idade !== 'crianca' && yb <= 0.175) for (const i of saia) if (s.antes[i][1] < yb + 0.025) {
+                const h = s.depois[i][1] - sonda.raiz[1]
+                if (h > nota.barra) { nota.barra = h; nota.barraOnde = nome }
+                nota.barraBaixa = Math.min(nota.barraBaixa, h)
+              }
+              // A leg or a boot outside the cloth that covers it: the way from its own bone to the corner crosses the skirt.
+              const ossos = [['coxaE', 'canelaE'], ['canelaE', 'peE'], ['coxaD', 'canelaD'], ['canelaD', 'peD']].map(([p, q]) => [J[p], J[q]])
+              let fora = 0, cobertos = 0
+              for (const i of s.partes.perna ?? []) {
+                if (s.antes[i][1] < yb + 0.03 || s.antes[i][1] > yc - 0.02) continue
+                cobertos++
+                const p = s.depois[i]
+                let perto = null, d = 9
+                for (const [a, c] of ossos) { const ac = sub(c, a), u = Math.max(0, Math.min(1, esc(sub(p, a), ac) / esc(ac, ac))), q = [a[0] + ac[0] * u, a[1] + ac[1] * u, a[2] + ac[2] * u], l = tam(sub(p, q)); if (l < d) { d = l; perto = q } }
+                const rumo = sub(p, perto).map((v) => v / (d || 1))
+                if (pano.some((t) => fura(perto, rumo, ...t, d - 0.004))) fora++
+              }
+              if (cobertos && fora / cobertos > nota.fura) { nota.fura = fora / cobertos; nota.furaOnde = nome }
+            }
+            // Fists on the edge of what is carried in the arms.
+            if (['pao', 'cesto', 'pedra'].includes(pose.carga) && f > 80) {
+              const carga = s.partes.carga ?? []
+              for (const mao of sonda.maos) { const d = Math.min(...carga.map((i) => tam(sub(s.depois[i], mao)))); if (d > nota.pega) { nota.pega = d; nota.pegaOnde = nome } }
+            }
             if (av.length && saia.size) {
               const pano = s.faces.filter((f) => f.every((i) => saia.has(i))).map((f) => f.map((i) => s.depois[i]))
               let dentro = 0
@@ -99,6 +127,9 @@ if (quer('pano')) {
   }, ['padeiro', 'ferreiro', 'carpinteiro', 'pescador', 'taberneiro', 'oleiro', 'tecela', 'lavrador', 'apicultora', 'pedreiro', 'lenhador', 'morador'])
   conferir('pano em todas as poses, longe da origem: quanto uma aresta cresce', 'até 8 cm', `${cm(r.estica)} (${r.onde}; ${r.medidos} corpos medidos)`, r.medidos > 0 && r.estica <= 0.08)
   conferir('avental por fora da saia: parte dos cantos do avental que fica por dentro', 'até 2%', `${(r.dentro * 100).toFixed(0)}% no pior caso (${r.pior}; ${r.aventais} aventais medidos)`, r.aventais > 0 && r.dentro <= 0.02)
+  conferir('sentada de saia comprida: altura da barra', 'entre -3 e 25 cm do chão', `de ${cm(r.barraBaixa)} a ${cm(r.barra)} (${r.barraOnde})`, r.barra > 0 && r.barra <= 0.25 && r.barraBaixa >= -0.03)
+  conferir('perna, joelho ou bota por fora da saia: parte dos cantos cobertos que aparece', 'até 2%', `${(r.fura * 100).toFixed(0)}% no pior caso (${r.furaOnde})`, r.fura <= 0.02)
+  conferir('pão, cesto e pedra nos braços: mão longe da carga', 'até 5 cm', `${cm(r.pega)} (${r.pegaOnde})`, r.pega > 0 && r.pega <= 0.05)
   conferir('sem erros no console do palco (pano)', '0', `${erros.length}${erros.length ? ': ' + erros[0] : ''}`, !erros.length)
   await navegador.close()
 }

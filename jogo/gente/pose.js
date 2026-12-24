@@ -69,6 +69,9 @@ export function orientar(W, i, pos, eixo, cima, escala = 1) {
   // columns: x = y × z, y = up, z = axis
   por(W, i, pos[0], pos[1], pos[2], -FB[6] * k, -FB[7] * k, -FB[8] * k, FB[3] * k, FB[4] * k, FB[5] * k, FB[0] * k, FB[1] * k, FB[2] * k)
 }
+// Thinner from front to back, leaving width and height.
+export function achatar(W, i, k) { for (let l = 0; l < 3; l++) W[i * 12 + l * 4 + 2] *= k }
+export function alargar(W, i, k) { for (let l = 0; l < 3; l++) W[i * 12 + l * 4] *= k }
 export function encolher(W, i, k) { const o = i * 12; for (let l = 0; l < 3; l++) for (let c = 0; c < 3; c++) W[o + l * 4 + c] *= k }
 
 // Into the texture: each bone against its rest, then turned, scaled and placed in the world (from `origem`).
