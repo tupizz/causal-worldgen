@@ -81,8 +81,8 @@ console.log(`${medidas(one).P.length / 3} bones`)
 for (const level of [0, 1, 2]) console.log(`level ${level}: ${malhaDe(one, level).idx.length / 3} triangles`)
 // the two most alike differ in 4 of 12 things
 // 31 bones
-// level 0: 7380 triangles
-// level 1: 2979 triangles
+// level 0: 7303 triangles
+// level 1: 2973 triangles
 // level 2: 1189 triangles
 ```
 
