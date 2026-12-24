@@ -151,10 +151,10 @@ export const GESTO = {
   quebrar: { obj: 'marreta', banca: 'rocha', duas: 0.1, fn(C, k) { talhar(C, k, 'marreta', 2.3) } },
   serrar: { obj: 'serra', banca: 'cavalete', fn(C, k) {
     const f = k.t * 6.2, a = k.alvo, vai = s1(f)
-    ferrar(C, 'serra', [a[0], a[1] - 0.004, a[2] + vai * 0.08], -0.42); polo(C, 1, 0.8, -0.2, -0.9)
-    k.u = frac(f / TAU); k.contato = Math.abs(vai) < 0.4 // the blade is on the mark in the middle of the stroke
+    ferrar(C, 'serra', [a[0], a[1] - 0.004, a[2] + 0.015 + vai * 0.135], -0.42, -0.3); polo(C, 1, 0.9, -0.1, -0.7)
+    k.u = frac(f / TAU); k.contato = Math.abs(vai) < 0.2 // the blade is on the mark in the middle of the stroke
     mao(C, 0, a[0] - 0.19, a[1] + 0.025, a[2] - 0.02, 0.9, 0, 0.4, 0.1); polo(C, 0, -1, -0.2, -0.3)
-    C[CIN] += 0.24 + vai * 0.045; C[PEI] += 0.08; C[PEI + 1] += vai * 0.13; C[CIN + 1] += vai * 0.05; olhar(k, a)
+    C[CIN] += 0.24 + vai * 0.07; C[PEI] += 0.08; C[PEI + 1] += vai * 0.24; C[CIN + 1] += vai * 0.09; olhar(k, a)
   } },
   tirar: { fn(C, k) {
     const m = k.m, f = k.t * 2.4
@@ -253,8 +253,8 @@ export const GESTO = {
 function talhar(C, k, nome, periodo) {
   const q = bate(k, periodo), a = k.alvo
   // Both hands take the tool back over the head and bring it down with the whole back.
-  ferrar(C, nome, [a[0] + q * 0.05, a[1] + q * 0.74 - 0.006, a[2] - q * q * 0.45 + s1(q * PI) * 0.1], -0.62 + q * 2.45, -0.18 * (1 - q)); segunda(C, 0.1)
-  for (const lado of [0, 1]) polo(C, lado, (lado ? 1 : -1) * 0.9, -0.3 + q * 0.3, -0.4 + q * 0.6)
+  ferrar(C, nome, [a[0] + q * 0.05, a[1] + q * (0.74 + 0.31 * q) - 0.006, a[2] - q * q * 0.34 + s1(q * PI) * 0.1], -0.62 + q * (2.45 + 0.2 * q), -0.18 * (1 - q)); segunda(C, 0.1)
+  for (const lado of [0, 1]) polo(C, lado, (lado ? 1 : -1) * 0.9, -0.3 + q * 0.1, -0.4 + q * 0.6)
   C[CIN] += 0.26 - q * 0.4; C[PEI] += 0.14 - q * 0.26; C[PEL + 1] -= 0.045 * (1 - q); C[PEL + 2] += 0.02 - q * 0.04; C[CAB + 1] = 0; olhar(k, a)
 }
 // The gesture for what the world says somebody is doing.
