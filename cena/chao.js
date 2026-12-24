@@ -2,14 +2,14 @@
 import * as THREE from 'three'
 import { criarSorteio } from '../gerador/base.js'
 import { RUIDO, OCUPA } from './glsl.js'
-import { texturaDoChao, LADRILHO } from './texturas.js'
+import { texturaDoChao, LADRILHO, CLIVE } from './texturas.js'
 import { FUNDO, SOL } from './luz.js'
 import { NA_SOMBRA } from './dia.js'
 
 const N = 384, LADO = 46
 // What grows or lies at a point. `terra` holds worn earth, awake grass, wet soil and fallen leaves, painted by the plan of the village.
 const COR_DO_CHAO = /* glsl */ `
-  uniform sampler2D uTerra, uDetalhe; uniform vec3 uFundo; uniform float uCinza, uPixel, uOnda, uTempo, uNivel; uniform vec2 uCentro;
+  uniform sampler2D uTerra, uDetalhe, uClive; uniform vec3 uFundo; uniform float uCinza, uPixel, uOnda, uTempo, uNivel; uniform vec2 uCentro;
   vec3 relva(vec2 p, float a, float b) {
     vec3 g = mix(vec3(0.45, 0.51, 0.20), vec3(0.27, 0.375, 0.105), smoothstep(0.25, 0.75, a * 0.7 + b * 0.35));
     g = mix(g, vec3(0.59, 0.51, 0.26), smoothstep(0.58, 0.85, ru(vec3(p * 0.45, 20.0))) * 0.6);
@@ -23,7 +23,7 @@ export function criarChao(uni, { leve = false } = {}) {
   tex.magFilter = tex.minFilter = THREE.LinearFilter
   uni.uOnda = { value: -9 }
   uni.uCentro = { value: new THREE.Vector2() }
-  const proprios = { uTerra: { value: tex }, uDetalhe: { value: texturaDoChao(leve ? 512 : 1024) }, uFundo: { value: new THREE.Color(FUNDO) }, uNivel: { value: 0 } }
+  const [detalhe, clive] = texturaDoChao(leve ? 512 : 1024), proprios = { uTerra: { value: tex }, uDetalhe: { value: detalhe }, uClive: { value: clive }, uFundo: { value: new THREE.Color(FUNDO) }, uNivel: { value: 0 } }
   const mat = new THREE.ShadowMaterial({ transparent: false })
   mat.customProgramCacheKey = () => 'chao'
   mat.onBeforeCompile = (s) => {
@@ -36,20 +36,22 @@ export function criarChao(uni, { leve = false } = {}) {
       vec4 d1 = texture2D(uDetalhe, p / ${LADRILHO}), d2 = texture2D(uDetalhe, mat2(0.8, 0.6, -0.6, 0.8) * p / ${(LADRILHO * 1.7).toFixed(3)} + 0.37);
       float dentro = ate(p, a, b), vida = acordada(p, t), fundo = uNivel - vMundo.y;
       float fio = mix(d1.b, d2.b, smoothstep(0.4, 0.6, b));
-      vec3 cor = relva(p, a, b) * (0.62 + 0.72 * fio); float alt = fio * 0.012;
+      vec3 cor = relva(p, a, b) * (0.62 + 0.72 * fio);
+      // How the ground climbs, from its own normal map: blades where grass grows, pebbles where it is worn away.
+      vec4 cl = (texture2D(uClive, p / ${LADRILHO}) * 255.0 - 127.5) * ${(CLIVE / 127).toFixed(6)}; vec2 sobe = cl.zw * (1.0 - smoothstep(0.4, 0.6, b));
       // Leaves pile up under the crowns.
       float monte = t.a * (0.55 + 0.9 * b), cai = step(0.02, d1.a) * smoothstep(0.35, 0.6, monte), cai2 = step(0.02, d2.a) * smoothstep(0.2, 0.45, monte);
       cor = mix(cor, vec3(0.36, 0.30, 0.17) * (0.8 + 0.4 * f), smoothstep(0.35, 0.95, monte) * 0.6);
       vec3 seca = mix(vec3(0.42, 0.27, 0.12), vec3(0.72, 0.52, 0.20), d2.a); seca = mix(seca, vec3(0.55, 0.50, 0.20), step(0.6, fract(d2.a * 7.0)) * 0.7);
-      cor = mix(cor, seca, cai2); alt += cai2 * 0.004;
-      seca = mix(vec3(0.38, 0.22, 0.10), vec3(0.76, 0.50, 0.18), d1.a); cor = mix(cor, seca, cai); alt += cai * 0.006;
+      cor = mix(cor, seca, cai2);
+      seca = mix(vec3(0.38, 0.22, 0.10), vec3(0.76, 0.50, 0.18), d1.a); cor = mix(cor, seca, cai);
       // Worn earth: trodden smooth in the middle, pebbles pushed to the sides.
       float gasto = smoothstep(0.3, 0.75, t.r + (b - 0.5) * 0.5 + (f - 0.5) * 0.35 + (0.5 - fio) * 0.28);
       vec3 barro = mix(vec3(0.60, 0.49, 0.335), vec3(0.50, 0.40, 0.27), a) * (0.86 + 0.28 * f) * (0.93 + 0.14 * ru(vec3(p * 31.0, 2.0)));
       float qual = smoothstep(0.42, 0.6, ru(vec3(p * 1.6, 13.0)) + (1.0 - abs(t.r * 2.0 - 1.0)) * 0.25), brita = smoothstep(0.06, 0.12, d1.r) * qual;
       vec3 pedrinha = mix(vec3(0.46, 0.45, 0.43), vec3(0.74, 0.69, 0.60), d1.g) * (0.72 + 0.5 * d1.r);
       barro = mix(barro * (1.0 - 0.3 * qual * (1.0 - brita) * smoothstep(0.0, 0.06, d1.r)), pedrinha, brita);
-      cor = mix(cor, barro, gasto); alt = mix(alt, d1.r * 0.022 * qual + f * 0.004, gasto);
+      cor = mix(cor, barro, gasto); sobe = mix(sobe, cl.xy * qual, gasto);
       // Wet soil along the water, then gravel and sand on the bed.
       float umido = max(t.b, 0.0) * (1.0 - smoothstep(-0.34, -0.06, -fundo)), leito = smoothstep(-0.07, 0.04, fundo + (b - 0.5) * 0.1);
       cor = mix(cor, cor * vec3(0.56, 0.54, 0.47), umido);
@@ -59,15 +61,14 @@ export function criarChao(uni, { leve = false } = {}) {
       // Light that the ripples gather on the bottom.
       float rede = 1.0 - abs(ru(vec3(p * 4.6 + vec2(0.0, uTempo * 0.5), uTempo * 0.5)) - ru(vec3(p * 4.1 + vec2(9.0, uTempo * 0.7), uTempo * 0.4 + 7.0))) * 3.2;
       bed *= 0.86 + 0.5 * smoothstep(0.45, 1.0, rede) * smoothstep(0.02, 0.2, fundo);
-      cor = mix(cor, bed, leito); alt = mix(alt, grao * 0.02, leito);
+      cor = mix(cor, bed, leito); sobe = mix(sobe, cl.xy * 0.9, leito);
       // Steep banks lose their turf: bare earth in layers, with a few stones and roots.
       float escarpa = smoothstep(0.10, 0.34, 1.0 - normalize(vNor).y + (b - 0.5) * 0.16) * (1.0 - leito);
       vec3 terra2 = mix(vec3(0.36, 0.26, 0.16), vec3(0.54, 0.43, 0.29), ru(vec3(p * 5.0, vMundo.y * 26.0))) * (0.8 + 0.4 * f); terra2 = mix(terra2, pedrinha * 0.9, brita * 0.8);
-      cor = mix(cor, terra2 * mix(1.0, 0.62, smoothstep(-0.1, 0.02, fundo + 0.02)), escarpa); alt = mix(alt, d1.r * 0.02 + f * 0.012, escarpa);
+      cor = mix(cor, terra2 * mix(1.0, 0.62, smoothstep(-0.1, 0.02, fundo + 0.02)), escarpa); sobe = mix(sobe, cl.xy * 0.9, escarpa);
       float fica = dentro * vida;
       // Shape of the swells plus the relief of blades and stones.
-      vec3 n = normalize(vNor), px = dFdx(vMundo), py = dFdy(vMundo), r1 = cross(py, n), r2 = cross(n, px); float det = dot(px, r1);
-      n = normalize(abs(det) * n - sign(det) * (dFdx(alt) * r1 + dFdy(alt) * r2) * 0.9 * fica * step(uPixel, 0.03));
+      vec3 n = normalize(vNor); n = normalize(n - vec3(sobe.x, 0.0, sobe.y) * 0.8 * fica);
       n = normalize(mix(vec3(0.0, 1.0, 0.0), n, fica));
       cor = mix(cor, vec3(dot(cor, vec3(0.3, 0.6, 0.1))) * 0.35 + uFundo * 0.62, uCinza);
       cor = mix(uFundo, cor, fica * (1.0 - uCinza * 0.55));

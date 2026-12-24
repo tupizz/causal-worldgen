@@ -7,6 +7,7 @@ import { criarAgua, AZUL } from './agua.js'
 import { criarChao } from './chao.js'
 import { criarMundoDePecas } from './materia.js'
 import { texturaDeRuido } from './texturas.js'
+import { texturaDaPele } from './pele.js'
 import { criarFumaca } from './fumaca.js'
 import { criarSombraDeNuvem } from './nuvem.js'
 import { limites } from '../gerador/base.js'
@@ -25,7 +26,7 @@ function bocasDe(vila) {
 
 export function criarMundo({ cena, renderer, tempo, relogio = tempo, cinza = false, nuvens = false }) {
   // `tempo` moves wind and water; `relogio` is the clock of the building work.
-  const uni = { uTempo: tempo, uRelogio: relogio, uPixel: { value: 0.02 }, uFolhas: { value: 1 }, uCinza: { value: cinza ? 1 : 0 }, uSol: { value: SOL }, uRuido: { value: texturaDeRuido() }, uOlho: { value: new THREE.Vector4() } }
+  const uni = { uTempo: tempo, uRelogio: relogio, uPixel: { value: 0.02 }, uFolhas: { value: 1 }, uCinza: { value: cinza ? 1 : 0 }, uSol: { value: SOL }, uRuido: { value: texturaDeRuido() }, uPele: { value: texturaDaPele() }, uOlho: { value: new THREE.Vector4() } }
   const pequeno = Math.min(innerWidth, innerHeight) < 600
   iluminarDia(cena, 27, pequeno ? 2048 : 4096)
   revelar(renderer)

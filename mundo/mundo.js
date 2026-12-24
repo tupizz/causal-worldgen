@@ -23,6 +23,7 @@ import { Line2 } from 'three/addons/lines/Line2.js'
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js'
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js'
 import { texturaDeRuido } from '../cena/texturas.js'
+import { texturaDaPele } from '../cena/pele.js'
 import { texturaDosSolos } from '../cena/solo.js'
 import { SOL, ELEVACAO } from '../cena/luz.js'
 import { luzesDoDia, amaciar, revelar, revelada, porHora, agora as luz, LUZES } from '../cena/dia.js'
@@ -41,7 +42,7 @@ renderer.debug.checkShaderErrors = captura
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false
 const cena = new THREE.Scene(), camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 1500)
 cena.background = revelada(0xe4ecec)
-const uni = { uTempo: { value: 0 }, uPixel: { value: 0.05 }, uSol: { value: SOL }, uRuido: { value: texturaDeRuido() }, uCinza: { value: 0 }, uSolos: { value: texturaDosSolos(pequeno ? 256 : 512) }, uRelevo: { value: 0 }, uClima: { value: 0 }, uAguas: { value: 1 }, uVias: { value: 1 }, uCampos: { value: 1 }, uCasas: { value: 1 }, uMata: { value: 1 } }
+const uni = { uTempo: { value: 0 }, uPixel: { value: 0.05 }, uSol: { value: SOL }, uRuido: { value: texturaDeRuido() }, uPele: { value: texturaDaPele() }, uCinza: { value: 0 }, uSolos: { value: texturaDosSolos(pequeno ? 256 : 512) }, uRelevo: { value: 0 }, uClima: { value: 0 }, uAguas: { value: 1 }, uVias: { value: 1 }, uCampos: { value: 1 }, uCasas: { value: 1 }, uMata: { value: 1 } }
 revelar(renderer)
 const luzes = luzesDoDia(), { sol } = luzes
 sol.castShadow = true; sol.shadow.mapSize.setScalar(pequeno ? 2048 : 4096); sol.shadow.camera.near = 1; sol.shadow.camera.far = 1400

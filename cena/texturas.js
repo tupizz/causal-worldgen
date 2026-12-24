@@ -15,8 +15,9 @@ export function texturaDeRuido(n = 64) {
   return t
 }
 
-// The ground seen from above, 2.56 m wide and seamless: pebbles (height, tone), blades of grass, fallen leaves.
-export const LADRILHO = 2.56
+// The ground seen from above, 2.56 m wide and seamless: pebbles (height, tone), blades of grass, fallen leaves. With it goes its normal
+// map: how the pebbles climb and how the blades do, two numbers each, up to `CLIVE` metres a metre.
+export const LADRILHO = 2.56, CLIVE = 1.5
 export function texturaDoChao(n = 1024) {
   const s = criarSorteio(31), d = new Uint8Array(n * n * 4), k = n / LADRILHO, volta = (v) => ((v % n) + n) % n
   const escrever = (x, y, canal, v) => { d[(volta(x) + volta(y) * n) * 4 + canal] = v }
@@ -51,12 +52,19 @@ export function texturaDoChao(n = 1024) {
       if (Math.abs(v) < borda && Math.abs(u) < 1) escrever(Math.floor(cx + x), Math.floor(cy + y), 3, Math.round(tom * (Math.abs(v) < 0.09 ? 0.72 : v > 0 ? 1 : 0.9)))
     }
   }
-  const t = new THREE.DataTexture(d, n, n)
-  t.wrapS = t.wrapT = THREE.RepeatWrapping
-  t.magFilter = THREE.LinearFilter
-  t.minFilter = THREE.LinearMipmapLinearFilter
-  t.generateMipmaps = true
-  t.anisotropy = 4
-  t.needsUpdate = true
-  return t
+  const e = new Uint8Array(n * n * 4), passo = (2 * LADRILHO) / n, M = n - 1, clive = (a, b, alto) => 127.5 + Math.max(-1, Math.min(1, ((d[a] - d[b]) / 255) * (alto / passo / CLIVE))) * 127
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const o = (x + y * n) * 4, l = (((x - 1) & M) + y * n) * 4, r = (((x + 1) & M) + y * n) * 4, c = (x + ((y - 1) & M) * n) * 4, b = (x + ((y + 1) & M) * n) * 4
+    e[o] = clive(r, l, 0.022); e[o + 1] = clive(b, c, 0.022); e[o + 2] = clive(r + 2, l + 2, 0.012); e[o + 3] = clive(b + 2, c + 2, 0.012)
+  }
+  return [d, e].map((q) => {
+    const t = new THREE.DataTexture(q, n, n)
+    t.wrapS = t.wrapT = THREE.RepeatWrapping
+    t.magFilter = THREE.LinearFilter
+    t.minFilter = THREE.LinearMipmapLinearFilter
+    t.generateMipmaps = true
+    t.anisotropy = 4
+    t.needsUpdate = true
+    return t
+  })
 }

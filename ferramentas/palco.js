@@ -5,13 +5,14 @@ import { vestirGrupo } from '../jogo/gente/aparencia.js'
 import { SOL, ELEVACAO } from '../cena/luz.js'
 import { luzesDoDia, amaciar, revelar, revelada } from '../cena/dia.js'
 import { texturaDeRuido } from '../cena/texturas.js'
+import { texturaDaPele } from '../cena/pele.js'
 
 const L = 1600, A = 1000
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
 renderer.setSize(L, A); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; document.body.append(renderer.domElement); document.body.style.margin = 0
 const cena = new THREE.Scene(), camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 400)
 cena.background = revelada(0xa5b473)
-const uni = { uTempo: { value: 0 }, uPixel: { value: 0.003 }, uSol: { value: SOL }, uRuido: { value: texturaDeRuido() }, uCinza: { value: 0 } }
+const uni = { uTempo: { value: 0 }, uPixel: { value: 0.003 }, uSol: { value: SOL }, uRuido: { value: texturaDeRuido() }, uPele: { value: texturaDaPele() }, uCinza: { value: 0 } }
 revelar(renderer)
 const { sol, todas } = luzesDoDia()
 sol.castShadow = true; sol.shadow.mapSize.setScalar(2048); sol.position.copy(SOL).multiplyScalar(40)

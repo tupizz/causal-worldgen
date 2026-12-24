@@ -3,7 +3,8 @@ import * as THREE from 'three'
 import { pintar } from '../gerador/materiais.js'
 import { criarPlantas, materiaisDePlanta } from './plantas-vivas.js'
 import { ESPECIES } from '../gerador/flora.js'
-import { RUIDO, OCUPA } from './glsl.js'
+import { RUIDO, MIUDO, OCUPA } from './glsl.js'
+import { PELES, PELE } from './pele.js'
 import { EM_VOLTA, LUZES, LUZ_DA_HORA } from './dia.js'
 import { gravar, espalhar } from './gravar.js'
 import { criarMalhaEmPe } from './empe.js'
@@ -29,89 +30,84 @@ const NASCER = /* glsl */ `
 `
 export const MATERIA = LUZ_DA_HORA + /* glsl */ `
   varying vec3 vCor, vFio, vRep, vMundo, vQ; varying float vMat, vMusgo; flat varying vec3 vMeia; flat varying vec2 vSorte; // place inside the solid (-1..1), its half sizes, two lots drawn for it
-  uniform float uPixel, uCinza, uTempo; uniform vec3 uSol;
-  // Detail smaller than a pixel would only flicker, so it fades out with distance.
-  float nit(float f) { return 1.0 - smoothstep(0.22, 0.6, f * uPixel); }
-  vec3 vFioN;
-  float fino(vec3 p, float f) { float k = nit(f); return k > 0.0 ? mix(0.5, ru(p), k) : 0.5; }
-  vec3 materia(vec3 N, out float alt, out float brilho, out float verniz) {
-    vec3 c = vCor; int m = int(vMat + 0.5); alt = 0.0; brilho = 0.0; verniz = 0.0;
+  uniform float uCinza, uTempo; uniform vec3 uSol;
+  // Of the three distances to the sides of a solid, which one is in the middle: the side of the nearest edge.
+  vec3 daQuina(vec3 e) { const vec3 X = vec3(1.0, 0.0, 0.0), Y = vec3(0.0, 1.0, 0.0), Z = vec3(0.0, 0.0, 1.0); return e.x < e.y ? (e.y < e.z ? Y : e.x < e.z ? Z : X) : (e.x < e.z ? X : e.y < e.z ? Z : Y); }
+  // Mortar lies deeper than the bricks: the climb of a wall at the place \`q\` of a brick, from its joints.
+  vec3 rebaixo(vec2 q, vec3 N) { vec2 d = vec2(1.0 - smoothstep(0.03, 0.11, min(q.x, 1.0 - q.x)), 1.0 - smoothstep(0.06, 0.24, min(q.y, 1.0 - q.y))) * sign(0.5 - q) * 0.5; return abs(N.x) > abs(N.z) ? vec3(0.0, d.y, d.x) : vec3(d.x, d.y, 0.0); }
+  // The colour of a point. \`sobe\` is the climb of its relief along the grain and \`sobeR\` along the building.
+  vec3 materia(vec3 N, out vec3 sobe, out vec3 sobeR, out float brilho, out float verniz) {
+    vec3 c = vCor; int m = int(vMat + 0.5); sobe = vec3(0.0); sobeR = vec3(0.0); brilho = 0.0; verniz = 0.0;
+    vec3 fx = dFdx(vFio), fy = dFdy(vFio), ln = normalize(cross(fx, fy)); // the face, seen along the grain
     // Distance to the nearest edge of the solid, in metres: the second smallest distance to the sides of its box.
     vec3 e = (1.0 - abs(vQ)) * vMeia; float menor = min(e.x, min(e.y, e.z)), maior = max(e.x, max(e.y, e.z)), quina = e.x + e.y + e.z - menor - maior;
     float r1 = vSorte.x, r2 = vSorte.y;
-    float chao = max(vMundo.y, 0.0), grande = ru(vRep * 1.7), pedra = 0.0;
+    float chao = max(vMundo.y, 0.0), grande = manchas(vRep * 0.55), pedra = 0.0, gasta = 0.0; // broad patches of weather, about two metres, one and a hand wide
     if (m == 0 || m == 1 || m == 10) {
-      float a = fino(vFio * 8.0, 8.0), b = fino(vFio * 31.0, 31.0), furo = smoothstep(0.72, 0.9, fino(vFio * 23.0 + 9.0, 23.0)) * smoothstep(0.35, 0.7, ru(vFio * 3.0));
-      c *= mix(vec3(0.93, 0.96, 1.02), vec3(1.06, 1.0, 0.92), ru(vRep * 0.8 + 4.0)) * (0.8 + 0.2 * a + 0.2 * b) * (1.0 - 0.2 * furo);
-      alt = a * 0.016 + b * 0.006 - furo * 0.005; pedra = 1.0;
+      vec2 g = pele(m != 10 && r2 < 0.6 ? ${PELE.talhada} : ${PELE.pedra}, r1 > 0.5 ? vFio : vFio.xzy, r1 > 0.5 ? fx : fx.xzy, r1 > 0.5 ? fy : fy.xzy, r1 > 0.5 ? ln : ln.xzy, 1.0, sobe); if (r1 <= 0.5) sobe = sobe.xzy; float a = g.y, b = g.x; // half of them turned, so no two chisels slant alike
+      c *= mix(vec3(0.93, 0.96, 1.02), vec3(1.06, 1.0, 0.92), ru(vRep * 0.8 + 4.0)) * (0.62 + 0.24 * a + 0.52 * b) * (0.88 + 0.24 * grande); pedra = 1.0;
       if (m != 10) {
         // Every block has its own shade, and one in twelve comes from a rustier bed of the quarry.
         c *= (0.84 + 0.30 * r1) * mix(vec3(0.95, 0.98, 1.05), vec3(1.06, 1.0, 0.91), r2); c = mix(c, c * vec3(1.12, 0.86, 0.66), step(0.92, fract(r1 * 7.3 + r2 * 3.1)) * 0.75);
         float veio = (1.0 - smoothstep(0.0, 0.016, abs(ru(vFio * vec3(1.1, 4.2, 1.1) + 3.0 + a * 0.12) - 0.5))) * smoothstep(0.52, 0.66, ru(vFio * 2.6 + 17.0)), k = nit(16.0);
-        c *= 1.0 - 0.34 * veio * k * step(0.45, r2); alt -= veio * 0.006 * step(0.55, r2);
-        // Marks of the chisel on dressed faces, slanting one way or the other.
-        float lado = r1 > 0.5 ? 1.0 : -1.0, corte = (fino(vec3(vFio.x * lado + vFio.y, (vFio.y - vFio.x * lado) * 0.22, vFio.z * 0.8) * 46.0, 40.0) - 0.5) * step(r2, 0.6) * smoothstep(0.02, 0.05, quina);
-        c *= 1.0 + 0.13 * corte; alt += corte * 0.004;
+        c *= 1.0 - 0.34 * veio * k * step(0.45, r2);
         // Worn, paler arrises with small chips.
-        float gasta = 1.0 - smoothstep(0.004, 0.045, quina + (a - 0.5) * 0.045 + (b - 0.5) * 0.02);
-        c = mix(c, c * 1.25 + 0.025, gasta * 0.65 * nit(12.0)); alt -= gasta * 0.010 * a;
+        gasta = 1.0 - smoothstep(0.004, 0.045, quina + (a - 0.5) * 0.045 + (b - 0.5) * 0.02);
+        c = mix(c, c * 1.25 + 0.025, gasta * 0.65 * nit(12.0));
         if (m == 1) { c = mix(c, vec3(0.47, 0.40, 0.29) * (0.8 + 0.3 * b), (1.0 - smoothstep(0.0, 0.06, quina + (a - 0.5) * 0.06)) * 0.5); c *= 1.0 + 0.12 * smoothstep(0.05, 0.2, quina); verniz = 0.10; }
       }
     } else if (m == 2) {
-      float a = fino(vec3(vFio.x * 5.0, vFio.y * 22.0, vFio.z * 5.0), 20.0);
-      c *= (0.8 + 0.4 * a) * mix(vec3(0.94, 0.98, 1.06), vec3(1.08, 1.0, 0.94), r2) * (0.78 + 0.42 * r1);
-      float lasca = 1.0 - smoothstep(0.002, 0.018, quina + (a - 0.5) * 0.02); c = mix(c, c * 1.35 + 0.02, lasca * 0.6 * nit(20.0)); verniz = 0.16 + 0.14 * r2;
-      c = mix(c, vec3(0.60, 0.58, 0.36), smoothstep(0.55, 0.95, ru(vRep * 4.2) * 0.7 + fino(vRep * 19.0, 19.0) * 0.42) * vMusgo * 0.6); alt = a * 0.008 - lasca * 0.004;
+      vec2 g = pele(${PELE.pedra}, vFio, fx, fy, ln, 0.6, sobe); float a = mix(g.x, g.y, 0.5);
+      c *= (0.8 + 0.4 * a) * mix(vec3(0.94, 0.98, 1.06), vec3(1.08, 1.0, 0.94), r2) * (0.78 + 0.42 * r1) * (0.86 + 0.28 * grande);
+      float lasca = 1.0 - smoothstep(0.002, 0.018, quina + (a - 0.5) * 0.02); gasta = lasca * 0.7; c = mix(c, c * 1.35 + 0.02, lasca * 0.6 * nit(20.0)); verniz = 0.16 + 0.14 * r2;
+      c = mix(c, vec3(0.60, 0.58, 0.36), smoothstep(0.55, 0.95, ru(vRep * 4.2) * 0.7 + fino(vRep * 19.0, 19.0) * 0.42) * vMusgo * 0.6);
     } else if (m == 3) {
-      float a = fino(vFio * 16.0, 16.0);
+      vec2 g = pele(${PELE.barro}, vFio, fx, fy, ln, 1.0, sobe); float a = g.y;
       // Hand-made tiles leave the kiln in every shade from straw to burnt brown.
       c = mix(c, vec3(dot(c, vec3(0.4, 0.5, 0.1))) * vec3(1.35, 1.0, 0.74), 0.30);
       c *= mix(vec3(0.66, 0.58, 0.56), vec3(1.22, 1.16, 1.02), smoothstep(0.0, 1.0, r1)); c = mix(c, c * vec3(1.02, 1.22, 1.32), step(0.80, r2) * 0.55); c = mix(c, c * vec3(0.55, 0.50, 0.52), step(r2, 0.09) * 0.7);
-      float b = fino(vFio * vec3(9.0, 44.0, 44.0), 40.0); c *= 0.80 + 0.24 * a + 0.14 * b;
+      c *= (0.60 + 0.24 * a + 0.34 * g.x) * (0.82 + 0.36 * grande);
       // Soot and rain gather at the lower lip and in the valleys between the tiles.
       c *= 1.0 - 0.30 * smoothstep(0.55, 1.0, abs(vQ.y) * step(vMeia.y, 0.2)) * (0.6 + 0.6 * a);
-      float beico = 1.0 - smoothstep(0.004, 0.02, quina + (a - 0.5) * 0.02); c = mix(c, c * 1.22 + 0.012, beico * 0.5 * nit(18.0));
-      float liquen = smoothstep(0.62, 0.78, ru(vRep * 3.6 + 3.0) * 0.62 + fino(vRep * 17.0, 17.0) * 0.40) * vMusgo; c = mix(c, vec3(0.52, 0.49, 0.33), liquen * 0.55); alt = a * 0.006 + b * 0.002 + liquen * 0.004; verniz = 0.13 * (1.0 - liquen);
+      float beico = 1.0 - smoothstep(0.004, 0.02, quina + (a - 0.5) * 0.02); gasta = beico * 0.7; c = mix(c, c * 1.22 + 0.012, beico * 0.5 * nit(18.0));
+      float liquen = smoothstep(0.62, 0.78, ru(vRep * 3.6 + 3.0) * 0.62 + fino(vRep * 17.0, 17.0) * 0.40) * vMusgo; c = mix(c, vec3(0.52, 0.49, 0.33), liquen * 0.55); verniz = 0.13 * (1.0 - liquen);
     } else if (m == 4) {
-      float a = fino(vec3(vFio.x * 3.0, vFio.y * 42.0, vFio.z * 42.0), 38.0), b = fino(vec3(vFio.x * 7.0, vFio.y * 95.0, vFio.z * 95.0), 90.0);
+      vec2 g = pele(${PELE.palha}, vFio, fx, fy, ln, 1.0, sobe); float a = g.x, b = g.x;
       c *= (0.52 + 0.62 * a + 0.34 * b) * (0.80 + 0.36 * r1); c = mix(c, vec3(dot(c, vec3(0.34, 0.5, 0.16))) * vec3(1.02, 0.98, 0.88), 0.25 + 0.5 * grande * r2);
-      c *= 1.0 - 0.35 * smoothstep(0.86, 1.0, abs(vQ.x)) * (1.0 - a); alt = a * 0.012;
+      c *= 1.0 - 0.35 * smoothstep(0.86, 1.0, abs(vQ.x)) * (1.0 - a);
     } else if (m == 5) {
-      vec3 ln = normalize(cross(dFdx(vFio), dFdy(vFio))); // the face, seen along the grain
       float topo = smoothstep(0.7, 0.9, abs(ln.x));
       // Knots: the grain flows around them.
       float vao = vFio.x * 1.15, cel = floor(vao), noX = cel + 0.5 + (sorte(vec3(cel, r1 * 91.0, 2.0)) - 0.5) * 0.5, larg = vMeia.y > vMeia.z ? vMeia.y : vMeia.z, cy = vMeia.y > vMeia.z ? vQ.y : vQ.z, noY = (sorte(vec3(cel, r2 * 77.0, 5.0)) - 0.5) * 1.1;
       vec2 dn = vec2((vao - noX) / 1.15, (cy - noY) * larg); float dist = length(dn * vec2(0.55, 1.0)), tem = step(0.52, sorte(vec3(cel, r1 * 13.0, 9.0))) * step(0.035, larg) * (1.0 - topo), no = tem * (1.0 - smoothstep(0.010, 0.026, dist)), volta = tem * exp(-dist * 26.0) * 0.05 * sign(dn.y);
-      vFioN = vFio + vec3(0.0, volta, volta);
-      float a = fino(vec3(vFioN.x * 1.4, vFioN.y * 21.0, vFioN.z * 21.0), 20.0), b = fino(vec3(vFioN.x * 4.0, vFioN.y * 64.0, vFioN.z * 64.0), 60.0);
-      float racha = smoothstep(0.7, 0.8, fino(vec3(vFio.x * 0.9, vFio.y * 12.0, vFio.z * 12.0) + 7.0, 12.0));
+      vec2 g = pele(${PELE.madeira}, vFio + vec3(0.0, volta, volta), fx, fy, ln, 1.0 - topo, sobe); float a = g.y, b = g.x, racha = smoothstep(0.24, 0.08, g.x) * 0.7;
       c *= (0.80 + 0.36 * r1) * mix(vec3(1.05, 0.98, 0.90), vec3(0.96, 1.0, 1.04), r2);
-      vec3 lado = c * (0.62 + 0.5 * a + 0.26 * b) * (1.0 - 0.5 * racha);
+      vec3 lado = c * (0.50 + 0.36 * a + 0.64 * b) * (0.88 + 0.24 * grande) * (1.0 - 0.5 * racha);
       lado = mix(lado, c * vec3(0.42, 0.34, 0.28) * (0.8 + 0.4 * sin(dist * 700.0)), no * 0.85 * nit(24.0));
-      float lisa = 1.0 - smoothstep(0.003, 0.022, quina + (a - 0.5) * 0.02); lado = mix(lado, c * 1.32 + 0.02, lisa * 0.45 * nit(16.0));
+      float lisa = 1.0 - smoothstep(0.003, 0.022, quina + (a - 0.5) * 0.02); gasta = lisa * 0.8 * (1.0 - topo); lado = mix(lado, c * 1.32 + 0.02, lisa * 0.45 * nit(16.0));
       // Two nail heads near each end of a board.
       float prego = step(vMeia.x, 1.6) * step(0.2, vMeia.x) * step(0.045, larg) * step(menor, 0.012) * (1.0 - smoothstep(0.007, 0.010, length(vec2(e.x - 0.055, (abs(cy) - 0.5) * larg)))) * nit(38.0);
       lado = mix(lado, vec3(0.055, 0.05, 0.05), prego * 0.9);
       vec3 ponta = c * 1.16 * (0.88 + 0.16 * sin(length(vFio.yz) * 95.0) * nit(15.0));
       c = mix(lado, ponta, topo); c = mix(c, vec3(dot(c, vec3(0.33))) * vec3(1.06, 1.04, 1.0), 0.18 + 0.22 * max(N.y, 0.0));
-      alt = (a * 0.01 + b * 0.004 - racha * 0.014 + prego * 0.004) * (1.0 - topo);
     } else if (m == 6) {
-      float a = fino(vRep * 11.0, 11.0), escorre = ru(vec3(vRep.x * 6.5, vRep.y * 0.6, vRep.z * 6.5));
-      c *= 0.9 + 0.12 * grande + 0.06 * a; c *= 1.0 - 0.13 * smoothstep(0.55, 0.9, escorre);
+      vec3 rx = dFdx(vRep), ry = dFdy(vRep); vec2 g = pele(${PELE.reboco}, vRep + r1 * 7.0, rx, ry, N, 1.0, sobeR); float a = g.y, escorre = ru(vec3(vRep.x * 6.5, vRep.y * 0.6, vRep.z * 6.5));
+      c *= 0.83 + 0.20 * grande + 0.05 * a + 0.09 * g.x; c = mix(c, c * vec3(0.95, 0.90, 0.80), smoothstep(0.5, 0.75, ru(vRep * 0.9 + 50.0)) * 0.5); c *= 1.0 - 0.13 * smoothstep(0.55, 0.9, escorre);
       c *= 1.0 - 0.26 * (1.0 - smoothstep(0.0, 0.012, abs(ru(vRep * vec3(1.9, 1.1, 1.9) + a * 0.1) - 0.5))) * nit(20.0) * smoothstep(0.55, 0.7, ru(vRep * 1.4 + 29.0));
-      alt = a * 0.009 + ru(vRep * vec3(3.4, 2.6, 3.4)) * 0.02; pedra = 0.35;
+      pedra = 0.35;
       // Where the plaster has come off, the brick behind it shows.
       float falta = ru(vRep * 1.25 + r1 * 40.0) * 0.72 + fino(vRep * 9.0, 9.0) * 0.20 + 0.14 * (1.0 - smoothstep(0.0, 0.16, quina)), caiu = smoothstep(0.705, 0.72, falta), beira = smoothstep(0.66, 0.705, falta) * (1.0 - caiu);
       float fila = floor(vMundo.y / 0.085), u = (abs(N.x) > abs(N.z) ? vRep.z : vRep.x) + mod(fila, 2.0) * 0.11; vec2 q = vec2(fract(u / 0.22), fract(vMundo.y / 0.085));
       float junta = max(1.0 - smoothstep(0.0, 0.08, min(q.x, 1.0 - q.x)), 1.0 - smoothstep(0.0, 0.16, min(q.y, 1.0 - q.y)));
+      sobeR = mix(sobeR, rebaixo(q, N) * nit(12.0), caiu);
       vec3 tij = mix(vec3(0.47, 0.20, 0.12) * (0.72 + 0.5 * sorte(vec3(floor(u / 0.22), fila, 3.0))) * (0.8 + 0.3 * a), vec3(0.55, 0.48, 0.39), junta * nit(12.0) * 0.85);
-      c = mix(c * (1.0 - 0.10 * beira), tij, caiu); alt = mix(alt + 0.012, -junta * 0.008, caiu);
+      c = mix(c * (1.0 - 0.10 * beira), tij, caiu);
     } else if (m == 7) {
       // Cloth: a coarse weave, soft folds and a little dirt.
-      float dobra = ru(vec3(vRep.x * 2.6, vRep.y * 1.1, vRep.z * 2.6)); c *= 0.80 + 0.14 * fino(vFio * vec3(90.0, 30.0, 90.0), 60.0) + 0.24 * dobra; c = mix(c, c * vec3(0.72, 0.66, 0.56), smoothstep(0.6, 0.9, ru(vRep * 3.3 + 8.0)) * 0.35); alt = dobra * 0.05;
+      vec2 g = pele(${PELE.pano}, vFio, fx, fy, ln, 1.0, sobe); c *= 0.66 + 0.26 * g.y + 0.36 * g.x; c = mix(c, c * vec3(0.72, 0.66, 0.56), smoothstep(0.52, 0.72, grande) * 0.35);
     }
-    else if (m == 8) { float a = fino(vec3(vRep.x * 3.0, vRep.y * 38.0, vRep.z * 3.0), 38.0); c *= 0.84 + 0.2 * a + 0.12 * grande; alt = a * 0.003; }
-    else if (m == 9) { float a = fino(vFio * 24.0, 24.0); c *= 0.75 + 0.5 * a; c = mix(c, vec3(0.20, 0.09, 0.05), smoothstep(0.55, 0.8, ru(vRep * 7.0)) * 0.45); c = mix(c, c * 2.1 + 0.03, (1.0 - smoothstep(0.002, 0.010, quina)) * 0.6); verniz = 0.9; }
+    else if (m == 8) { vec2 g = pele(${PELE.barro}, vFio, fx, fy, ln, 0.7, sobe); c *= 0.76 + 0.22 * g.x + 0.08 * g.y + 0.18 * grande; }
+    else if (m == 9) { vec2 g = pele(${PELE.pedra}, vFio, fx, fy, ln, 0.5, sobe); c *= 0.75 + 0.5 * g.x; c = mix(c, vec3(0.20, 0.09, 0.05), smoothstep(0.55, 0.8, ru(vRep * 7.0)) * 0.45); c = mix(c, c * 2.1 + 0.03, (1.0 - smoothstep(0.002, 0.010, quina)) * 0.6); verniz = 0.9; }
     else if (m == 14) {
       // Leaded panes: every little diamond leans its own way and catches a different piece of sky.
       float u = abs(N.x) > abs(N.z) ? vRep.z : vRep.x; vec2 q = vec2(u + vMundo.y * 0.72, u - vMundo.y * 0.72) / 0.105, cel = floor(q), f = abs(fract(q) - 0.5); float s1 = sorte(vec3(cel, 4.0)), chumbo = smoothstep(0.40, 0.45, max(f.x, f.y)) * nit(9.0);
@@ -123,7 +119,7 @@ export const MATERIA = LUZ_DA_HORA + /* glsl */ `
     else if (m == 13) {
       float fila = floor(vMundo.y / 0.085), u = (abs(N.x) > abs(N.z) ? vRep.z : vRep.x) + mod(fila, 2.0) * 0.11, k = nit(12.0);
       vec2 q = vec2(fract(u / 0.22), fract(vMundo.y / 0.085)); float junta = max(1.0 - smoothstep(0.0, 0.08, min(q.x, 1.0 - q.x)), 1.0 - smoothstep(0.0, 0.16, min(q.y, 1.0 - q.y)));
-      c *= 0.8 + 0.4 * sorte(vec3(floor(u / 0.22), fila, 3.0)); c = mix(c, vec3(0.56, 0.49, 0.40), junta * k * 0.8); alt = -junta * k * 0.012; pedra = 0.5;
+      c *= 0.8 + 0.4 * sorte(vec3(floor(u / 0.22), fila, 3.0)); c = mix(c, vec3(0.56, 0.49, 0.40), junta * k * 0.8) * (0.88 + 0.24 * grande); sobeR = rebaixo(q, N) * k; pedra = 0.5;
     }
     // Damp foot of the walls, then moss: it likes shade, flat tops and wet ground.
     if (m <= 6 || m == 10 || m == 13) {
@@ -131,8 +127,10 @@ export const MATERIA = LUZ_DA_HORA + /* glsl */ `
       if (m != 1) c *= mix(vec3(1.0), vec3(0.62, 0.61, 0.56), molhado * 0.75); verniz = max(verniz, molhado * pedra * 0.22);
       float musgo = vMusgo * smoothstep(0.62, 0.9, ru(vRep * 1.5 + 11.0) * 0.55 + ru(vRep * 7.0) * 0.28 + max(N.y, 0.0) * 0.26 + molhado * 0.3 - max(dot(N, uSol), 0.0) * 0.1);
       musgo *= m == 5 || m == 6 ? 0.35 : m == 4 ? 0.5 : 1.0;
-      c = mix(c, vec3(0.235, 0.29, 0.10) * (0.7 + 0.8 * fino(vRep * 26.0, 26.0)), musgo * 0.8); alt += musgo * 0.012;
+      c = mix(c, vec3(0.235, 0.29, 0.10) * (0.7 + 0.8 * fino(vRep * 26.0, 26.0)), musgo * 0.8); sobe *= 1.0 - 0.6 * musgo;
     }
+    // A worn edge is round: the surface falls away towards it.
+    sobe -= daQuina(e) * sign(vQ) * gasta * 0.42 * nit(14.0);
     return mix(c, vec3(0.545, 0.565, 0.56) * (0.12 + 1.45 * dot(vCor, vec3(0.3, 0.6, 0.1))), uCinza);
   }
 `
@@ -148,13 +146,12 @@ function materiais(uni) {
     s.vertexShader = 'attribute vec4 cor; attribute vec3 fio; attribute vec4 dentro, meia; varying vec3 vCor, vFio, vRep, vMundo, vQ; varying float vMat, vMusgo; flat varying vec3 vMeia; flat varying vec2 vSorte;\n' + s.vertexShader.replace('#include <color_vertex>', `
       float etiqueta = floor(cor.a * 255.0 + 0.5); vMat = mod(etiqueta, 16.0); vMusgo = floor(etiqueta / 16.0) / 15.0;
       vQ = dentro.xyz; vMeia = meia.xyz * 1.275; vSorte = vec2(dentro.w * 0.5 + 0.5, meia.w); vCor = pow(cor.rgb, vec3(2.2)); vFio = fio; vRep = position; vMundo = (modelMatrix * vec4(nascer(position), 1.0)).xyz;`)
-    s.fragmentShader = RUIDO + OCUPA + EM_VOLTA + MATERIA + s.fragmentShader
+    s.fragmentShader = RUIDO + MIUDO + OCUPA + EM_VOLTA + 'varying vec3 vViewPosition;\n' + PELES + MATERIA + s.fragmentShader.replace('#include <lights_lambert_pars_fragment>', THREE.ShaderChunk.lights_lambert_pars_fragment.replace('varying vec3 vViewPosition;', ''))
       .replace('#include <color_fragment>', '')
       .replace('#include <normal_fragment_maps>', `
-        vec3 nMundo = inverseTransformDirection(normal, viewMatrix); float alt, brilho, verniz;
-        diffuseColor.rgb = materia(nMundo, alt, brilho, verniz);
-        { vec3 px = dFdx(vViewPosition), py = dFdy(vViewPosition); vec3 r1 = cross(py, normal), r2 = cross(normal, px); float det = dot(px, r1);
-          vec3 g = sign(det) * (dFdx(alt) * r1 + dFdy(alt) * r2); normal = normalize(abs(det) * normal + g * 0.8); }`)
+        vec3 nMundo = inverseTransformDirection(normal, viewMatrix); vec3 sobe, sobeR; float brilho, verniz;
+        diffuseColor.rgb = materia(nMundo, sobe, sobeR, brilho, verniz);
+        normal = relevar(normal, dot(sobe, dFdx(vFio)) + dot(sobeR, dFdx(vRep)), dot(sobe, dFdy(vFio)) + dot(sobeR, dFdy(vRep)));`)
       .replace('#include <emissivemap_fragment>', '')
       .replace('#include <aomap_fragment>', `
         float ab = aberto(vMundo, nMundo); reflectedLight.indirectDiffuse *= emVolta(ab, vMundo.y); reflectedLight.directDiffuse *= mix(1.0, ab, 0.3);

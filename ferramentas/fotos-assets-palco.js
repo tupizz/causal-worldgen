@@ -11,6 +11,7 @@ import { criarMundoDePecas } from '../cena/materia.js'
 import { iluminar, SOL } from '../cena/luz.js'
 import { iluminarDia, luzesDoDia, amaciar, prepararDia, revelar, revelada } from '../cena/dia.js'
 import { texturaDeRuido } from '../cena/texturas.js'
+import { texturaDaPele } from '../cena/pele.js'
 import { criarPlantas, materiaisDePlanta } from '../cena/plantas-vivas.js'
 import { texturaDosSolos, MATERIAS, SOLO } from '../cena/solo.js'
 import { RUIDO } from '../cena/glsl.js'
@@ -138,7 +139,7 @@ const vertices = (faces) => faces.flat()
 const pontosDas = (pecas) => pecas.flatMap((p) => (p.flora ? [[p.flora.x, p.flora.y, p.flora.z], [p.flora.x, p.flora.y + 0.6, p.flora.z]] : p.solidos.flat(2)))
 
 // --- pieces with the real materials ---
-const uniformes = () => ({ uTempo: { value: 0 }, uRelogio: { value: 100 }, uPixel: { value: 0.01 }, uFolhas: { value: 1 }, uCinza: { value: 0 }, uSol: { value: SOL }, uRuido: { value: texturaDeRuido() }, uOlho: { value: new THREE.Vector4() } })
+const uniformes = () => ({ uTempo: { value: 0 }, uRelogio: { value: 100 }, uPixel: { value: 0.01 }, uFolhas: { value: 1 }, uCinza: { value: 0 }, uSol: { value: SOL }, uPele: { value: texturaDaPele() }, uRuido: { value: texturaDeRuido() }, uOlho: { value: new THREE.Vector4() } })
 // The same uniforms the village page sets up, then every piece is laid at once, or one by one for a film.
 function vestir(pecas, { alcance = 8, chao = true } = {}) {
   const uni = uniformes()
