@@ -7,7 +7,7 @@ export const misturar = (a, b, k) => [16, 8, 0].reduce((r, s) => r | (Math.round
 export const sombrear = (c, k) => (k < 1 ? misturar(c, 0x140c10, 1 - k) : misturar(c, 0xfff4e0, k - 1))
 
 export function criarForma() {
-  const pos = [], cor = [], osso = [], peso = [], idx = []
+  const pos = [], cor = [], osso = [], peso = [], idx = [], partes = {}
   // `p` is a bone name or [a, b, weightOfA] or [a, b, c, wa, wb].
   function v(x, y, z, c, p) {
     pos.push(x, y, z); const t = tinta(c); cor.push(t[0], t[1], t[2])
@@ -68,7 +68,9 @@ export function criarForma() {
       for (const q of [a, b, c]) { nor[q] += x; nor[q + 1] += y; nor[q + 2] += z }
     }
     for (let i = 0; i < n * 3; i += 3) { const l = Math.hypot(nor[i], nor[i + 1], nor[i + 2]) || 1; nor[i] /= l; nor[i + 1] /= l; nor[i + 2] /= l }
-    return { n, pos: Float32Array.from(pos), nor, cor: Float32Array.from(cor), osso: Float32Array.from(osso), peso: Float32Array.from(peso), idx: Uint32Array.from(idx) }
+    return { n, partes, pos: Float32Array.from(pos), nor, cor: Float32Array.from(cor), osso: Float32Array.from(osso), peso: Float32Array.from(peso), idx: Uint32Array.from(idx) }
   }
-  return { v, tri, anel, bola, haste, caixa, fechar, get n() { return pos.length / 3 } }
+  // Remembers which corners belong to a named piece of clothing, for the checks.
+  const parte = (nome, fazer) => { const de = pos.length / 3; fazer(); for (let i = de; i < pos.length / 3; i++) (partes[nome] ??= []).push(i) }
+  return { v, tri, anel, bola, haste, caixa, parte, fechar, get n() { return pos.length / 3 } }
 }

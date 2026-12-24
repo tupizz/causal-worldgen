@@ -64,7 +64,7 @@ export function andar(C, k) {
   C[PEL + 1] = -c1(f * 2) * 0.011 * j.salto * q * (1 - corre) + corre * (s1(f * 2 - 1.1) * 0.03 - 0.02) - 0.008
   C[CIN + 1] = -cf * 0.09 * q; C[PEI + 1] = -cf * 0.11 * q; C[PEI + 5] = sf * 0.03 * j.gingado
   C[CIN] += limitar(v * 0.045 + e.acc * 0.03 + corre * 0.1, -0.12, 0.32)
-  const A = (0.34 + corre * 0.45) * j.bracos * q
+  const A = Math.min(0.55, (0.34 + corre * 0.2) * j.bracos) * q * (1 - corre * 0.35)
   braco(C, m, 1, cf * A + corre * 0.1, 0.08 + corre * 0.9 + Math.max(0, cf) * 0.28 * q, 0.09); braco(C, m, 0, -cf * A + corre * 0.1, 0.08 + corre * 0.9 + Math.max(0, -cf) * 0.28 * q, 0.09)
   // The head stays on the road, with the odd look to a side.
   C[CAB] = vago(t, 2.7, 5) * 0.24; C[CAB + 1] = 0.05 + c1(f * 2) * 0.015; C[CAB + 2] = j.cabeca
