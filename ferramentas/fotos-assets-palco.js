@@ -14,6 +14,12 @@ import { criarPlantas, materiaisDePlanta } from '../cena/plantas-vivas.js'
 import { texturaDosSolos, MATERIAS, SOLO } from '../cena/solo.js'
 import { RUIDO } from '../cena/glsl.js'
 import { materialDoTerreno } from '../mundo/terreno.js'
+import { criarBonecos } from '../jogo/bonecos.js'
+import { vestir as sortearPessoa, vestirGrupo } from '../jogo/gente/aparencia.js'
+import { criarForma } from '../jogo/gente/forma.js'
+import { medidas as medidasDe, O } from '../jogo/gente/corpo.js'
+import { corpo } from '../jogo/gente/roupa.js'
+import { cabeca } from '../jogo/gente/cabeca.js'
 import { ESPECIES, modelo, espiado, folha, novoMolde } from '../gerador/flora.js'
 
 const PAPEL = '#ebe8df', TINTA = '#23261f', VERMELHO = '#c0392b', LARGURA = 1600
@@ -228,7 +234,114 @@ function faixaDeTerra(L, D, causa) {
 }
 const rampa = (t, de, ate) => Math.min(1, Math.max(0, (t - de) / (ate - de)))
 
+// --- people ---
+const vizinho = (o) => ({ tipo: 'vizinho', nasceu: -10, some: null, andou: 0, ang: 0, x: 0, z: 0, andando: false, gesto: null, carga: null, trabalhando: false, obra: null, ...o })
+// The villagers of the game on an empty floor. `ate(t)` runs their animation up to the time `t`.
+function povoado(gente, { alcance = 4 } = {}) {
+  const uni = uniformes(), cena = new THREE.Scene()
+  iluminarDia(cena, alcance, 2048)
+  const bonecos = criarBonecos(uni)
+  cena.add(bonecos.grupo)
+  chaoDeSombra(cena)
+  let t = 0
+  const olhar = (pontos, w, h, opcoes) => { const c = camera(pontos, w, h, opcoes); uni.uPixel.value = (c.top - c.bottom) / h; return c }
+  const posar = (agora) => { uni.uTempo.value = agora; bonecos.posar(gente, agora, () => 0, false) }
+  // Bodies are built a few per frame, so a few frames pass before everybody is there.
+  const ate = (fim) => { uni.uPixel.value = 0.003; for (; t < fim; t += 1 / 30) posar(t) }
+  return { cena, uni, olhar, posar, ate }
+}
+// A box around somebody standing at `x`, so that everybody in a row is drawn at the same scale.
+const emPe = (x, z = 0) => [-0.45, 0.45].flatMap((dx) => [[x + dx, 0, z], [x + dx, 1.58, z]])
+// The mesh of one person at rest, as `malha.js` builds it, in separate layers.
+function parado(r, comCabeca) {
+  const F = criarForma(), m = medidasDe(r)
+  corpo(F, r, m, 0)
+  if (comCabeca) cabeca(F, r, m, 0)
+  return { malha: F.fechar(), m }
+}
+function geometria(f) {
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.BufferAttribute(f.pos, 3))
+  g.setAttribute('normal', new THREE.BufferAttribute(f.nor, 3))
+  g.setAttribute('color', new THREE.BufferAttribute(f.cor, 3))
+  g.setIndex(new THREE.BufferAttribute(f.idx, 1))
+  return g
+}
+const FERREIRO = { id: 4, oficio: 'ferreiro', fem: false, idade: 'adulto' }
+
 window.cenas = {
+  // One villager from the joints out: skeleton, rings, body and clothes, head.
+  'person-layers'() {
+    const r = sortearPessoa(vizinho(FERREIRO)), semCabeca = parado(r, false), inteiro = parado(r, true), { P } = inteiro.m
+    const em = (n) => [P[O[n] * 3], P[O[n] * 3 + 1], P[O[n] * 3 + 2]]
+    const CORRENTES = [['quadril', 'cintura', 'peito', 'pescoco', 'cabeca'], ...['E', 'D'].flatMap((l) => [['peito', `braco${l}`, `ante${l}`, `mao${l}`, `dedos${l}`], ['quadril', `coxa${l}`, `canela${l}`, `pe${l}`]])]
+    const topo = inteiro.m.hc + 0.22, quadroDe = [[-0.33, 0, 0], [0.33, 0, 0], [-0.33, topo, 0], [0.33, topo, 0]]
+    const vista = (w, h) => camera(quadroDe, w, h, { giro: 0.5, eleva: 0.18, folga: 1.04, chao: null })
+    const cena = (...objetos) => { const c = cenaSimples(); c.add(...objetos); return c }
+    const solidoDe = (f) => new THREE.Mesh(geometria(f), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }))
+    return cartaz([
+      { rotulo: '1. joints, from the measures', cena: cena(linhas(CORRENTES.flatMap((c) => c.slice(1).map((n, i) => [em(c[i]), em(n)])), 0x4a3a28), bolas([...new Set(CORRENTES.flat())].map(em), 0xc0392b, 9)), camera: vista },
+      { rotulo: '2. rings around the joints', cena: cena(new THREE.Mesh(geometria(inteiro.malha), new THREE.MeshBasicMaterial({ color: 0x55584f, wireframe: true }))), camera: vista },
+      { rotulo: '3. body and clothes', cena: cena(solidoDe(semCabeca.malha)), camera: vista },
+      { rotulo: '4. head, face, hair and hat', cena: cena(solidoDe(inteiro.malha)), camera: vista },
+    ], { colunas: 4, alto: 620, rotulo: 26 })
+  },
+
+  // Twelve of a village, dressed together so that no two come out alike.
+  villagers() {
+    const quem = [['padeiro', 'baker', true], ['ferreiro', 'smith', false], ['pescador', 'fisher', false], ['tecela', 'weaver', true], ['apicultora', 'beekeeper', true], ['lenhador', 'woodcutter', false], ['oleiro', 'potter', true], ['lavrador', 'farmer', false], ['taberneiro', 'innkeeper', false], ['pedreiro', 'mason', true], ['morador', 'child', false, 'crianca'], ['morador', 'elder', true, 'idoso']]
+    const gente = quem.map(([oficio, , fem, idade = 'adulto'], i) => vizinho({ id: i + 3, oficio, fem, idade, x: i * 3, ang: 0.45 }))
+    vestirGrupo(gente)
+    // The row is long, so the sun's shadow has to cover all of it.
+    const m = povoado(gente, { alcance: 40 })
+    m.ate(1.5)
+    return cartaz(gente.map((b, i) => ({ rotulo: quem[i][1], cena: m.cena, camera: (w, h) => m.olhar(emPe(b.x), w, h, { giro: 0, eleva: 0.3, folga: 1 }) })), { colunas: 6, alto: 380, rotulo: 26 })
+  },
+
+  // One blow of the smith, six moments of it.
+  'gesture-steps'() {
+    const b = vizinho({ ...FERREIRO, gesto: 'martelar', ang: 0 }), m = povoado([b], { alcance: 2 })
+    b.roupa = sortearPessoa(b)
+    // The animation keeps its own clock for each person: a blow takes 1.05 of its seconds.
+    const ciclo = 1.05 / b.roupa.jeito.ritmo, inicio = 3 * ciclo - (b.roupa.jeito.fase % 1.05) / b.roupa.jeito.ritmo
+    const momentos = [['raises', 0.2], ['holds', 0.53], ['comes down', 0.68], ['strikes', 0.745], ['bounces', 0.8], ['gathers', 0.93]]
+    let t = 0
+    m.uni.uPixel.value = 0.003
+    return cartaz(momentos.map(([rotulo, u]) => {
+      const alvo = inicio + u * ciclo
+      for (; t < alvo; t = Math.min(alvo, t + 1 / 60)) m.posar(t)
+      m.posar(alvo)
+      const [c, g] = folhaEmBranco(533, 613)
+      desenhar(g, m.cena, m.olhar([[0, 0, -0.25], [0, 0, 0.95], [0, 1.4, -0.25], [0, 1.4, 0.95]], 533, 613, { giro: 1.15, eleva: 0.3, folga: 1.04 }), 0, 0, 533, 613)
+      return { rotulo, imagem: c }
+    }).map(({ rotulo, imagem }) => ({ rotulo, cena: new THREE.Scene(), camera: () => new THREE.Camera(), sobre: (g, x, y, w, h) => g.drawImage(imagem, x, y, w, h) })), { colunas: 3, alto: Math.round((Math.floor(LARGURA / 3) * 460) / 400), rotulo: 28 })
+  },
+
+  // Walking: a planted foot stays where it was put. Each red dot is a place a foot stood.
+  'walking'() {
+    const b = vizinho({ id: 9, oficio: 'padeiro', fem: true, x: -1.6, ang: Math.PI / 2, andando: true }), m = povoado([b], { alcance: 3 })
+    b.roupa = { ...sortearPessoa(b), saia: false, roupaTopo: 'tunica', comprimento: 0 }
+    const w = 720, h = 330, [c, g] = folhaEmBranco(w, h), apoiado = [false, false], marcas = []
+    m.uni.uPixel.value = 0.004
+    const pontos = [[-1.9, 0, 0], [1.8, 0, 0], [-1.9, 1.55, 0], [1.8, 1.55, 0]]
+    let t = 0
+    return filme(48, (k) => {
+      for (let i = 0; i < 2; i++) {
+        t += 1 / 30
+        b.x += 0.62 / 30
+        m.posar(t)
+        b.boneco.passo.pes.forEach((p, i) => {
+          if (p.apoio && !apoiado[i]) { const marca = new THREE.Mesh(new THREE.CircleGeometry(0.035, 16).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: VERMELHO })); marca.position.set(p.x, 0.004, p.z); m.cena.add(marca); marcas.push(marca) }
+          apoiado[i] = p.apoio
+        })
+      }
+      g.fillStyle = PAPEL
+      g.fillRect(0, 0, w, h)
+      desenhar(g, m.cena, m.olhar(pontos, w, h, { giro: 0.25, eleva: 0.42, folga: 1.02 }), 0, 0, w, h)
+      return c
+    }, { fps: 15, pausa: 1.5, cores: 80 })
+  },
+
   // The seven tiles the program draws when the page opens: their tone above, their height below.
   'ground-layers'() {
     const nomes = Object.keys(SOLO), lado = Math.floor(LARGURA / nomes.length), [c, g] = folhaEmBranco(LARGURA, lado * 2 + 120)
