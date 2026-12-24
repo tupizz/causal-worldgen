@@ -44,9 +44,14 @@ const CENAS = {
     conferir('tocar numa casa diz por que ela está ali', 'nome e 3 motivos, um deles a pedra das paredes', JSON.stringify(b), b?.length === 4 && b.some((t) => t.startsWith('As paredes são de')))
     await p.screenshot({ path: raiz + 'fotos/mundo-resposta.png' })
     await p.click('#fechar'); conferir('o X fecha a resposta', null, (await ler()).cartao)
-    const gente = await p.waitForFunction(() => { const f = [Math.sin(mundo.vista.giro), Math.cos(mundo.vista.giro)], b = mundo.gente().find((g) => g.andando && ![...mundo.obras.values()].some((o) => { const x = o.x - g.x, z = o.z - g.z, frente = x * f[0] + z * f[1]; return frente > -1 && frente < 16 && Math.abs(x * f[1] - z * f[0]) < o.raio })); return b && [b.x, b.y + 0.8, b.z, b.faz] }, null, { timeout: 40000 }).then((h) => h.jsonValue())
-    const [gx, gy] = await naTela(p, ...gente.slice(0, 3)); await p.mouse.click(gx, gy); await espera(500)
-    const g = (await ler()).cartao
+    // Whoever walks may have moved on by the time the click lands on a busy machine: then try again, as anybody would.
+    let g = null
+    for (let vez = 0; vez < 5 && g?.length !== 2; vez++) {
+      await p.keyboard.press('Escape')
+      const gente = await p.waitForFunction(() => { const f = [Math.sin(mundo.vista.giro), Math.cos(mundo.vista.giro)], b = mundo.gente().find((g) => g.andando && ![...mundo.obras.values()].some((o) => { const x = o.x - g.x, z = o.z - g.z, frente = x * f[0] + z * f[1]; return frente > -1 && frente < 16 && Math.abs(x * f[1] - z * f[0]) < o.raio })); return b && [b.x, b.y + 0.8, b.z, b.faz] }, null, { timeout: 40000 }).then((h) => h.jsonValue())
+      const [gx, gy] = await naTela(p, ...gente.slice(0, 3)); await p.mouse.click(gx, gy); await espera(500)
+      g = (await ler()).cartao
+    }
     conferir('tocar num morador diz o que ele faz agora e por quê', 'nome e uma frase', JSON.stringify(g), !!g && g.length === 2 && g[1].split(' ').length > 2)
     await p.keyboard.press('Escape'); conferir('Esc fecha a resposta', null, (await ler()).cartao)
     // The layers tell the story from bare land to plants.
@@ -173,7 +178,7 @@ const CENAS = {
     const ler1 = []; let k = 0
     for (const e of o.etapas) {
       // Some way into the stage, at an hour when people work: a stage may run over a night.
-      const quando = [0.7, 0.5, 0.85, 0.3, 0.6, 0.4, 0.95, 0.15, 0.05].map((f) => e.t0 + (e.t1 - e.t0) * f), dia = quando.find((t) => horaDe(t) > 8 && horaDe(t) < 17.5) ?? quando[0]
+      const quando = [0.7, 0.5, 0.85, 0.3, 0.6, 0.4, 0.95, 0.15, 0.05].map((f) => e.t0 + (e.t1 - e.t0) * f), cabe = (t) => horaDe(t) > 8 && horaDe(t) < 17.5, dia = quando.find((t) => cabe(t) && e.t1 - t > 5) ?? quando.find(cabe) ?? quando[0]
       await p.evaluate((t) => mundo.relogio.por(t), dia); await espera(1200)
       await p.screenshot({ path: raiz + `fotos/obra-${String(++k).padStart(2, '0')}-${e.id}.png` })
       // Someone standing in front answers first; a step to the side reaches the site.
