@@ -191,10 +191,12 @@ function receberPedaco(p, r) {
 function receberObra(p, r) {
   const m = malhaDePredio(r.partes, matPredio, p), o = { ...p, bocas: r.bocas, malha: m, nasce: performance.now(), usado: performance.now() }
   const flor = r.plantas.filter((f) => f.ficha >= 0)
+  // Everything that grows on the building hides with it while it is not up.
+  m.grupo.add((o.flora = new THREE.Group()))
   // Flowers of the building stand in the world, because pictures always face the camera.
   const c = Math.cos(p.giro), k = Math.sin(p.giro), lugar = (f) => [f.x * c + f.z * k, f.y, f.z * c - f.x * k]
-  if (flor.length) { const d = new Float32Array(flor.length * 8); flor.forEach((f, i) => d.set([...lugar(f), f.k ?? 1, f.ficha, f.tom ?? 0, i, f.brilho ?? 1], i * 8)); const s = figuras.malha(d, { comSombra: false }); s.rotation.y = -p.giro; m.grupo.add(s); o.flores = s }
-  for (const h of r.plantas) if (h.ficha < 0) { const a = FICHAS.findIndex((f) => f.sp === 'hera' && f.v === (h.v ?? 0) % 4), q = figuras.malhas[a]; if (!q) continue; const e = new THREE.InstancedMesh(q.geometry, figuras.vivos.folha, 1); e.setMatrixAt(0, new THREE.Matrix4().compose(new THREE.Vector3(h.x, h.y, h.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), h.giro ?? 0), new THREE.Vector3().setScalar(h.k ?? 1))); e.receiveShadow = true; m.grupo.add(e) }
+  if (flor.length) { const d = new Float32Array(flor.length * 8); flor.forEach((f, i) => d.set([...lugar(f), f.k ?? 1, f.ficha, f.tom ?? 0, i, f.brilho ?? 1], i * 8)); const s = figuras.malha(d, { comSombra: false }); s.rotation.y = -p.giro; o.flora.add(s); o.flores = s }
+  for (const h of r.plantas) if (h.ficha < 0) { const a = FICHAS.findIndex((f) => f.sp === 'hera' && f.v === (h.v ?? 0) % 4), q = figuras.malhas[a]; if (!q) continue; const e = new THREE.InstancedMesh(q.geometry, figuras.vivos.folha, 1); e.setMatrixAt(0, new THREE.Matrix4().compose(new THREE.Vector3(h.x, h.y, h.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), h.giro ?? 0), new THREE.Vector3().setScalar(h.k ?? 1))); e.receiveShadow = true; o.flora.add(e) }
   if (captura || calmo || nivel === 2) o.nasce = -1e9
   else m.vestir(o.roupa = matPredio.nascendo())
   m.grupo.visible = false
@@ -422,7 +424,7 @@ function quadro(agora) {
   for (const o of obras.values()) {
     if (!o.malha?.grupo.visible) continue
     const t = Math.min(calmo ? 1 : (agora - o.nasce) / 1100, casas)
-    if (t < 1) { o.roupa ??= matPredio.nascendo(); o.roupa.uNasce.value = Math.max(0, t); o.malha.vestir(o.roupa); sombraVelha = true; if (o.flores) o.flores.visible = false } else if (o.roupa) { o.malha.vestir(matPredio.pronto); o.roupa.solido.dispose(); o.roupa.sombra.dispose(); o.roupa = null; sombraVelha = true; if (o.flores) o.flores.visible = true }
+    if (t < 1) { o.roupa ??= matPredio.nascendo(); o.roupa.uNasce.value = Math.max(0, t); o.malha.vestir(o.roupa); sombraVelha = true; o.flora.visible = false } else if (o.roupa) { o.malha.vestir(matPredio.pronto); o.roupa.solido.dispose(); o.roupa.sombra.dispose(); o.roupa = null; sombraVelha = true; o.flora.visible = true }
     for (const r of o.malha.rodas) { r.m.quaternion.setFromAxisAngle(r.eixo, uni.uTempo.value * r.vel); if (vista.alt < 40) sombraViva = true }
   }
   if (modelos === FICHAS.length) figuras.virar(vista.giro, vista.giro === alvo.giro)
