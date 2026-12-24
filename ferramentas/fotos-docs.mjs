@@ -144,6 +144,12 @@ const CENAS = {
     const jogar = (n) => p.evaluate((n) => { jogo.estado.andou = true; dica.hidden = true; for (let i = 0; i < n; i++) { if (i % 4 === 0) jogo.robo(true); jogo.andar(1 / 30) } jogo.desenhar(1 / 30) }, n)
     await jogar(150)
     await filme(p, 'builder.gif', 40, () => jogar(36), { fps: 8, largura: 520, cores: 80, pausa: 1 })
+    await p.setViewportSize({ width: 1200, height: 750 })
+    await jogar(2)
+    // Coins in flight move by the real clock: let them land.
+    await p.waitForTimeout(2500)
+    await p.evaluate(() => jogo.desenhar(1 / 30))
+    await foto(p, 'builder.webp')
     await p.context().close()
     const c = await abrir('construtor.html', 'vila=2', { largura: 390, altura: 740, escala: 2, celular: true })
     await c.evaluate(() => { jogo.estado.andou = true; dica.hidden = true; alavanca.classList.remove('mostra'); for (let i = 0; i < 1500; i++) { if (i % 4 === 0) jogo.robo(true); jogo.andar(1 / 30) } jogo.desenhar(1 / 30) })
