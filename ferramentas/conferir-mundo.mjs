@@ -10,6 +10,8 @@ import { planoDeObra, ETAPAS } from '../engine/obra.js'
 import { construir } from '../engine/construir.js'
 import { paraDentro } from '../engine/povo.js'
 import { DIA, horaDe, segundoDe } from '../engine/hora.js'
+import { neblinaNaHora } from '../engine/neblina.js'
+import { terraSeca } from '../engine/poeira.js'
 import { limites } from '../gerador/base.js'
 
 const VILA = 230, longe = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
@@ -108,6 +110,23 @@ function conferir(semente) {
   if (porPorte[0]) { const resumo = (e) => { const r = vidaDaVila(e, e.povo.sitios.em(porPorte[0].i, porPorte[0].j)); return JSON.stringify([r.obras.map((o) => [o.lote.x, o.lote.z, o.t0, o.t1, Array.from(o.camadas.fica.poe.slice(0, 40))]), r.gente.map((p) => estadoDe(p, 700)?.x)]) }; const fresca = criarEngine({ semente }); exigir(resumo(fresca) === resumo(outro), 'mesmo número, mesmas obras e mesma gente, em qualquer ordem', porPorte[0].nome) }
   exigir(ida.every((v, k) => v === volta[k]), 'mesmo número, mesmo mundo, em qualquer ordem', `${ida.findIndex((v, k) => v !== volta[k])}`)
   exigir(pontos.every((p) => { const r = m.porque(...p); return r.nome && r.razoes.length && !/undefined|NaN|null|Infinity/.test(r.razoes.join()) }), 'todo lugar tem resposta', '')
+
+  // The mist: gone from mid-morning until late in the evening, low over the land, thicker by the water than on dry heights, and spoken of only where it lies.
+  let naAgua = [0, 0], noAlto = [0, 0]
+  for (let h = 9.5; h <= 22.5; h += 0.25) exigir(neblinaNaHora(h) === 0, 'sem neblina das nove e meia da manhã às dez e meia da noite', `${h} h`)
+  for (const [x, z] of pontos) {
+    const q = m.neblina.em(x, z), h = m.solo(x, z), beira = Math.min(m.P.rio, m.P.lago), chao = Math.max(h, m.P.rio < 0 ? m.P.nivel : -99, m.P.lago < 0 ? m.P.oLago.nivel : -99)
+    if (beira < 6 && h < 20) naAgua = [naAgua[0] + q.forca, naAgua[1] + 1]
+    if (beira > 40 && h > 20) noAlto = [noAlto[0] + q.forca, noAlto[1] + 1]
+    exigir(q.forca >= 0 && q.forca <= 1 && q.topo - Math.max(chao, terra.macro(x, z)) < 9, 'a neblina fica junto do chão', `${at(x, z)} ${(q.topo - chao).toFixed(1)} m`)
+    // Dust: none from water, from grass away from roads and houses, from paving, or while the dew is on the ground.
+    const { V, T } = m, chaoSeco = { via: V.via, lote: T.lote, acesso: T.acesso, agua: beira, umido: terra.clima(x, z).umido }
+    if (beira < 0 || (V.via > 1 && T.lote > 1 && T.acesso > 1)) exigir(terraSeca(chaoSeco) < 0.05, 'água e capim não soltam poeira', at(x, z))
+    exigir(terraSeca({ ...chaoSeco, calcado: 1 }) === 0 && terraSeca({ ...chaoSeco, orvalho: 1 }) === 0, 'calçada e orvalho não soltam poeira', at(x, z))
+    const frase = m.porque(x, z, 6.5).razoes.length - m.porque(x, z).razoes.length
+    exigir(frase === (q.forca * neblinaNaHora(6.5) >= 0.22 ? 1 : 0) && m.porque(x, z, 12).razoes.length === m.porque(x, z).razoes.length, 'o mundo fala da neblina onde ela está', at(x, z))
+  }
+  if (naAgua[1] > 5 && noAlto[1] > 5) exigir(naAgua[0] / naAgua[1] > 2 * (noAlto[0] / noAlto[1]), 'mais neblina na beira da água do que no alto', `${(naAgua[0] / naAgua[1]).toFixed(2)} e ${(noAlto[0] / noAlto[1]).toFixed(2)}`)
 
   // 7. Squares drawn by different workers meet without a gap.
   const A = criarOficina(), B = criarOficina(), mundo = { semente, ajustes: {} }

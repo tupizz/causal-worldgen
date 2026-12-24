@@ -55,6 +55,8 @@ for (const semente of sementes) {
     const a = pt.porque(x, z), b = en.porque(x, z)
     if (a.razoes.length !== b.razoes.length) falhar('mesmas razões', `${semente} ${x},${z}`)
     ler([b.nome, ...b.razoes], 'chão')
+    // Before dawn and early in the morning the same places also speak of the mist.
+    if ((x + z) % 3 === 0) for (const hora of [3, 7]) { const c = pt.porque(x, z, hora).razoes, d = en.porque(x, z, hora).razoes; if (c.length !== d.length) falhar('mesma neblina', `${semente} ${x},${z}`); ler(d.slice(b.razoes.length), 'neblina') }
   }
 }
 console.log(`${vilasVistas} vilas e ${frases} frases em inglês lidas, ${reservados} cartões de lote vazio, ${falhas} falhas`)
