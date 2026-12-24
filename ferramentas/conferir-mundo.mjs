@@ -114,6 +114,7 @@ function conferir(semente) {
   // The mist: gone from mid-morning until late in the evening, low over the land, thicker by the water than on dry heights, and spoken of only where it lies.
   let naAgua = [0, 0], noAlto = [0, 0]
   for (let h = 9.5; h <= 22.5; h += 0.25) exigir(neblinaNaHora(h) === 0, 'sem neblina das nove e meia da manhã às dez e meia da noite', `${h} h`)
+  for (let h = 0; h < 24; h += 0.05) exigir(Math.abs(neblinaNaHora((h + 0.05) % 24) - neblinaNaHora(h)) < 0.05, 'a neblina vem e vai aos poucos, também à meia-noite', `${h.toFixed(2)} h`)
   for (const [x, z] of pontos) {
     const q = m.neblina.em(x, z), h = m.solo(x, z), beira = Math.min(m.P.rio, m.P.lago), chao = Math.max(h, m.P.rio < 0 ? m.P.nivel : -99, m.P.lago < 0 ? m.P.oLago.nivel : -99)
     if (beira < 6 && h < 20) naAgua = [naAgua[0] + q.forca, naAgua[1] + 1]

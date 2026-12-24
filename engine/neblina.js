@@ -6,7 +6,7 @@ import { degrau, limitar } from './nucleo.js'
 const VOLTA = [[24, 0], [-24, 0], [0, 24], [0, -24], [16, 16], [16, -16], [-16, 16], [-16, -16]] // the land around, on the grid the page keeps it in
 export const SOME = 9.4 // the hour by which the sun has cleared it
 // How much of the mist of this night there is at hour `h`: it starts before midnight, is whole before dawn and thins as the sun climbs.
-export const neblinaNaHora = (h) => (h > 12 ? degrau(22.6, 26, h) * 0.6 : (0.6 + 0.4 * degrau(1, 4.5, h)) * (1 - degrau(6.3, SOME, h)))
+export const neblinaNaHora = (h) => (h > 12 ? degrau(22.5, 24, h) * 0.6 : (0.6 + 0.4 * degrau(1, 4.5, h)) * (1 - degrau(6.3, SOME, h)))
 export const TEM = 0.22 // from here on there is enough of it to be seen, and to be spoken of
 
 export function criarNeblina({ terra, povo, diz }) {
