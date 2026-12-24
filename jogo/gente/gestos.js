@@ -201,7 +201,7 @@ export const GESTO = {
   varrer: { obj: 'vassoura', banca: 'poeira', duas: 0.2, fn(C, k) {
     const f = k.t * 3.0, a = k.alvo, vai = s1(f), volta = c1(f)
     k.u = frac(f / TAU); k.contato = volta > 0 && Math.abs(vai) < 0.14 // the broom passing over the dust
-    ferrar(C, 'vassoura', [a[0] - vai * 0.13, a[1] + Math.max(0, -volta) * 0.05, a[2] + Math.abs(vai) * 0.02], -0.75, -0.2 - vai * 0.14); segunda(C, 0.2)
+    ferrar(C, 'vassoura', [a[0] - vai * 0.13, a[1] + Math.max(0, -volta) * 0.05, a[2] + Math.abs(vai) * 0.02], -0.95, -0.2 - vai * 0.14); segunda(C, 0.2)
     C[CIN] += 0.24; C[PEI] += 0.06; C[PEI + 1] += -vai * 0.22; C[CIN + 1] += -vai * 0.1; C[PEL] += -vai * 0.015; olhar(k, [a[0] - vai * 0.16, a[1], a[2]])
   } },
   medir: { fn(C, k) {
