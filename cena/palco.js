@@ -53,6 +53,8 @@ function desenharIcones() {
         malha = criarMundoDePecas([kit[tipo]], { ...mundo.uni, uTempo: tempo, uRelogio: { value: 9 }, uPixel: { value: 0.01 }, uFolhas: { value: 1 }, uCinza: { value: 0 }, uSol: { value: SOL } })
         malha.nascer(0, 0)
         c.overrideMaterial = m === branco ? branco.solido : null
+        // The override would paint the ground that only takes the shadow, and the whole icon with it.
+        piso.visible = m !== branco
       } else {
         malha = montarMalhas([kit[tipo]], { ...mat, ...m })
         malha.mostrar(1)
