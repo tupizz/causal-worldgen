@@ -234,7 +234,7 @@ function solver(e, ctx, g, obj, dt, anda, k, chao, tempo) {
     const dx = olha[0] - s[0], dy = olha[1] - s[1], dz = olha[2] - s[2]
     yaw = limitar(Math.atan2(dx, dz) - C[PEI + 1] - C[CIN + 1] - C[PEL + 4], -1.15, 1.15) + C[CAB] * 0.15
     arfa = limitar(Math.atan2(-dy, Math.hypot(dx, dz)), -0.5, 0.75) + C[CAB + 1] * 0.3
-  } else arfa -= (C[CIN] + C[PEI]) * 0.6 + 0.15
+  } else arfa -= (C[CIN] + C[PEI]) * 0.6 + 0.05
   if (olha) arfa -= (C[CIN] + C[PEI]) * 0.75
   const q = Math.min(1, dt * 6.5), h = e.cabeca
   const hy = limitar((yaw - h[0]) * q, -3.2 * dt, 3.2 * dt), hp = limitar((arfa - h[1]) * q, -2.6 * dt, 2.6 * dt)
@@ -265,7 +265,7 @@ function solver(e, ctx, g, obj, dt, anda, k, chao, tempo) {
     // Hanging from the knee, it leans with the shins: the front no nearer than the foremost, the back with the rearmost.
     const f = ang * (1 - c) + (i === O.joelho ? Math.max(0, e.info.canela0 - 0.25, e.info.canela1 - 0.25) : Math.max(-0.2, Math.min(0, e.info.canela0, e.info.canela1))) * c
     em(W, O.quadril, 0, -comp * Math.cos(ang), comp * Math.sin(ang), s)
-    s[0] += ((J[0][0] + J[1][0]) / 2 - s[0]) * c; s[1] += (Math.max(J[0][1], J[1][1]) - 0.005 - s[1]) * c; s[2] += (Math.max(J[0][2], J[1][2]) - (i === O.joelho ? 0.015 : 0.06) - s[2]) * c
+    s[0] += ((J[0][0] + J[1][0]) / 2 - s[0]) * c; s[1] += (Math.max(J[0][1], J[1][1]) - (i === O.joelho ? 0.005 : 0.05) - s[1]) * c; s[2] += (Math.max(J[0][2], J[1][2]) - (i === O.joelho ? 0.015 : 0.06) - s[2]) * c
     orientar(W, i, s, [0, Math.sin(f), Math.cos(f)], [0, Math.cos(f), -Math.sin(f)])
   }
   // Over a bent thigh the cloth lies down on it instead of keeping the fullness it has standing.
