@@ -49,6 +49,7 @@ const numero = (v) => (Number.isFinite(+v) && v !== null && v !== '' ? Math.abs(
 const inicio = new URLSearchParams(location.hash.slice(1)), DIAIS = ['agua', 'serra', 'mata', 'gente']
 const mundo = { semente: numero(inicio.get('m')) ?? numero(url.get('m')) ?? 1, ajustes: Object.fromEntries(DIAIS.map((k) => [k, limitar(+(inicio.get(k) ?? url.get(k) ?? 50) || 0, 0, 100) / 100])) }
 const relogio = criarRelogio(mundo)
+let sombraViva = false, semSombraHa = 0
 let versao = 0, bruto = null // `bruto` only knows the big shapes; good enough to guess which squares are in sight
 const vista = { x: 0, z: 0, y: 0, alt: 40, giro: Math.PI / 4 }, alvo = { ...vista }
 const pedacos = new Map(), obras = new Map(), oficiais = criarOficiais({ sozinho: url.has('sozinho') })
@@ -338,10 +339,11 @@ function enquadrar() {
 }
 const sx = new THREE.Vector3(), sy = new THREE.Vector3(), sombraAntes = { R: 0, x: 1e9, y: 0, z: 0 }
 function iluminar() {
-  // The box of shadows follows the view in whole steps of its own pixels, so edges do not crawl.
-  const H = vista.alt, need = Math.hypot(H * camera.aspecto, H / SE) * 1.04 + 8, R = 1.2 ** Math.ceil(Math.log(need) / Math.log(1.2)), t = (2 * R) / sol.shadow.mapSize.x
+  // The box of shadows is a little wider than the view and follows it in steps of 1/24 of its size, whole pixels of its own each:
+  // edges do not crawl, and walking redraws it now and then instead of on every frame.
+  const H = vista.alt, need = Math.hypot(H * camera.aspecto, H / SE) * 1.09 + 8, R = 1.2 ** Math.ceil(Math.log(need) / Math.log(1.2)), t = (2 * R) / sol.shadow.mapSize.x, passo = t * Math.round(sol.shadow.mapSize.x / 48)
   sx.set(SOL.z, 0, -SOL.x).normalize(); sy.crossVectors(SOL, sx)
-  const u = Math.round((vista.x * sx.x + vista.y * sx.y + vista.z * sx.z) / t) * t, v = Math.round((vista.x * sy.x + vista.y * sy.y + vista.z * sy.z) / t) * t, w = vista.x * SOL.x + vista.y * SOL.y + vista.z * SOL.z
+  const u = Math.round((vista.x * sx.x + vista.y * sx.y + vista.z * sx.z) / passo) * passo, v = Math.round((vista.x * sy.x + vista.y * sy.y + vista.z * sy.z) / passo) * passo, w = Math.round((vista.x * SOL.x + vista.y * SOL.y + vista.z * SOL.z) / 8) * 8
   const x = sx.x * u + sy.x * v + SOL.x * w, y = sx.y * u + sy.y * v + SOL.y * w, z = sx.z * u + sy.z * v + SOL.z * w
   if (R === sombraAntes.R && Math.hypot(x - sombraAntes.x, y - sombraAntes.y, z - sombraAntes.z) < t * 0.5) return false
   Object.assign(sombraAntes, { R, x, y, z })
@@ -365,7 +367,7 @@ function viver(dt) {
   bonecos.grupo.visible = aVista.length > 0
   if (aVista.length) {
     bonecos.posar(aVista, uni.uTempo.value + 10, () => 0, false)
-    if (vista.alt < 40) sombraVelha = true
+    if (vista.alt < 40) sombraViva = true
   }
   if (seguido) tracar(Float32Array.from(Array.from({ length: 25 }, (_, k) => [seguido.x + Math.cos((k / 24) * 6.2832) * 0.55, seguido.y + 0.06, seguido.z + Math.sin((k / 24) * 6.2832) * 0.55]).flat()))
   // The open card keeps up with what is happening.
@@ -414,13 +416,15 @@ function quadro(agora) {
     if (!o.malha?.grupo.visible) continue
     const t = Math.min(calmo ? 1 : (agora - o.nasce) / 1100, casas)
     if (t < 1) { o.roupa ??= matPredio.nascendo(); o.roupa.uNasce.value = Math.max(0, t); o.malha.vestir(o.roupa); sombraVelha = true; if (o.flores) o.flores.visible = false } else if (o.roupa) { o.malha.vestir(matPredio.pronto); o.roupa.solido.dispose(); o.roupa.sombra.dispose(); o.roupa = null; sombraVelha = true; if (o.flores) o.flores.visible = true }
-    for (const r of o.malha.rodas) { r.m.quaternion.setFromAxisAngle(r.eixo, uni.uTempo.value * r.vel); if (vista.alt < 40) sombraVelha = true }
+    for (const r of o.malha.rodas) { r.m.quaternion.setFromAxisAngle(r.eixo, uni.uTempo.value * r.vel); if (vista.alt < 40) sombraViva = true }
   }
-  if (modelos === FICHAS.length) figuras.virar(vista.giro)
+  if (modelos === FICHAS.length) figuras.virar(vista.giro, vista.giro === alvo.giro)
   ar.respirar(vista)
   if (nivel === 2 || vista.alt > TROCA[1] * 0.75) vestirObras()
   viver(dt); fumegar()
-  if (iluminar() || sombraVelha) { renderer.shadowMap.needsUpdate = true; sombraVelha = false }
+  // People and wheels move a little at a time: their shadows are redrawn every other frame, everything else at once.
+  semSombraHa++
+  if (iluminar() || sombraVelha || (sombraViva && semSombraHa >= 2)) { renderer.shadowMap.needsUpdate = true; sombraVelha = sombraViva = false; semSombraHa = 0 }
   renderer.render(cena, camera)
   porNomes()
   // Slow machines draw fewer pixels.

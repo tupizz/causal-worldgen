@@ -78,7 +78,8 @@ function ordenar(g, idx, pos, giro) {
   const saida = new idx.constructor(inicio.at(-1))
   let n = 0
   for (const l of ordem) for (const t of l) { saida[n++] = idx[t]; saida[n++] = idx[t + 1]; saida[n++] = idx[t + 2] }
-  g.setIndex(new THREE.BufferAttribute(saida, 1))
+  // Once on the graphics card the list is not read again.
+  g.setIndex(new THREE.BufferAttribute(saida, 1).onUpload(function () { this.array = null }))
   // Where sector `s` of the compass starts in the list, counting on past a full turn.
   const onde = (s) => s + Math.floor(s / MEIA)
   g.userData.faces = { inicio, onde, sol: [inicio.at(-2), sol.length * 3] }
