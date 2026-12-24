@@ -45,6 +45,7 @@ function instrumentar() {
   M.repete = 1
   M.fila = []; M.sem = null; M.medindo = false
   R.render = function (cena, camera) {
+    if (cena === mundo.cena) M.camera = camera
     if (!M.medindo) return render.call(this, cena, camera)
     const escondidos = []
     if (M.sem === 'sombras') R.shadowMap.needsUpdate = false
@@ -60,10 +61,29 @@ function instrumentar() {
     for (const o of escondidos) o.visible = true
     if (mundo.nuvens) mundo.nuvens.desligadas = false
   }
-  // A fixed load drawn beside the page: times are also given in units of it, which do not move with the machine.
-  const c = new OffscreenCanvas(1024, 1024), g2 = c.getContext('webgl2'), e2 = g2.getExtension('EXT_disjoint_timer_query_webgl2'), prog = g2.createProgram()
-  for (const [tipo, src] of [[g2.VERTEX_SHADER, '#version 300 es\nvoid main(){ vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }'], [g2.FRAGMENT_SHADER, '#version 300 es\nprecision highp float; out vec4 c; void main(){ vec2 p = gl_FragCoord.xy * 0.013; float s = 0.0; for (int i = 0; i < 48; i++) { p = vec2(sin(p.y * 1.7 + s), cos(p.x * 1.3)) + p * 0.97; s += p.x * 0.01; } c = vec4(fract(s), p * 0.1, 1.0); }']]) { const s = g2.createShader(tipo); g2.shaderSource(s, src); g2.compileShader(s); g2.attachShader(prog, s) }
-  g2.linkProgram(prog); g2.useProgram(prog)
+  // A fixed load drawn by the same context between the frames: times are also given in units of it, which move with the machine
+  // the same way the frames do. Its program and target are its own, and the renderer is told to forget what it had bound.
+  const prog = gl.createProgram(), tex = gl.createTexture(), fbo = gl.createFramebuffer()
+  for (const [tipo, src] of [[gl.VERTEX_SHADER, '#version 300 es\nvoid main(){ vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }'], [gl.FRAGMENT_SHADER, '#version 300 es\nprecision highp float; out vec4 c; void main(){ vec2 p = gl_FragCoord.xy * 0.013; float s = 0.0; for (int i = 0; i < 48; i++) { p = vec2(sin(p.y * 1.7 + s), cos(p.x * 1.3)) + p * 0.97; s += p.x * 0.01; } c = vec4(fract(s), p * 0.1, 1.0); }']]) { const sh = gl.createShader(tipo); gl.shaderSource(sh, src); gl.compileShader(sh); gl.attachShader(prog, sh) }
+  gl.linkProgram(prog)
+  gl.bindTexture(gl.TEXTURE_2D, tex); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, 1024, 1024); gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0); gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+  R.resetState()
+  const regua = () => {
+    const q = gl.createQuery()
+    gl.beginQuery(ext.TIME_ELAPSED_EXT, q)
+    R.resetState(); gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.viewport(0, 0, 1024, 1024); gl.useProgram(prog)
+    for (let v = 0; v < M.repete; v++) gl.drawArrays(gl.TRIANGLES, 0, 3)
+    gl.endQuery(ext.TIME_ELAPSED_EXT); R.resetState()
+    return q
+  }
+  // Triangles and draw calls of each part, the same on every machine: one frame drawn several times with nothing moving in between.
+  M.contar = () => {
+    const passo = (sem, sombra) => { const s = M.sem, r = M.repete; M.sem = sem; M.repete = 1; M.medindo = true; R.shadowMap.needsUpdate = sombra; info.reset(); R.render(mundo.cena, M.camera); M.medindo = false; M.sem = s; M.repete = r; return [info.render.triangles, info.render.calls] }
+    const tudo = passo(null, false), comSombra = passo(null, true), partes = { sombras: { tri: comSombra[0] - tudo[0], chamadas: comSombra[1] - tudo[1] } }
+    for (const p of ['terreno', 'agua', 'plantas', 'predios', 'pessoas', 'nuvens']) { const sem = passo(p, false); partes[p] = { tri: tudo[0] - sem[0], chamadas: tudo[1] - sem[1] } }
+    M.fila.forEach(({ q }) => gl.deleteQuery(q)); M.fila = []; R.shadowMap.needsUpdate = true
+    return { tri: comSombra[0], chamadas: comSombra[1], partes }
+  }
   M.medir = async ({ quadros, partes, anda, gira, repete = 6 }) => {
     M.repete = repete
     const nativo = () => new Promise((r) => M.nativo(r)), configs = partes.length % 2 ? [null, null, ...partes] : [null, ...partes], tempos = configs.map(() => []), cpu = [], contas = configs.map(() => null), padrao = []
@@ -79,7 +99,7 @@ function instrumentar() {
         const i = k % configs.length
         if (configs[i] === null) cpu.push([ms, k % 2])
         contas[i] = [info.render.triangles, info.render.calls, ...(contas[i]?.slice(0, 2) ?? [])]
-        if (k % (configs.length * 8) === 0) { const q = g2.createQuery(); g2.beginQuery(e2.TIME_ELAPSED_EXT, q); g2.drawArrays(g2.TRIANGLES, 0, 3); g2.endQuery(e2.TIME_ELAPSED_EXT); g2.flush(); padrao.push(q) }
+        if (k % configs.length === 0) padrao.push(regua())
         if (++k >= quadros * configs.length) { M.antes = M.depois = null; M.parado = true; fim() }
       }
     })
@@ -88,7 +108,7 @@ function instrumentar() {
     const porQuadro = new Map()
     for (const { q, vezes, quadro } of M.fila) { porQuadro.set(quadro, (porQuadro.get(quadro) ?? 0) + (await esperar(gl, q)) / vezes); gl.deleteQuery(q) }
     for (const [quadro, ms] of porQuadro) tempos[quadro % configs.length].push([ms, quadro % 2])
-    const base = []; for (const q of padrao) base.push(await esperar(g2, q))
+    const base = []; for (const q of padrao) base.push((await esperar(gl, q)) / repete)
     M.parado = false
     return { configs, tempos, cpu, contas, base, escala: mundo.escala }
   }
@@ -117,6 +137,7 @@ export async function abrirMedida(navegador, arquivo, { celular = false, freio =
       await dormir(400); await p.waitForFunction(() => window.mundo.cheio(), null, { timeout: 120000 }); await dormir(1500)
     },
     medir: (o) => p.evaluate((o) => __m.medir(o), o),
+    contar: () => p.evaluate(() => __m.contar()),
     parar: () => p.evaluate(() => { __m.parado = true }),
     memoria: () => p.evaluate(() => ({ js: performance.memory.usedJSHeapSize / 1048576, gpu: [...__m.bytes.values()].reduce((a, b) => a + b, 0) / 1048576 })),
     fechar: () => ctx.close(),
