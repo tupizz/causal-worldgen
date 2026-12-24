@@ -43,7 +43,7 @@ export function passar(e, b, t, c, chao) {
     e.fase += (dist / C) * e.arranque
     // A planted foot left too far behind, or ahead after turning back, is lifted out of turn: the legs only reach so far.
     const longe = (i) => { const r = repouso(i, Math.atan2(e.hx, e.hz), {}); return Math.hypot(r.x - e.pes[i].x, r.z - e.pes[i].z) }
-    for (const i of [0, 1]) { const p = e.pes[i], o = e.pes[1 - i]; if (p.s < 0 && !p.solta && ((o.apoio && !o.solta) || p.curto > 0.007) && frac(e.fase + (i ? 0.5 : 0)) < D && (p.curto > 0.012 || (longe(i) > Math.max(D * C * 0.78, c.perna * 0.6) && longe(i) >= longe(1 - i)))) { p.solta = true; p.q = 0; p.dx = p.x; p.dy = p.y; p.dz = p.z; p.dg = p.giro; p.da = p.arfa; p.apoio = false } }
+    for (const i of [0, 1]) { const p = e.pes[i], o = e.pes[1 - i]; if (p.s < 0 && !p.solta && ((o.apoio && !o.solta) || p.curto > 0.005) && frac(e.fase + (i ? 0.5 : 0)) < D && (p.curto > 0.007 || (longe(i) > Math.max(D * C * 0.78, c.perna * 0.6) && longe(i) >= longe(1 - i)))) { p.solta = true; p.q = 0; p.dx = p.x; p.dy = p.y; p.dz = p.z; p.dg = p.giro; p.da = p.arfa; p.apoio = false } }
     e.pes.forEach((p, i) => {
       const u = frac(e.fase + (i ? 0.5 : 0))
       if (p.solta) {

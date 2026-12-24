@@ -49,15 +49,18 @@ export function cabeca(F, r, m, nivel) {
       F.bola([x - d * 0.001, oy - 0.0005, z + 0.0052], 0.0092 * ot, 0.0108 * ot, 0.004, r.olho.cor, 'olhos', 8, 4)
       F.bola([x - d * 0.001 + 0.003, oy + 0.0035, z + 0.0095], 0.0024 * ot, 0.0024 * ot, 0.0015, 0xfffaf0, 'olhos', 5, 3)
       // Upper lid with a darker edge for lashes; it drops when the eyes blink.
-      const lid = (dy, rz, cor, alt) => F.anel(Array.from({ length: 5 }, (_, i) => { const u = i / 4 - 0.5, px = x + u * 0.042 * ot, py = oy + dy * ot - u * u * 0.022 * ot; return { p: [px, py, rosto(px, py) + rz], rx: alt, rz: 0.0035, u: [0, 1, 0], v: [0, 0, 1] } }), 5, { cor, peso: 'palpebras', pontaA: true, pontaB: true })
+      const lid = (dy, rz, cor, alt) => F.anel(Array.from({ length: 5 }, (_, i) => { const u = i / 4 - 0.5, px = x + u * 0.042 * ot, alto = oy + dy * ot - u * u * 0.022 * ot, py = alto - Math.max(0, rosto(x - d * 0.021 * ot, alto) - rosto(px, alto)) * 0.8; return { p: [px, py, rosto(px, py) + rz], rx: alt, rz: 0.0035, u: [0, 1, 0], v: [0, 0, 1] } }), 5, { cor, peso: 'palpebras', pontaA: true, pontaB: true })
       lid(0.019, 0.006, sombrear(pele, 0.93), 0.0048)
-      lid(0.0146, 0.0085, r.fem ? 0x2a1a14 : misturar(pele, 0x2a1a14, 0.55), r.fem ? 0.0024 : 0.0017)
+      F.parte('cilio', () => lid(0.0146, 0.0085, r.fem ? 0x2a1a14 : misturar(pele, 0x2a1a14, 0.55), r.fem ? 0.0024 : 0.0017))
     }
   } else for (const d of [-1, 1]) F.bola([d * sep, oy, rosto(d * sep, oy) + 0.001], (nivel === 1 ? 0.013 : 0.018) * ot, (nivel === 1 ? 0.015 : 0.02) * ot, 0.006, 0x241812, 'cabeca', nivel === 1 ? 6 : 4, nivel === 1 ? 3 : 2)
   // Brows
   if (nivel < 2) {
     const by = oy + (0.034 + r.sobrancelha.alta) * k * Math.max(1, r.olho.tam * 0.95), corB = sombrear(r.cabelo, r.idade === 'idoso' ? 0.95 : 0.82)
-    for (const d of [-1, 1]) F.anel(Array.from({ length: nivel ? 3 : 5 }, (_, i) => { const u = i / (nivel ? 2 : 4) - 0.5, x = d * (sep + u * 0.042 * k), y = by - u * u * 0.03 - u * r.sobrancelha.queda * 0.022; return { p: [x, y, rosto(x, y) + 0.003], rx: 0.0048 * r.sobrancelha.grossa * k * (1 - Math.abs(u) * 0.8), rz: 0.0045, u: [0, 1, 0], v: [0, 0, 1] } }), 5, { cor: corB, peso: 'sobrancelhas', pontaA: true, pontaB: true })
+    // The game looks down on people, and seen from above the outer end of a brow, which lies further back on the face, rides up
+    // into a frown: it drops by what the camera would add to it.
+    const fundo = rosto(sep - 0.021 * k, by)
+    for (const d of [-1, 1]) F.parte('sobrancelha', () => F.anel(Array.from({ length: nivel ? 3 : 5 }, (_, i) => { const u = i / (nivel ? 2 : 4) - 0.5, x = d * (sep + u * 0.042 * k), alto = by - u * u * 0.024 - u * r.sobrancelha.queda * 0.012, y = alto - Math.max(0, fundo - rosto(x, alto)) * 0.8; return { p: [x, y, rosto(x, y) + 0.003], rx: 0.0048 * r.sobrancelha.grossa * k * (1 - Math.abs(u) * 0.8), rz: 0.0045, u: [0, 1, 0], v: [0, 0, 1] } }), 5, { cor: corB, peso: 'sobrancelhas', pontaA: true, pontaB: true }))
   }
   // Nose: a bridge running down to the tip, each kind with its own profile.
   const n = r.nariz, nt = n.tam * k

@@ -67,6 +67,16 @@ export function criarMoradores() {
     }
     if (aVista.length > max) aVista = aVista.sort((a, b) => a.d - b.d).slice(0, max)
     afastar(dt)
+    for (const b of aVista) {
+      // The slope underfoot, from how the walk itself climbs.
+      const d = Math.hypot(b.x - (b.px ?? b.x), b.z - (b.pz ?? b.z))
+      if (!b.andando || d > 0.5) b.rampa = b.andando ? 0 : b.rampa ?? 0
+      else if (d > 0.002) b.rampa = (b.rampa ?? 0) + (Math.max(-0.6, Math.min(0.6, (b.y - b.py) / d)) - (b.rampa ?? 0)) * Math.min(1, dt * 6)
+      b.px = b.x; b.py = b.y; b.pz = b.z
+      // Who talks looks at the face of whoever stands with them.
+      b.outro = null
+      if (b.gesto === 'conversar') { let perto = 1.8; for (const o of aVista) { const l = Math.hypot(o.x - b.x, o.z - b.z); if (o !== b && o.gesto === 'conversar' && l < perto) { perto = l; b.outro = [o.x, o.y + (o.idade === 'crianca' ? 0.75 : 1.15), o.z] } } }
+    }
     return aVista
   }
   return {
