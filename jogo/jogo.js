@@ -2,6 +2,8 @@ import * as THREE from 'three'
 import { ELEVACAO } from '../cena/luz.js'
 import { criarMundo } from '../cena/mundo.js'
 import { gerarVila, vilaAleatoria, VILAS } from '../gerador/vila.js'
+import { OFICIOS } from '../gerador/oficios.js'
+import { diz } from '../cena/idioma.js'
 import { limites } from '../gerador/base.js'
 import { criarSimulacao, REGRAS } from './simulacao.js'
 import { criarBonecos } from './bonecos.js'
@@ -13,6 +15,9 @@ import { criarToque } from './toque.js'
 import { vibrar, voarMoedas, bater, criarOndas, porRumo } from './tela.js'
 
 const $ = (id) => document.getElementById(id)
+// Lots are named in Portuguese by the generator and the simulation; English is only how they are shown.
+const EM_INGLES = new Map([['Sobrado', 'Two-storey house'], ['Casa', 'House'], ['Horta', 'Kitchen garden'], ['Igreja', 'Church'], ['Ponte', 'Bridge'], ['Poço', 'Well'], ['Barraca', 'Market stall'], ['Barco', 'Boat'], ['Carroça', 'Cart'], ['Feno', 'Haystack'], ['Moinho d’água', 'Water mill'], ['Moinho de vento', 'Windmill'], ['Torre de vigia', 'Watchtower'], ...Object.values(OFICIOS).map((o) => [o.nome, o.en])])
+const dito = (nome) => diz(nome, EM_INGLES.get(nome) ?? nome)
 const url = new URLSearchParams(location.search)
 const tempo = { value: 0 }, som = criarSom()
 // Fingers get their own layout, framing and controls; a mouse keeps the page as it always was.
@@ -137,6 +142,7 @@ function prender(el, x, y, z) {
 }
 
 // --- numbers on screen ---
+const emObra = (n) => diz(`${n} obras`, n === 1 ? '1 site' : `${n} sites`)
 const visto = {}
 const escrever = (id, valor, fazer) => { if (visto[id] !== valor) { visto[id] = valor; fazer(valor) } }
 // The open site the marker points to: the closest one somebody can reach from here.
@@ -151,7 +157,7 @@ function marcar() {
   const o = j.rumo, v = s.voce, mostra = !!o && !s.obraPerto && !j.festaEm
   el.hidden = !mostra
   if (!mostra) return
-  escrever('rumo', o.nome, (n) => (el.querySelector('b').textContent = n))
+  escrever('rumo', o.nome, (n) => (el.querySelector('b').textContent = dito(n)))
   // Measuring the page forces a layout, so sizes are read only when the screen or the label changes.
   const chave = `${o.nome} ${innerWidth}x${innerHeight}`
   if (medidas.chave !== chave) medidas = { chave, w: el.offsetWidth, h: el.offsetHeight, esq: 10, dir: innerWidth - 10, topo: $('topo').getBoundingClientRect().bottom + 46, base: $('acoes').getBoundingClientRect().top - 8 }
@@ -164,11 +170,11 @@ function painel(tudo = false) {
   escrever('equipe', s.bonecos.length, (v) => ($('equipe').textContent = v))
   const o = s.obraPerto, vila = $('vila'), inteira = Math.floor((s.colocadas / s.total) * 100), aqui = o ? Math.floor((o.feito / o.fila.length) * 100) : 0
   // On a phone one card says both things: the site at hand, or the village and how many sites are left.
-  const cartao = !dedo ? [j.vila.receita.nome, `${inteira}%`, inteira] : o ? [o.nome, `${aqui}%`, aqui] : [j.vila.receita.nome, `${[...s.obras.values()].filter((q) => !q.pronta).length} obras`, inteira]
-  escrever('cartao', cartao[0], (v) => (vila.querySelector('b').textContent = v))
+  const cartao = !dedo ? [j.vila.receita.nome, `${inteira}%`, inteira] : o ? [o.nome, `${aqui}%`, aqui] : [j.vila.receita.nome, emObra([...s.obras.values()].filter((q) => !q.pronta).length), inteira]
+  escrever('cartao', cartao[0], (v) => (vila.querySelector('b').textContent = dito(v)))
   escrever('resta', cartao[1], (v) => (vila.querySelector('span').textContent = v))
   escrever('pct', cartao[2], (v) => (vila.querySelector('i').style.transform = `scaleX(${v / 100})`))
-  escrever('custo', custo, (v) => { contratar.querySelector('span').textContent = v === null ? 'Equipe completa' : 'Contratar'; contratar.querySelector('b').textContent = v ?? ''; contratar.querySelector('.moeda').hidden = v === null })
+  escrever('custo', custo, (v) => { contratar.querySelector('span').textContent = v === null ? diz('Equipe completa', 'Full crew') : diz('Contratar', 'Hire'); contratar.querySelector('b').textContent = v ?? ''; contratar.querySelector('.moeda').hidden = v === null })
   escrever('pode', custo !== null && s.moedas >= custo, (v) => {
     contratar.disabled = !v
     // The moment hiring becomes possible is worth noticing.
@@ -180,11 +186,12 @@ function painel(tudo = false) {
     escrever('quantos', s.vizinhosPerto(), (v) => (ajuda.querySelector('b').textContent = `+${v}`))
   }
   const espera = Math.ceil(s.ajudaEm - s.tempo), dura = Math.ceil(s.ajudaAte - s.tempo)
-  escrever('ajuda', dura > 0 ? `Ajudando ${dura} s` : espera > 0 ? `Pedir ajuda em ${espera} s` : 'Pedir ajuda', (v) => { ajuda.querySelector('span').textContent = v; ajuda.disabled = v !== 'Pedir ajuda' })
+  const pedivel = diz('Pedir ajuda', 'Ask for help')
+  escrever('ajuda', dura > 0 ? diz(`Ajudando ${dura} s`, `Helping ${dura} s`) : espera > 0 ? diz(`Pedir ajuda em ${espera} s`, `Ask for help in ${espera} s`) : pedivel, (v) => { ajuda.querySelector('span').textContent = v; ajuda.disabled = v !== pedivel })
   const etiqueta = $('obra')
   etiqueta.classList.toggle('on', !!o)
   if (o && !dedo) {
-    escrever('obra', o.nome, (v) => (etiqueta.querySelector('b').textContent = v))
+    escrever('obra', o.nome, (v) => (etiqueta.querySelector('b').textContent = dito(v)))
     escrever('feito', Math.floor((o.feito / o.fila.length) * 100), (v) => { etiqueta.querySelector('span').textContent = `${v}%`; etiqueta.querySelector('i').style.transform = `scaleX(${v / 100})` })
     prender(etiqueta, o.lote.x, Math.max(1.4, j.alturas.get(o.id) * Math.min(1, (o.feito / o.fila.length) * 1.1) + 0.9), o.lote.z)
   }
@@ -350,23 +357,23 @@ function menu(abrir) {
 }
 $('menu').onclick = () => menu(!document.documentElement.classList.contains('menu'))
 $('contratar').onclick = contratar
-$('som').onclick = () => { som.abrir(); const l = som.alternar(); $('som').setAttribute('aria-pressed', l); $('som').textContent = l ? 'Som' : 'Sem som' }
+$('som').onclick = () => { som.abrir(); const l = som.alternar(); $('som').setAttribute('aria-pressed', l); $('som').textContent = l ? diz('Som', 'Sound') : diz('Sem som', 'Sound off') }
 const outra = (manter) => comecar(vilaAleatoria(Math.floor(Math.random() * 1e6)), manter ? { equipe: j.sim.contratados(), moedas: j.sim.moedas } : {})
-$('cor').onclick = () => { const v = mundo.uni.uCinza.value === 0; mundo.cinza(v); $('cor').textContent = v ? 'Colorir' : 'Cinza' }
-if (url.has('cinza')) $('cor').textContent = 'Colorir'
+$('cor').onclick = () => { const v = mundo.uni.uCinza.value === 0; mundo.cinza(v); $('cor').textContent = v ? diz('Colorir', 'Colour') : diz('Cinza', 'Grey') }
+if (url.has('cinza')) $('cor').textContent = diz('Colorir', 'Colour')
 // Leaving a village with work in it takes two taps.
 let armado = 0, desarme = 0
 function desarmar() {
   armado = 0
   clearTimeout(desarme)
-  $('outra').textContent = 'Outra vila'
+  $('outra').textContent = diz('Outra vila', 'Another village')
   $('outra').classList.remove('perigo')
 }
 $('outra').onclick = (e) => {
   const agora = e.timeStamp, comecada = !j.sim.pronta && (j.sim.moedas > 0 || j.sim.contratados() > 0 || [...j.sim.obras.values()].some((o) => o.feito))
   if (comecada && !armado) {
     armado = agora
-    $('outra').textContent = 'Apagar vila?'
+    $('outra').textContent = diz('Apagar vila?', 'Erase village?')
     $('outra').classList.add('perigo')
     desarme = setTimeout(desarmar, 4000)
   } else if (!comecada || agora - armado > 450) { menu(false); outra(false) }
@@ -419,8 +426,8 @@ function desenhar(dt) {
     $('acoes').hidden = true
     document.documentElement.classList.add('festa')
     $('fim').hidden = false
-    $('fim').querySelector('h1').textContent = `${j.vila.receita.nome} está pronta`
-    $('fim').querySelector('p').textContent = `${Math.floor(t / 60)} min ${t % 60} s, ${n === 0 ? 'sem contratar ninguém' : n === 1 ? '1 contratado' : `${n} contratados`}`
+    $('fim').querySelector('h1').textContent = diz(`${j.vila.receita.nome} está pronta`, `${j.vila.receita.nome} is finished`)
+    $('fim').querySelector('p').textContent = `${Math.floor(t / 60)} min ${t % 60} s, ${n === 0 ? diz('sem contratar ninguém', 'without hiring anyone') : n === 1 ? diz('1 contratado', '1 hired') : diz(`${n} contratados`, `${n} hired`)}`
   }
   mirar(dt)
   painel()
@@ -458,7 +465,7 @@ addEventListener('resize', () => {
 medir()
 // With fingers there is no sentence to read: a ghost stick shows the gesture.
 if (dedo) { $('dica').hidden = true; $('alavanca').classList.add('mostra') }
-else $('dica').textContent = 'Ande com W A S D ou clique no chão'
+else $('dica').textContent = diz('Ande com W A S D ou clique no chão', 'Walk with W A S D or click the ground')
 {
   const pedida = url.has('semente') ? vilaAleatoria(Number(url.get('semente'))) : url.has('vila') ? VILAS[Math.max(0, Number(url.get('vila')) - 1) % VILAS.length] : null, salvo = lembrado()
   if (salvo?.pronta && !pedida) comecar(vilaAleatoria(Math.floor(Math.random() * 1e6)), salvo)

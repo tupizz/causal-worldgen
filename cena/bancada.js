@@ -3,8 +3,10 @@ import * as THREE from 'three'
 import { criarPlantas, materiaisDePlanta } from './plantas-vivas.js'
 import { ESPECIES } from '../gerador/flora.js'
 import { texturaDeRuido } from './texturas.js'
+import { diz } from './idioma.js'
 
 const NOMES = { bordo: 'Bordo', dente: 'Dente-de-leão', centaurea: 'Centáurea', seixos: 'Seixos', cogumelo: 'Cogumelos', trevo: 'Trevo', toco: 'Toco', galho: 'Galho caído', girassol: 'Girassol', carvalho: 'Carvalho', macieira: 'Macieira', betula: 'Bétula', salgueiro: 'Salgueiro', pinheiro: 'Pinheiro', cipreste: 'Cipreste', moita: 'Moita', roseira: 'Roseira', samambaia: 'Samambaia', capim: 'Capim', capimAlto: 'Capim alto', junco: 'Taboa', ninfeia: 'Ninfeia', margarida: 'Margarida', papoula: 'Papoula', lavanda: 'Lavanda', hera: 'Hera', repolho: 'Repolho', trigo: 'Trigo', tomateiro: 'Tomateiro' }
+const EN = { bordo: 'Maple', dente: 'Dandelion', centaurea: 'Cornflower', seixos: 'Pebbles', cogumelo: 'Mushrooms', trevo: 'Clover', toco: 'Stump', galho: 'Fallen branch', girassol: 'Sunflower', carvalho: 'Oak', macieira: 'Apple tree', betula: 'Birch', salgueiro: 'Willow', pinheiro: 'Pine', cipreste: 'Cypress', moita: 'Shrub', roseira: 'Rose bush', samambaia: 'Fern', capim: 'Grass', capimAlto: 'Tall grass', junco: 'Cattail', ninfeia: 'Water lily', margarida: 'Daisy', papoula: 'Poppy', lavanda: 'Lavender', hera: 'Ivy', repolho: 'Cabbage', trigo: 'Wheat', tomateiro: 'Tomato plant' }
 const $ = (id) => document.getElementById(id), tela = $('cena')
 const r = new THREE.WebGLRenderer({ canvas: tela, antialias: true })
 r.shadowMap.enabled = true
@@ -44,7 +46,7 @@ function mostrar(sp) {
 }
 for (const sp in ESPECIES) {
   const b = document.createElement('button')
-  b.textContent = NOMES[sp]
+  b.textContent = diz(NOMES[sp], EN[sp])
   b.dataset.sp = sp
   b.onclick = () => mostrar(sp)
   $('lista').append(b)

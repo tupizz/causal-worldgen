@@ -4,6 +4,11 @@ import { criarAgua } from './agua.js'
 import { iluminar, iluminarDia, FUNDO, ELEVACAO, SOL } from './luz.js'
 import { criarMundo } from './mundo.js'
 import { criarMundoDePecas } from './materia.js'
+import { diz } from './idioma.js'
+
+// The towers are named in Portuguese by the generator; English is only how they are shown.
+const TORRES_EM_INGLES = { 'Torre do lago': 'Lake tower', 'Torre partida': 'Split tower', Atalaia: 'Watchtower', 'Torre do capitão': 'Captain’s tower', Sentinela: 'Sentinel', 'Torre caída': 'Fallen tower' }
+const dito = (nome) => diz(nome, TORRES_EM_INGLES[nome] ?? nome.replace(/^Torre (?=\d+$)/, 'Tower '))
 
 // Runs one page: `prontas` are the recipes to cycle through, `gerar` turns one into pieces.
 export function iniciar({ prontas, gerar, aleatoria, amostras, tipos, ritmos, alcance, ciclo = true, colorida = false }) {
@@ -109,7 +114,7 @@ function carregar(receita, contador) {
   estado.mostradas = -1
   estado.zoom = 1
   $('contador').textContent = contador
-  $('nome').textContent = receita.nome
+  $('nome').textContent = dito(receita.nome)
   for (const li of $('pecas').children) {
     const n = estado.torre.total[li.dataset.tipo]
     li.hidden = !n
@@ -206,7 +211,7 @@ function redimensionar() {
 
 function rodar(v) {
   estado.rodando = v
-  $('pausa').textContent = v ? 'Pausar' : 'Continuar'
+  $('pausa').textContent = v ? diz('Pausar', 'Pause') : diz('Continuar', 'Resume')
 }
 const proxima = () => (estado.avulsa === null ? irPara(estado.indice + 1) : nova())
 
@@ -256,7 +261,7 @@ if ($('ritmo')) $('ritmo').onclick = () => {
   estado.quadro = Math.round((estado.quadro / era.total) * RITMOS[estado.ritmo].total)
   $('ritmo').setAttribute('aria-pressed', estado.ritmo === 'original')
 }
-if ($('cor')) $('cor').onclick = () => { const v = mundo.uni.uCinza.value === 0; mundo.cinza(v); $('cor').textContent = v ? 'Colorir' : 'Cinza'; desenhar() }
+if ($('cor')) $('cor').onclick = () => { const v = mundo.uni.uCinza.value === 0; mundo.cinza(v); $('cor').textContent = v ? diz('Colorir', 'Colour') : diz('Cinza', 'Grey'); desenhar() }
 addEventListener('keydown', (e) => {
   if (e.target instanceof HTMLButtonElement && (e.key === ' ' || e.key === 'Enter')) return
   if (e.key === ' ') { e.preventDefault(); $('pausa').click() }
