@@ -10,6 +10,8 @@ import { montarMalhas, materiais } from '../cena/malhas.js'
 import { criarMundoDePecas } from '../cena/materia.js'
 import { iluminar, iluminarDia, SOL } from '../cena/luz.js'
 import { texturaDeRuido } from '../cena/texturas.js'
+import { criarPlantas, materiaisDePlanta } from '../cena/plantas-vivas.js'
+import { ESPECIES, modelo, espiado, folha, novoMolde } from '../gerador/flora.js'
 
 const PAPEL = '#ebe8df', TINTA = '#23261f', VERMELHO = '#c0392b', LARGURA = 1600
 
@@ -113,9 +115,10 @@ const vertices = (faces) => faces.flat()
 const pontosDas = (pecas) => pecas.flatMap((p) => (p.flora ? [[p.flora.x, p.flora.y, p.flora.z], [p.flora.x, p.flora.y + 0.6, p.flora.z]] : p.solidos.flat(2)))
 
 // --- pieces with the real materials ---
+const uniformes = () => ({ uTempo: { value: 0 }, uRelogio: { value: 100 }, uPixel: { value: 0.01 }, uFolhas: { value: 1 }, uCinza: { value: 0 }, uSol: { value: SOL }, uRuido: { value: texturaDeRuido() }, uOlho: { value: new THREE.Vector4() } })
 // The same uniforms the village page sets up, then every piece is laid at once, or one by one for a film.
 function vestir(pecas, { alcance = 8, chao = true } = {}) {
-  const uni = { uTempo: { value: 0 }, uRelogio: { value: 100 }, uPixel: { value: 0.01 }, uFolhas: { value: 1 }, uCinza: { value: 0 }, uSol: { value: SOL }, uRuido: { value: texturaDeRuido() }, uOlho: { value: new THREE.Vector4() } }
+  const uni = uniformes()
   const cena = new THREE.Scene()
   iluminarDia(cena, alcance)
   const mundo = criarMundoDePecas(pecas, uni)
@@ -166,7 +169,136 @@ function riscoDaRuina(cena) {
 const moldura = [[-3.7, 0, 0.3], [3.7, 0, 0.3], [-3.7, 4.0, -0.3], [3.7, 4.0, -0.3]]
 const VISTA_DA_PAREDE = { giro: 0.32, eleva: 0.3 }
 
+// --- plants with their real material ---
+// `lista`: { sp, v, x, z, giro }. Already grown unless `nascidas` is false.
+function canteiro(lista, { alcance = 5, chao = true, nascidas = true } = {}) {
+  const uni = uniformes(), cena = new THREE.Scene()
+  iluminarDia(cena, alcance)
+  const plantas = lista.map((p, i) => ({ i, v: 0, x: 0, y: 0, z: 0, giro: 0, k: 1, ...p })), grupo = criarPlantas(plantas, materiaisDePlanta(uni))
+  cena.add(grupo.grupo)
+  if (chao) chaoDeSombra(cena)
+  if (nascidas) plantas.forEach((p) => grupo.nascer(p.i, -10))
+  const olhar = (pontos, w, h, opcoes) => { const c = camera(pontos, w, h, opcoes); uni.uPixel.value = (c.top - c.bottom) / h; return c }
+  return { cena, grupo, uni, olhar, plantas }
+}
+// The corners of the box a model fills, to frame it.
+const caixaDe = (sp, v = 0, x = 0, z = 0) => { const m = modelo(sp, v); return [-1, 1].flatMap((i) => [-1, 1].flatMap((k) => [[x + i * m.raio * 0.8, 0, z + k * m.raio * 0.8], [x + i * m.raio * 0.8, m.alto, z + k * m.raio * 0.8]])) }
+const VISTA_DA_PLANTA = { giro: 0.5, eleva: 0.22, folga: 1.06 }
+const linhas = (pontos, cor) => new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pontos.flat(2), 3)), new THREE.LineBasicMaterial({ color: cor }))
+const bolas = (pontos, cor, tamanho) => new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pontos.flat(), 3)), new THREE.PointsMaterial({ color: cor, size: tamanho, sizeAttenuation: false }))
+
 window.cenas = {
+  // The oak of the village, stopped along the way: the points, the skeleton, the wood, the leaves.
+  'tree-steps'() {
+    modelo('carvalho', 0)
+    const { nos, alvos, o } = espiado.ultima
+    const vista = (w, h) => camera(caixaDe('carvalho'), w, h, VISTA_DA_PLANTA)
+    const esqueleto = (quantos, rotulo) => {
+      const cena = cenaSimples(), parte = nos.slice(0, quantos)
+      const faltam = alvos.filter((a) => !parte.some((n) => Math.hypot(n.p[0] - a[0], n.p[1] - a[1], n.p[2] - a[2]) < o.corte))
+      cena.add(linhas(parte.filter((n) => n.pai >= 0).map((n) => [nos[n.pai].p, n.p]), 0x4a3a28), bolas(faltam, 0xc0392b, 3))
+      return { rotulo, cena, camera: vista }
+    }
+    const madeira = canteiro([{ sp: 'carvalho' }])
+    madeira.grupo.folhagem(0)
+    const inteiro = canteiro([{ sp: 'carvalho' }])
+    const legendado = (m, rotulo) => ({ rotulo, cena: m.cena, camera: (w, h) => m.olhar(caixaDe('carvalho'), w, h, VISTA_DA_PLANTA) })
+    return cartaz([
+      esqueleto(o.tronco.length, `1. a trunk and ${alvos.length} points in the crown`),
+      esqueleto(Math.round(nos.length * 0.3), '2. branches grow towards the points'),
+      esqueleto(Math.round(nos.length * 0.65), '3. a point reached is taken away'),
+      esqueleto(nos.length, `4. the skeleton: ${nos.length} joints`),
+      legendado(madeira, '5. thickness from what each branch carries'),
+      legendado(inteiro, '6. leaves on the thin ends'),
+    ], { colunas: 3, alto: 420, rotulo: 26 })
+  },
+
+  // The models a village actually has of three trees: one recipe, one seed each.
+  'tree-seeds'() {
+    return cartaz([['carvalho', 'oak'], ['betula', 'birch'], ['macieira', 'apple tree']].flatMap(([sp, nome]) => [0, 1, 2].map((v) => {
+      const m = canteiro([{ sp, v }])
+      return { rotulo: `${nome}, seed ${v + 1}`, cena: m.cena, camera: (w, h) => m.olhar(caixaDe(sp, 0), w, h, VISTA_DA_PLANTA) }
+    })), { colunas: 3, alto: 420, rotulo: 24 })
+  },
+
+  'all-plants'() {
+    const nomes = { carvalho: 'oak', macieira: 'apple', betula: 'birch', bordo: 'maple', salgueiro: 'willow', pinheiro: 'pine', cipreste: 'cypress', moita: 'bush', roseira: 'rose bush', samambaia: 'fern', capim: 'grass', capimAlto: 'tall grass', junco: 'reeds', ninfeia: 'water lily', margarida: 'daisy', papoula: 'poppy', lavanda: 'lavender', dente: 'dandelion', centaurea: 'cornflower', seixos: 'pebbles', cogumelo: 'mushrooms', trevo: 'clover', toco: 'stump', galho: 'fallen branch', girassol: 'sunflower', hera: 'ivy', repolho: 'cabbage', trigo: 'wheat', tomateiro: 'tomato' }
+    const especies = Object.keys(ESPECIES)
+    return cartaz(especies.map((sp) => {
+      const m = canteiro([{ sp }], { alcance: 4 }), baixa = modelo(sp, 0).alto < 0.2
+      return { rotulo: nomes[sp] ?? sp, cena: m.cena, camera: (w, h) => m.olhar(caixaDe(sp), w, h, { ...VISTA_DA_PLANTA, eleva: baixa ? 0.75 : 0.22, folga: 1.12 }) }
+    }), { colunas: 6, alto: 240, rotulo: 22 })
+  },
+
+  // One leaf as `folha` makes it: five points, four triangles.
+  'leaf-fold'() {
+    const m = novoMolde()
+    folha(criarSorteio(3), m, { de: [0, 0, 0], dir: [1, 0, 0], cima: [0, 1, 0], comp: 1, larg: 0.3, n: [0, 1, 0], cor: [0x8a, 0xa8, 0x5a] })
+    const p = (i) => m.pos.slice(i * 3, i * 3 + 3), idx = m.folhas[0]
+    const faces = Array.from({ length: idx.length / 3 }, (_, k) => [p(idx[k * 3]), p(idx[k * 3 + 1]), p(idx[k * 3 + 2])])
+    return cartaz([
+      ['from above: five points, four triangles', { giro: 0, eleva: 1.5707 }],
+      ['from the tip: folded along the midrib', { giro: Math.PI / 2, eleva: 0.12 }],
+      ['from the side: the tip droops', { giro: 0, eleva: 0.04 }],
+    ].map(([rotulo, v]) => {
+      const cena = cenaSimples()
+      cena.add(solido(faces, () => 0x8aa85a), bolas(Array.from({ length: m.pos.length / 3 }, (_, i) => p(i)), 0xc0392b, 9))
+      return { rotulo, cena, camera: (w, h) => camera(faces.flat(), w, h, { ...v, folga: 1.3, chao: null }) }
+    }), { colunas: 3, alto: 240, rotulo: 24 })
+  },
+
+  // The leaves of one oak in plain clay, without colour or shadow, so only the direction of the light differs.
+  'crown-light'() {
+    const m = modelo('carvalho', 0)
+    const painel = (rotulo, pelaCopa) => {
+      const geo = new THREE.BufferGeometry()
+      geo.setAttribute('position', new THREE.BufferAttribute(m.pos, 3))
+      geo.setAttribute('normal', new THREE.BufferAttribute(m.nor, 3))
+      geo.setIndex(new THREE.BufferAttribute(m.idx.slice(m.tronco), 1))
+      const barro = new THREE.MeshLambertMaterial({ color: 0xa9b98c, side: THREE.DoubleSide, flatShading: !pelaCopa })
+      // What `plantas-vivas.js` does: the normal stored with the leaf is used whichever side is seen.
+      if (pelaCopa) barro.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;') }
+      barro.customProgramCacheKey = () => `barro-${pelaCopa}`
+      const cena = cenaSimples()
+      cena.add(new THREE.Mesh(geo, barro))
+      return { rotulo, cena, camera: (w, h) => camera(caixaDe('carvalho').filter((p) => p[1] > 0).concat([[0, 1.3, 0]]), w, h, { ...VISTA_DA_PLANTA, chao: null }) }
+    }
+    return cartaz([painel('lit by the angle of each leaf', false), painel('lit by the shape of the crown', true)], { colunas: 2, alto: 620 })
+  },
+
+  // Blades for grass, reeds and wheat, and ivy on a wall.
+  'blades-and-ivy'() {
+    const paineis = [['capimAlto', 'blades: tall grass'], ['junco', 'blades and tubes: reeds'], ['trigo', 'wheat']].map(([sp, rotulo]) => {
+      const m = canteiro([{ sp }])
+      return { rotulo, cena: m.cena, camera: (w, h) => m.olhar(caixaDe(sp), w, h, { ...VISTA_DA_PLANTA, eleva: 0.3 }) }
+    })
+    const muro = parede(75, true), v = vestir(muro.pecas)
+    v.tudo()
+    const heras = [[-2.7, 0, 1.2], [-0.55, 1, 1.0], [2.4, 2, 0.85]].map(([x, va, k], i) => ({ i, sp: 'hera', v: va, x, y: 0, z: 0.28, giro: 0, k }))
+    const hera = criarPlantas(heras, materiaisDePlanta(v.uni))
+    heras.forEach((h) => hera.nascer(h.i, -10))
+    v.cena.add(hera.grupo)
+    paineis.push({ rotulo: 'ivy: stems that wander up a wall', cena: v.cena, camera: (w, h) => v.olhar([...moldura, [-4, 0, 0.3]], w, h, { giro: 0.22, eleva: 0.2 }) })
+    return cartaz(paineis, { colunas: 2, alto: 420, rotulo: 26 })
+  },
+
+  // Born one after the other, then left in the wind.
+  'plants-wind'() {
+    const lista = [{ sp: 'salgueiro', x: -2.7 }, { sp: 'betula', x: 0.3, z: -0.6 }, { sp: 'junco', x: 2.0, z: 0.6 }, { sp: 'capimAlto', x: 2.9, z: 0.9 }, { sp: 'papoula', x: 1.1, z: 1.0 }]
+    const m = canteiro(lista, { nascidas: false }), w = 480, h = 320, [c, g] = folhaEmBranco(w, h)
+    const pontos = lista.flatMap((p) => caixaDe(p.sp, 0, p.x, p.z ?? 0))
+    return filme(30, (k) => {
+      g.fillStyle = PAPEL
+      g.fillRect(0, 0, w, h)
+      const agora = k / 10
+      lista.forEach((_, i) => { if (k === i * 3) m.grupo.nascer(i, agora) })
+      m.uni.uRelogio.value = agora + 0.05
+      m.uni.uTempo.value = agora
+      desenhar(g, m.cena, m.olhar(pontos, w, h, { giro: 0.12, eleva: 0.16, folga: 1.04 }), 0, 0, w, h)
+      return c
+    }, { fps: 10, pausa: 0, cores: 48 })
+  },
+
   // A box, then the same seed run with one more family of cuts each time.
   'stone-steps'() {
     const medidas = [1.2, 0.7, 0.75], usadas = { gasto: 0.075, lascas: 3, tamanhoLasca: 0.55, torto: 0.1 }

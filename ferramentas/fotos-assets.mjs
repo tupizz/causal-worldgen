@@ -3,7 +3,7 @@
 // Needs Google Chrome and ffmpeg.
 import { build } from 'esbuild'
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -13,7 +13,31 @@ import { raiz } from './navegador.mjs'
 const saida = raiz + 'docs/media/assets/', LIMITE = { webp: 600e3, gif: 1.5e6 }, TOTAL = 12e6
 mkdirSync(saida, { recursive: true })
 const rascunho = mkdtempSync(join(tmpdir(), 'fotos-assets-'))
-const js = (await build({ entryPoints: [raiz + 'ferramentas/fotos-assets-palco.js'], bundle: true, format: 'iife', write: false, charset: 'utf8' })).outputFiles[0].text
+// Some steps only exist inside a generator. The pictures listen in on the real run, so no recipe is written twice:
+// the file is bundled with a few extra lines at its end, and nothing on disk changes.
+const ESPIA = {
+  name: 'espia',
+  setup(b) {
+    b.onLoad({ filter: /gerador[\\/]flora\.js$/ }, ({ path }) => {
+      const texto = readFileSync(path, 'utf8'), alvo = 'function ramificar('
+      if (!texto.includes(alvo)) throw new Error('gerador/flora.js no longer has ramificar(): update the pictures')
+      return {
+        loader: 'js',
+        contents: texto.replace(alvo, 'function ramificarSemEspia(') + `
+export const espiado = {}
+function ramificar(s, o) {
+  const alvos = []
+  const nos = ramificarSemEspia(s, { ...o, sorteia: () => { const p = o.sorteia(); alvos.push(p); return p } })
+  espiado.ultima = { nos, alvos, o }
+  return nos
+}
+export { folha, novoMolde }
+`,
+      }
+    })
+  },
+}
+const js = (await build({ plugins: [ESPIA], entryPoints: [raiz + 'ferramentas/fotos-assets-palco.js'], bundle: true, format: 'iife', write: false, charset: 'utf8' })).outputFiles[0].text
 writeFileSync(join(rascunho, 'palco.html'), `<!doctype html><meta charset="utf-8"><body><script>${js.replaceAll('</script', '<\\/script')}</script>`)
 
 const navegador = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] })
