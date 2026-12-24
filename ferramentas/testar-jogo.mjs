@@ -66,9 +66,36 @@ const memoria = async () => {
   const m = await p.evaluate(() => { const r = []; for (const s of [1, 2, 1, 3, 1]) { jogo.comecar(jogo.vilaAleatoria(s)); jogo.avancar(1); jogo.desenhar(1 / 30); const i = jogo.renderer.info.memory; if (s === 1) r.push(`${i.geometries}/${i.textures}`) } return r })
   conferir('voltar à mesma vila não acumula memória', 'mesmas malhas/texturas', m.join(' '), new Set(m).size === 1)
 }
+// Starting over gives bare ground: nothing of the houses that stood there before may be left on it.
+const recomeco = async () => {
+  const p = await novaPagina('captura&vila=1')
+  const r = await p.evaluate(() => {
+    jogo.sombraDeNuvem.visible = false
+    const tela = document.createElement('canvas'), pena = tela.getContext('2d', { willReadFrequently: true }), receita = jogo.estado.vila.receita
+    const chao = () => {
+      jogo.andar(1 / 30); jogo.desenhar(1 / 30)
+      const c = jogo.renderer.domElement; tela.width = c.width; tela.height = c.height; pena.drawImage(c, 0, 0)
+      const cores = {}
+      for (const o of jogo.estado.sim.obras.values()) {
+        const v = jogo.estado.foco.clone().set(o.lote.x, 0, o.lote.z).project(jogo.camera)
+        if (Math.abs(v.x) < 0.9 && Math.abs(v.y) < 0.9) cores[o.id] = [...pena.getImageData(((v.x + 1) / 2) * c.width - 4, ((1 - v.y) / 2) * c.height - 4, 8, 8).data].reduce((a, b) => a + b, 0) / 256
+      }
+      return cores
+    }
+    // The village the page opened with, not one started over: that is the one whose marks stayed.
+    const antes = chao()
+    for (let t = 0; t < 120 && !jogo.estado.sim.pronta; t += 0.5) { jogo.robo(true); jogo.avancar(0.5) }
+    jogo.desenhar(1 / 30)
+    const erguidas = [...jogo.estado.sim.obras.values()].filter((o) => o.pronta && o.id in antes).map((o) => o.id)
+    jogo.comecar(receita)
+    const depois = chao()
+    return { erguidas: erguidas.length, pior: Math.max(...erguidas.map((id) => Math.abs(depois[id] - antes[id]))) }
+  })
+  conferir('recomeçar limpa o chão das casas de antes', '3 obras ou mais à vista, cor igual (até 2 de 255)', `${r.erguidas} obras, ${r.pior.toFixed(1)}`, r.erguidas >= 3 && r.pior <= 2)
+}
 // `uso` runs only the steps, `toque` only the phone scenarios, `fluidez` only the frame rate, so suites can share the machine without spoiling the measurement.
 const parte = process.argv[2]
-if (!parte || parte === 'uso') await Promise.all([uso(), ateOFim(), memoria()])
+if (!parte || parte === 'uso') await Promise.all([uso(), ateOFim(), memoria(), recomeco()])
 if (parte !== 'fluidez') await testarToque(navegador, conferir, limpos)
 if (parte === 'uso' || parte === 'toque') { await navegador.close(); process.exit(falhas ? 1 : 0) }
 for (const c of navegador.contexts()) await c.close()
