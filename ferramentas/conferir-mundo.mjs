@@ -272,8 +272,9 @@ if (!isMainThread) parentPort.on('message', (s) => { const t = performance.now()
 else {
   // Worlds where somebody once walked on water, one for each way it happened, checked along with whatever range is asked for:
   // a way that failed and became a straight line over the river, a tree worked from its wet side, the door of a water mill over the river.
-  const JA_MOLHARAM = [202, 240, 546]
-  const quantas = +(process.argv[2] ?? 12), primeira = +(process.argv[3] ?? 1), mundos = [...new Set([...Array.from({ length: quantas }, (_, k) => primeira + k), ...JA_MOLHARAM])], fila = ['agua', 'serra', 'mata', 'gente', 'regra', ...mundos], total = {}, todas = [], tempos = [], t0 = performance.now()
+  // And two where children playing in a ring ran through a wall.
+  const JA_FALHARAM = [202, 240, 546, 324, 767]
+  const quantas = +(process.argv[2] ?? 12), primeira = +(process.argv[3] ?? 1), mundos = [...new Set([...Array.from({ length: quantas }, (_, k) => primeira + k), ...JA_FALHARAM])], fila = ['agua', 'serra', 'mata', 'gente', 'regra', ...mundos], total = {}, todas = [], tempos = [], t0 = performance.now()
   await Promise.all(Array.from({ length: Math.min(4, fila.length) }, () => new Promise((fim) => {
     const w = new Worker(new URL(import.meta.url)), pede = () => { const s = fila.shift(); if (s === undefined) { w.terminate(); fim() } else w.postMessage(s) }
     w.on('message', (r) => { if (r.nota) console.log('     ', r.nota); tempos.push(r.ms); for (const [k, v] of Object.entries(r.n)) total[k] = (total[k] ?? 0) + v; for (const f of r.falhas) todas.push([r.semente, ...f]); pede() }); w.on('error', (e) => { todas.push(['?', 'não quebra', String(e)]); fim() })

@@ -135,10 +135,16 @@ export function criarGente({ semente, terra, povo, mato, diz: d }) {
       const ida1 = meio ? [...a, meio, lugarDe.ali] : [...a, lugarDe.ali], trilha = pontos(chao, v, [casa, ...ida1]), comp = comprimento(trilha), anda = comp / andamento(p)
       const fim = trilha.slice(-3), olho = [lugarDe.olha[0] - v.x, lugarDe.olha[1] - v.z], volta1 = Float32Array.from({ length: trilha.length }, (_, i) => trilha[trilha.length - 3 - Math.floor(i / 3) * 3 + (i % 3)])
       let parado = fim
-      // Children run in a ring while they play.
-      if (lugarDe.roda) { const l = []; for (let k = 0; k <= 24; k++) { const w = (k / 8) * 6.283, x = fim[0] + Math.cos(w) * 1.1 - 1.1, z = fim[2] + Math.sin(w) * 1.1; if (chao.pesar(x + v.x, z + v.z)) l.push(x, chao.altura(x + v.x, z + v.z), z) } parado = Float32Array.from([...fim, ...l, ...fim]) }
+      // Children run in a ring while they play, or up and down as much of it as is free: a wall may stand in the middle of it.
+      if (lugarDe.roda) {
+        const l = [fim], chaoDe = (p) => [p[0] + v.x, p[2] + v.z], livre = (p, q) => chao.reta(chaoDe(p), chaoDe(q))
+        for (let k = 0; k <= 24; k++) { const w = (k / 8) * 6.283, x = fim[0] + Math.cos(w) * 1.1 - 1.1, z = fim[2] + Math.sin(w) * 1.1, q = [x, 0, z]; if (livre(l.at(-1), q)) l.push([x, chao.altura(...chaoDe(q)), z]) }
+        // Back the way they came, as far as needed to see the spot they started from.
+        for (let k = l.length - 1; k > 0 && !livre(fim, l.at(-1)); ) l.push(l[--k])
+        parado = Float32Array.from([...l, fim].flatMap((p) => [...p]))
+      }
       const longe = metros(comp)
-      return [seg(trilha, true, anda, { f: d(`${ida.slice(0, -1)}, a ${longe} de casa.`, `${ida.slice(0, -1)}, ${longe} from home.`), c: leva }), seg(parado, !!lugarDe.roda, dur, { g, f: la, olha: lugarDe.roda ? null : olho, t: lugarDe.toca, c: leva && !traz ? leva : null }), seg(volta1, true, anda, { f: volta ?? d('Volta para casa.', 'Heads home.'), c: traz ?? null })]
+      return [seg(trilha, true, anda, { f: d(`${ida.slice(0, -1)}, a ${longe} de casa.`, `${ida.slice(0, -1)}, ${longe} from home.`), c: leva }), seg(parado, !!lugarDe.roda && parado.length > 6, dur, { g, f: la, olha: lugarDe.roda ? null : olho, t: lugarDe.toca, c: leva && !traz ? leva : null }), seg(volta1, true, anda, { f: volta ?? d('Volta para casa.', 'Heads home.'), c: traz ?? null })]
     }
 
     // --- the night: who is up, and why ---
