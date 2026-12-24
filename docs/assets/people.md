@@ -27,7 +27,7 @@ If they differ in fewer than 4, it rolls again, up to 12 times, and keeps the be
 1. **Joints.** `medidas` in [`jogo/gente/corpo.js`](../../jogo/gente/corpo.js) places 31 bones from the person's own measures.
 2. **Rings.** [`jogo/gente/forma.js`](../../jogo/gente/forma.js) is a small modeller. A limb is a stack of rings, each with its own radius, and each corner is tied to up to three bones.
 3. **Body and clothes.** [`jogo/gente/roupa.js`](../../jogo/gente/roupa.js) runs one skin from neck to ankle and lays clothes over it: sleeves, skirt, apron, vest, shawl, cloak, boots.
-4. **Head.** [`jogo/gente/cabeca.js`](../../jogo/gente/cabeca.js) draws the skull from two profiles, one for how wide it is and one for how far the face comes forward, then adds eyes, nose, mouth, hair, beard and hat.
+4. **Head.** [`jogo/gente/cabeca.js`](../../jogo/gente/cabeca.js) draws the skull from three outlines, how wide it is, how far the face comes forward and how far the back goes, each shaped by the measures of that person. Then it adds eyes, nose, mouth, hair, beard and hat.
 
 A ring shared between two bones bends smoothly at an elbow or a knee.
 The reason for building the whole person as one mesh is that the graphics card can then draw a crowd in one go, reading each person's bones from a small texture ([`jogo/bonecos.js`](../../jogo/bonecos.js)).
