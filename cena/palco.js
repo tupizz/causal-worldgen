@@ -14,6 +14,8 @@ const tempo = { value: 0 }
 const mat = materiais(tempo)
 
 const renderer = new THREE.WebGLRenderer({ canvas: $('cena'), antialias: true, preserveDrawingBuffer: url.has('captura') })
+// Asking the graphics card whether each shader compiled makes the page wait for it: only the tools ask.
+renderer.debug.checkShaderErrors = url.has('captura')
 renderer.shadowMap.enabled = true
 renderer.shadowMap.type = THREE.PCFShadowMap
 const cena = new THREE.Scene()

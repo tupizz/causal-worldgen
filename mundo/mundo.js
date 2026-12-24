@@ -32,6 +32,8 @@ const TROCA = pequeno ? [17, 50] : [21, 62]
 
 // --- stage ---
 const renderer = new THREE.WebGLRenderer({ canvas: $('cena'), antialias: true, preserveDrawingBuffer: captura, powerPreference: 'high-performance' })
+// Asking the graphics card whether each shader compiled makes the page wait for it: only the tools ask.
+renderer.debug.checkShaderErrors = captura
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false
 const cena = new THREE.Scene(), camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 1500)
 cena.background = new THREE.Color(0xe4ecec)
