@@ -11,7 +11,7 @@ const MISTURA = 0.45 // seconds to pass from one thing to another
 
 export function novoEstado(r, m) {
   return {
-    r, m, W: M(), C: new Float64Array(N), antes: new Float64Array(N), novo: new Float64Array(N), mix: 1, modo: '', desde: 0, passo: novoPasso(), cabeca: [0, 0], solto: [0, 0, 0, 0], pisca: 1 + frac(r.jeito.fase * 0.37) * 4, t: 0,
+    r, m, W: M(), C: new Float64Array(N), antes: new Float64Array(N), novo: new Float64Array(N), mix: 1, modo: '', desde: 0, passo: novoPasso(), desce: 0, cabeca: [0, 0], solto: [0, 0, 0, 0], pisca: 1 + frac(r.jeito.fase * 0.37) * 4, t: 0,
     b: null, k: 1, y: 0, gesto: null, obj: null, banca: null, ancora: null, info: {},
     gravar(dados, base, escala, origem) { this.k = escala; gravar(this.W, this.m.P, this.passo.giro, escala, this.b.x - origem[0], this.y + (this.pulo ?? 0), this.b.z - origem[1], dados, base) },
   }
@@ -35,6 +35,7 @@ export function animar(e, b, tempo, altura, festa) {
     if (e.modo && !novo) { e.antes.set(e.C); e.mix = 0 } else e.mix = 1
     e.modo = modo; e.desde = tempo; e.ancora = null
   }
+  e.fresco = novo
   if (novo) { e.mix = 1; e.cabeca[0] = e.cabeca[1] = 0; e.solto.fill(0) }
 
   const leva = g ? null : leva0
@@ -143,7 +144,9 @@ function solver(e, ctx, g, obj, dt, anda, k, chao, tempo) {
     const peso = p.s < 0 ? 1 : Math.max(0, 1 - p.s * 3, (p.s - 0.55) / 0.45)
     if (falta * peso > desce) desce = falta * peso
   }
-  desce = Math.min(desce, 0.17)
+  // The hips sink and rise at a body's pace, whatever a foot asks for in one instant.
+  desce = Math.min(desce, 0.22)
+  desce = e.desce = dt && !e.fresco ? e.desce + limitar(desce - e.desce, -dt * 0.9, dt * 2.6) : desce
   if (desce > 0) tronco(e, desce)
 
   // --- work out of reach: bend and crouch until the hands get there ---
@@ -167,7 +170,9 @@ function solver(e, ctx, g, obj, dt, anda, k, chao, tempo) {
     em(W, O.quadril, P[i * 3] - P[0], P[i * 3 + 1] - P[1], P[i * 3 + 2] - P[2], S)
     T[0] = tornozelo[0]; T[1] = tornozelo[1]; T[2] = tornozelo[2]
     POL[0] = Math.sin(d) + lado * 0.04; POL[1] = 0; POL[2] = Math.cos(d)
-    dobrar(S, T, m.coxa, m.canela, POL, E)
+    // How far short the leg falls of where its planted foot is: the walk lifts a foot it cannot reach.
+    p.curto = p.s < 0 ? Math.hypot(T[0] - S[0], T[1] - S[1], T[2] - S[2]) - (m.coxa + m.canela) * 0.994 : 0
+    dobrar(S, T, m.coxa, m.canela, POL, E, p.s < 0 ? 0.006 : 0.05)
     apontar(W, P, i, i + 1, S, E, [0, 0, 1], POL)
     apontar(W, P, i + 1, i + 2, E, T, [0, 0, 1], POL)
     const ca = Math.cos(p.arfa), sa = Math.sin(p.arfa)

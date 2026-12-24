@@ -29,13 +29,13 @@ export function filho(W, P, i, pai, rx = 0, ry = 0, rz = 0, dx = 0, dy = 0, dz =
 }
 
 // Elbow or knee: the middle joint between `s` and the target `t`, bent towards `polo`. `t` comes back as the reachable end.
-export function dobrar(s, t, a, b, polo, meio) {
+export function dobrar(s, t, a, b, polo, meio, suavidade = 0.07) {
   let dx = t[0] - s[0], dy = t[1] - s[1], dz = t[2] - s[2]
   let d = Math.hypot(dx, dy, dz) || 1e-6
   dx /= d; dy /= d; dz /= d
   const max = a + b, min = Math.abs(a - b) + 0.012
   // Close to straight the last bit is eased in, so the joint never snaps.
-  const folga = max * 0.03
+  const folga = max * suavidade
   if (d > max - folga) d = max - folga + folga * (1 - Math.exp(-(d - max + folga) / folga))
   if (d < min) d = min
   const x = (a * a - b * b + d * d) / (2 * d), h = Math.sqrt(Math.max(0, a * a - x * x))
