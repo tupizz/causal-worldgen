@@ -1,0 +1,77 @@
+# Testing
+
+There are two kinds of check.
+Those that need no browser play the engine, the recipes and the rules of the game.
+Those that need one use the pages the way a person does, in Google Chrome.
+
+```mermaid
+flowchart LR
+  subgraph no[No browser]
+    c1[towers] --- c2[villages] --- c3[builder games] --- c4[endless worlds]
+  end
+  subgraph yes[Google Chrome]
+    t1[world page] --- t2[builder] --- t3[village] --- t4[towers] --- t5[people]
+  end
+  build[build] --> yes
+```
+
+## Without a browser
+
+```sh
+npm run check
+```
+
+It runs these four, which also work on their own:
+
+| Command | What it checks |
+| --- | --- |
+| `node ferramentas/conferir.mjs` | 306 towers: nothing floats or appears before its support, and the same seed gives the same tower. |
+| `node ferramentas/conferir-vila.mjs 32` | Village geometry from the pieces alone, without the planner's own rules. |
+| `node ferramentas/conferir-jogo.mjs 32` | Whole games played by a robot: every site reachable, nobody through walls, coins add up, a saved game comes back the same. |
+| `node ferramentas/conferir-mundo.mjs 12 500` | 12 worlds from seed 500: rivers, bridges, roads, houses, residents and the numbers quoted in explanations. |
+
+## In the browser
+
+Build first with `npm run build`. Google Chrome must be installed.
+
+```sh
+npm run test:browser
+```
+
+| Command | What it does |
+| --- | --- |
+| `node ferramentas/testar-mundo.mjs` | Uses the endless world, also at phone sizes. Names such as `uso`, `longe`, `chao`, `agua`, `nuvens` run only that part. |
+| `node ferramentas/testar-jogo.mjs` | Plays with keyboard, mouse and real touch events at phone and tablet sizes. |
+| `node ferramentas/testar-vila.mjs` | Uses the village page. |
+| `node ferramentas/testar-pagina.mjs` | Uses the tower page. |
+| `node ferramentas/testar-gente.mjs` | Measures the residents where the page puts them: variety, faces, feet, hands, tools. |
+
+Scenarios that have a list of ways to fail are written from it: [people](../ferramentas/FALHAS-GENTE.md), [building sites](../ferramentas/FALHAS-OBRA.md) and [touch](../ferramentas/FALHAS-TOQUE.md).
+
+Frame-rate checks are sensitive to whatever else the machine is doing.
+Run at most two groups of browser tests at a time.
+
+The world test also takes `obra` (watches a whole house go up), `semGuardar` (storage refused), `construtor` (cloud shadows in the game), `desempenho` (budgets) and `fluidez` (frame rate).
+`testar-gente.mjs` takes one group by name: `variedade`, `caras`, `piso`, `olhar`, `obra`, `pano`, `andar`, `gestos` or `ladeira`.
+The game and village tests take `uso` and `fluidez`, the game test also `toque`, and `PAGINA=/path/old.html node ferramentas/testar-jogo.mjs` runs the same steps against another version.
+
+## Pictures and videos
+
+Videos need `ffmpeg`.
+
+```sh
+node ferramentas/fotos-vila.mjs      # photos of the finished villages
+node ferramentas/video-jogo.mjs 3    # records a game
+npm run video                        # records the six towers
+node ferramentas/fotos-docs.mjs      # the pictures in docs/media
+```
+
+The package has a script for each tool: `docs:pictures`, `photos:village`, `video:towers`, `video:game`, `measure:world` and `measure:game`, run with `npm run`.
+
+## What is not tested
+
+- No real phone. Phone sizes and touch are emulated by Chrome.
+- No Safari and no Firefox.
+- The browser tests start Chrome with the Metal backend, so they have only been run on macOS.
+
+GitHub Actions builds the pages and the website and runs `npm run check` on every push; it does not run the browser tests.
