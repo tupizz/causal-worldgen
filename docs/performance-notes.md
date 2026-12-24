@@ -16,13 +16,21 @@ Fold what is useful into those pages and delete this one.
 
 ## Shadow edges
 
-- Three.js read the shadow map 17 times for each point.
-  Now six readings tell whether the point is all in the sun or all in the shade, and eight more run only on the edges.
-  Two of the six stay next to the point: with all of them further out, the shadow of a rope came out broken.
+- The sun's shadow map is read as a depth texture that the graphics card compares by itself (`sampler2DShadow`), four neighbouring texels in one reading.
+  Three.js hands the lights the colour picture next to it, so `amaciar(sun)` makes the map and gives the lights the depth instead.
+- Every filter weighs all the texels under it: 9 readings cover 5 by 5, 4 cover 3 by 3 and 16 cover 7 by 7.
+  The 9 settle any point that is all in the sun or all in the shade; only the edges ask how far off what covers them is, and read on.
+- Do not turn or jitter the readings from one screen point to the next to save some of them.
+  Nothing here averages frames, so the noise stays: ropes turned into dots, the shade under trees into grain, and all of it flickered behind somebody walking.
+  Photos made smaller hide this. Judge shadows on crops at full size, at 1, 2 and 3 points per pixel.
+- `node ferramentas/testar-sombra.mjs [folder]` checks it on the picture: it divides each view by the same view without shadows, and moves the view by whole points.
+- Use `textureLod` for these readings.
+  With plain `texture` inside a branch the frame by the village cost about 5% more.
 - The readings are written out one by one, with their numbers worked out when the page opens.
   The same readings in a loop whose length was chosen in the shader made the whole frame a third slower by the village.
-- `light.shadow.radius` carries two numbers: the depth of the map in metres in the whole part, and the widest edge, as a share of the map, in the rest.
-  Call `amaciar(sun)` after changing the shadow camera, or the edges get the wrong width.
+- `light.shadow.radius` carries two numbers: the depth of the map in metres in the whole part, and how much of the wide edge this map can show in the rest.
+  Where a texel is 6 cm or more the rest is zero, and 4 readings do for every point.
+  Call `amaciar(sun)` after changing the shadow camera or the size of the map, or the edges get the wrong width.
 
 ## Drawing hooks
 
