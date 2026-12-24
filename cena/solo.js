@@ -3,6 +3,7 @@
 // lets two materials meet grain by grain (stones stick out of the earth, grass grows between them) instead of fading like paint.
 import * as THREE from 'three'
 import { criarSorteio } from '../gerador/base.js'
+import { ruidoQueFecha } from './ruido.js'
 
 export const SOLO = { grama: 0, trevo: 1, terra: 2, areia: 3, lama: 4, pedra: 5, folhas: 6 }
 const METROS = [2.56, 1.92, 2.56, 2.24, 3.2, 2.88, 2.24] // how wide one tile of each is
@@ -10,16 +11,7 @@ const METROS = [2.56, 1.92, 2.56, 2.24, 3.2, 2.88, 2.24] // how wide one tile of
 export function texturaDosSolos(n = 512) {
   const s = criarSorteio(53), camadas = METROS.length, dados = new Uint8Array(n * n * 4 * camadas), M = n - 1, volta = (v) => v & M // `n` is a power of two
   let alt, tom, k // the layer being drawn and its texels per metre
-  // Smooth noise that wraps around the tile, `g` cells across: worked out once for every texel, a row of cells at a time.
-  const ruido = (g) => {
-    const t = Float32Array.from({ length: g * g }, () => s.r()), mapa = new Float32Array(n * n), passo = g / n, de = new Int32Array(n), ate = new Int32Array(n), a = new Float32Array(n)
-    for (let x = 0; x < n; x++) { const u = x * passo, i = u | 0, f = u - i; de[x] = i % g; ate[x] = (i + 1) % g; a[x] = f * f * (3 - 2 * f) }
-    for (let y = 0; y < n; y++) {
-      const c = de[y] * g, d = ate[y] * g, b = a[y]
-      for (let x = 0; x < n; x++) { const i = de[x], j = ate[x], p = t[c + i] + (t[c + j] - t[c + i]) * a[x], q = t[d + i] + (t[d + j] - t[d + i]) * a[x]; mapa[y * n + x] = p + (q - p) * b }
-    }
-    return (x, y) => mapa[(y & M) * n + (x & M)]
-  }
+  const ruido = (g) => ruidoQueFecha(s, n, g)
   const par = [0, 0], dar = (h, t) => { par[0] = h; par[1] = t; return par }
   const fundo = (f) => { for (let y = 0, o = 0; y < n; y++) for (let x = 0; x < n; x++, o++) { const q = f(x, y); alt[o] = q[0]; tom[o] = q[1] } }
   // Something laid on the ground: the higher of the two wins each point.

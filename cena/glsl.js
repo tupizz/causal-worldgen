@@ -9,11 +9,7 @@ export function acinzar(mat, uni) {
   return mat
 }
 
-export const RUIDO = /* glsl */ `
-  float sorte(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
-  uniform highp sampler3D uRuido;
-  float ru(vec3 x) { vec3 i = floor(x), f = fract(x); return textureLod(uRuido, (i + f * f * (3.0 - 2.0 * f) + 0.5) / 64.0, 0.0).r; }
-`
+export { RUIDO, MIUDO } from './ruido.js'
 // How closed in a point is: looks up a coarse 3D map of what is already built around it.
 export const OCUPA = /* glsl */ `
   uniform highp sampler3D uOcupa; uniform vec3 uOrigem, uTamanho;

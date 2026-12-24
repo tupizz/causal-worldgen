@@ -1,7 +1,7 @@
 // Draws the land: one shared grid per square, coloured by what the engine knows about each point (climate, rock, road, field, shore).
 import * as THREE from 'three'
 import { LUZES, LUZ_DA_HORA } from '../cena/dia.js'
-import { RUIDO } from '../cena/glsl.js'
+import { RUIDO, MIUDO } from '../cena/glsl.js'
 import { MATERIAS } from '../cena/solo.js'
 import { N, DIST } from './oficina.js'
 import { AR } from './ar.js'
@@ -10,9 +10,8 @@ import { dividir } from './soltar.js'
 const V1 = N + 1, FAIXA = (DIST[1] - DIST[0]).toFixed(1), BASE = DIST[0].toFixed(1)
 export const PASSOS = /* glsl */ `uniform float uRelevo, uClima, uVias, uCampos;`
 const COR = /* glsl */ `
-  uniform float uPixel, uTempo, uAguas, uMata; uniform vec3 uSol;
-  float nit(float f) { return 1.0 - smoothstep(0.22, 0.6, f * uPixel); }
-  float fr(vec2 p, float f, float s) { float k = nit(f); return k > 0.0 ? mix(0.5, ru(vec3(p * f, s)), k) : 0.5; }
+  uniform float uTempo, uAguas, uMata; uniform vec3 uSol;
+  float fr(vec2 p, float f, float s) { return fino(vec3(p * f, s), f); }
   // Same limits as the engine: granite in the mountains, then schist, limestone and sandstone from one side of the country to the other.
   vec3 rochaDe(float serra, float geo) {
     vec3 c = mix(mix(vec3(0.335, 0.35, 0.375), vec3(0.67, 0.61, 0.49), smoothstep(-0.27, -0.17, geo)), vec3(0.62, 0.47, 0.315), smoothstep(0.15, 0.25, geo));
@@ -35,7 +34,7 @@ export function materialDoTerreno(uni) {
     s.vertexShader = 'attribute float altura; attribute vec4 nor, dist, clima, lavra, lume; varying vec3 vLume; varying vec3 vMundo, vNor; varying float vCava; varying vec4 vDist, vClima, vLavra;\n' + s.vertexShader
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0, 1.0, 0.0);')
       .replace('#include <begin_vertex>', `vec3 transformed = vec3(position.x, altura, position.z); vMundo = (modelMatrix * vec4(transformed, 1.0)).xyz; vNor = nor.xyz; vCava = nor.w; vDist = dist * ${FAIXA} + ${BASE}; vClima = clima; vLavra = lavra; vLume = lume.xyz;`)
-    s.fragmentShader = 'varying vec3 vLume; varying vec3 vMundo, vNor; varying float vCava; varying vec4 vDist, vClima, vLavra;\n' + PASSOS + LUZ_DA_HORA + RUIDO + AR + MATERIAS + COR + s.fragmentShader.replace(/gl_FragColor = [^;]+;/, `
+    s.fragmentShader = 'varying vec3 vLume; varying vec3 vMundo, vNor; varying float vCava; varying vec4 vDist, vClima, vLavra;\n' + PASSOS + LUZ_DA_HORA + RUIDO + MIUDO + AR + MATERIAS + COR + s.fragmentShader.replace(/gl_FragColor = [^;]+;/, `
       vec2 p = vMundo.xz, dpx = dFdx(p), dpy = dFdy(p); float y = vMundo.y, via = vDist.x + (1.0 - uVias) * 12.0, agua = vDist.y, lote = vDist.z + (1.0 - uCampos) * 12.0, campo = vDist.w + (1.0 - uCampos) * 12.0;
       float umido = vClima.x, serra = vClima.y, geo = vClima.z * 2.0 - 1.0, mata = vClima.w;
       // Three sizes of chance, for edges and slow changes; none of them draws a patch by itself.
