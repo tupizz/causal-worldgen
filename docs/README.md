@@ -7,6 +7,7 @@ Start with the idea, then how things are made.
   - [Stones, timber and buildings](assets/buildings.md): cut stones, walls, roofs, ruins and how support is checked.
   - [Plants](assets/plants.md): trees that grow towards points, folded leaves, grass, ivy and wind.
   - [Surfaces and ground](assets/materials.md): stone, wood and tile by formula, and seven ground tiles that meet grain by grain.
+  - [People](assets/people.md): looks from a number, bodies made of rings, gestures told as targets and planted feet.
 - [Architecture](architecture.md): the parts of the code and how they talk.
 - [The engine and its rules](engine.md): the endless world, and a worked example of teaching it something new.
 - [Rendering](rendering.md): ground, water, clouds and buildings from afar.
