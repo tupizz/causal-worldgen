@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { MATERIA } from '../cena/materia.js'
 import { RUIDO } from '../cena/glsl.js'
 import { EM_VOLTA, LUZES, agora } from '../cena/dia.js'
-import { deManha } from '../cena/sol.js'
+import { trechoDoSol } from '../cena/sol.js'
 import { ESC, ESC_FIO, PASSO, JANELA, volta, onde } from './montar.js'
 import { AR } from './ar.js'
 
@@ -75,7 +75,7 @@ class Predio extends THREE.Mesh {
   onBeforeShadow() {
     if (!this.faces) return
     if (this.crescendo && this.enxuta) this.geometry.setDrawRange(0, this.faces.todas)
-    else { const { sol } = this.faces, a = deManha(agora.hora) ? 0 : 1; this.geometry.setDrawRange(sol[a], sol[a + 2] - sol[a]) }
+    else { const [de, ate] = this.faces.sol[trechoDoSol(agora.hora)]; this.geometry.setDrawRange(de, ate - de) }
   }
   // A shorter list of the same faces takes the place of the first one, in the room it already has on the graphics card.
   enxugar({ idx, faces }) {
