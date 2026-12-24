@@ -10,7 +10,7 @@ const HORAS = {
   dia: { sol: 0xffebcd, solForca: 0.98, apoio: 0xd6e4f7, apoioForca: 0.1, ceu: 0xcfe1f7, chao: 0xc9b283, ceuForca: 0.4, luz: [1, 1, 1], sombra: [0.29, 0.36, 0.48], ar: [0.58, 0.72, 0.84], nuvem: [1, 1, 1], acesa: 0 },
   amanhecer: { sol: 0xffc49a, solForca: 1.05, apoio: 0xc9cff2, apoioForca: 0.1, ceu: 0xb4c4ee, chao: 0xb09a94, ceuForca: 0.38, luz: [1.0, 0.84, 0.72], sombra: [0.27, 0.36, 0.60], ar: [0.86, 0.74, 0.76], nuvem: [1.02, 0.88, 0.84], acesa: 0.25 },
   dourada: { sol: 0xffb365, solForca: 1.2, apoio: 0xb9c6f0, apoioForca: 0.1, ceu: 0xb7c6ec, chao: 0xc79a62, ceuForca: 0.34, luz: [1.10, 0.86, 0.60], sombra: [0.24, 0.32, 0.56], ar: [0.92, 0.76, 0.58], nuvem: [1.06, 0.90, 0.74], acesa: 0.15 },
-  noite: { sol: 0xa9c0f0, solForca: 0.20, apoio: 0x7f93c8, apoioForca: 0.03, ceu: 0x7389c4, chao: 0x3d4660, ceuForca: 0.15, luz: [0.15, 0.19, 0.31], sombra: [0.42, 0.48, 0.60], ar: [0.07, 0.10, 0.19], nuvem: [0.17, 0.21, 0.34], acesa: 1 },
+  noite: { sol: 0xa9c0f0, solForca: 0.34, apoio: 0x7f93c8, apoioForca: 0.05, ceu: 0x7389c4, chao: 0x4a5068, ceuForca: 0.24, cor: -0.45, luz: [0.135, 0.175, 0.30], sombra: [0.36, 0.42, 0.52], ar: [0.07, 0.10, 0.19], nuvem: [0.17, 0.20, 0.27], acesa: 1 },
 }
 export const DIA = HORAS[HORA]
 const v3 = (l) => `vec3(${l.map((v) => v.toFixed(3)).join(', ')})`
@@ -48,7 +48,7 @@ export const EM_VOLTA = /* glsl */ `
 // --- the picture as a whole ---
 // Richer colour and a little more depth between light and shade, with white and black left where they were. It is worked out as
 // each thing is painted on the screen, so it costs no pass of its own; what is painted into a picture first gets it only once.
-const COR = 0.13, FUNDO_LUZ = 0.55, MEIO = 0.20
+const COR = DIA.cor ?? 0.13, FUNDO_LUZ = 0.55, MEIO = 0.20
 const REVELAR = /* glsl */ `vec3 CustomToneMapping( vec3 color ) {
 	float luz = dot( color, vec3( 0.2126, 0.7152, 0.0722 ) ), k = min( luz, 1.0 );
 	return max( mix( vec3( luz ), color, 1.0 + ${COR.toFixed(3)} * ( 1.0 - k ) ), 0.0 ) * ( 1.0 + ${FUNDO_LUZ.toFixed(3)} * ( k - ${MEIO.toFixed(3)} ) * ( 1.0 - k ) * ( 1.0 - k ) );

@@ -118,7 +118,7 @@ export const MATERIA = /* glsl */ `
       c = mix(vec3(0.035, 0.055, 0.075), vec3(0.36, 0.48, 0.58), clamp(0.10 + 0.55 * s1 * s1 + 0.25 * ru(vec3(u * 3.0, vMundo.y * 4.0, 2.0)), 0.0, 1.0)); c = mix(c, vec3(0.05, 0.05, 0.055), chumbo * 0.8); verniz = 0.8 * (1.0 - chumbo); brilho = 0.12;
       // Some rooms have a fire or a lamp: the pane glows, brighter low down where the light stands.
       float casa = vSorte.x, aceso = ${ACESA} * step(casa, 0.35 + 0.45 * ${ACESA}) * (1.0 - chumbo * 0.85);
-      c = mix(c, vec3(1.0, 0.52, 0.16) * (0.75 + 0.5 * s1), aceso); brilho = mix(brilho, 1.5, aceso);
+      c = mix(c, vec3(1.0, 0.42, 0.09) * (0.75 + 0.5 * s1), aceso); brilho = mix(brilho, 1.3, aceso);
     }
     else if (m == 12) { c *= 0.75 + 0.7 * ru(vRep * 14.0 + vec3(0.0, uTempo * 0.9, 0.0)); brilho = 0.85; }
     else if (m == 13) {

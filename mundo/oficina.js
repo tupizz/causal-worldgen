@@ -15,6 +15,7 @@ export const N = 128, LADO = [32, 64, 128] // squares per side of a piece of lan
 const GRAUDAS = new Set(['moita', 'roseira', 'junco', 'toco', 'capimAlto', 'papoula', 'lavanda', 'dente', 'centaurea', 'margarida'])
 const CULTURA = { trigo: 1, horta: 2, flores: 3, pomar: 4, pasto: 5 }, V1 = N + 1, byte = (v, a, b) => Math.max(0, Math.min(255, Math.round(((v - a) / (b - a)) * 255)))
 const rochas = new Set(FICHAS.map((f, i) => (f.sp.startsWith('rochedo') ? i : -1)).filter((i) => i >= 0))
+const COM_FOGO = new Set(['casa', 'moinho d’água'])
 export const DIST = [-3, 7] // range of the distances that travel in one byte
 
 export function criarOficina() {
@@ -23,7 +24,7 @@ export function criarOficina() {
 
   function terreno({ nivel, i, j }) {
     const lado = LADO[nivel], passo = lado / N, x0 = i * lado, z0 = j * lado, W = N + 3, alt = new Float32Array(W * W), { P, V, T } = m
-    const altura = new Float32Array(V1 * V1), normal = new Int8Array(V1 * V1 * 4), dist = new Uint8Array(V1 * V1 * 4), clima = new Uint8Array(V1 * V1 * 4), lavra = new Uint8Array(V1 * V1 * 4), agua = new Float32Array(V1 * V1).fill(-99), prof = new Float32Array(V1 * V1), fluxo = new Int8Array(V1 * V1 * 4)
+    const altura = new Float32Array(V1 * V1), normal = new Int8Array(V1 * V1 * 4), dist = new Uint8Array(V1 * V1 * 4), clima = new Uint8Array(V1 * V1 * 4), lavra = new Uint8Array(V1 * V1 * 4), agua = new Float32Array(V1 * V1).fill(-99), prof = new Float32Array(V1 * V1), fluxo = new Int8Array(V1 * V1 * 4), lume = new Uint8Array(V1 * V1 * 4)
     let baixo = Infinity, alto = -Infinity
     for (let b = 0; b < W; b++) for (let a = 0; a < W; a++) {
       const x = x0 + (a - 1) * passo, z = z0 + (b - 1) * passo, h = m.solo(x, z)
@@ -34,6 +35,8 @@ export function criarOficina() {
       // Out at sea a river is no longer there.
       const noMar = P.natural < 0 && h < 0 && lago > 0 && P.nivel < 0.12, mar = noMar || (rio > 0.6 && lago > 0.6) ? h * 3 : 9
       dist[q] = byte(V.via, ...DIST); dist[q + 1] = byte(noMar ? mar : Math.min(rio, lago, mar), ...DIST); dist[q + 2] = byte(T.lote, ...DIST); dist[q + 3] = byte(Math.min(T.campo, 7), ...DIST)
+      // Where a fire or a lamp burns behind the walls, its light lies on the ground around them.
+      if (T.lote < 3 && COM_FOGO.has(T.oLote.tipo)) lume[q] = 255 * Math.min(1, 1 - Math.max(0, T.lote) / 3) ** 2
       clima[q] = c.umido * 255; clima[q + 1] = P.serra * 255; clima[q + 2] = byte(c.geo, -1, 1); clima[q + 3] = mata * 255
       const f = T.oCampo; if (f) { const [, v] = paraDentro(f, x, z); lavra[q] = CULTURA[f.cultura] * 40; lavra[q + 1] = byte(v, -8, 8) }
       // Streets and the stretch of road inside a village are paved.
@@ -69,7 +72,7 @@ export function criarOficina() {
     const grandes = plantas.length / 8
     // From a little further only bushes, reeds and stumps are worth their price.
     for (const p of m.mato.miudas(x0, z0, lado, nivel === 2)) if (nivel === 0 || GRAUDAS.has(p.sp)) por(p, p.sp)
-    const r = { altura, normal, dist, clima, lavra, baixo, alto, plantas: Float32Array.from(plantas), grandes, vilas, obras: [...obras.values()].map((t) => ({ id: t.id, tipo: t.tipo, x: t.x, y: t.y, z: t.z, giro: t.giro, L: t.L ?? t.meia * 2, D: t.D ?? 3, raio: Math.hypot(t.L ?? t.meia * 2, t.D ?? 3) / 2 + 1, alto: ALTURA[t.tipo] })) }
+    const r = { altura, normal, dist, clima, lavra, lume, baixo, alto, plantas: Float32Array.from(plantas), grandes, vilas, obras: [...obras.values()].map((t) => ({ id: t.id, tipo: t.tipo, x: t.x, y: t.y, z: t.z, giro: t.giro, L: t.L ?? t.meia * 2, D: t.D ?? 3, raio: Math.hypot(t.L ?? t.meia * 2, t.D ?? 3) / 2 + 1, alto: ALTURA[t.tipo] })) }
     if (molhado.length) r.agua = { nivel: agua, prof, fluxo, causa: espumas(agua, fluxo, x0, z0, lado, plantas), idx: Uint16Array.from(molhado) }
     if (nivel === 2 && obras.size) r.esbocos = juntarEsbocos([...obras.values()].map((t) => ({ pecas: construir(t, m, { perto: false }), x: t.x - x0, y: t.y, z: t.z - z0, giro: t.giro })))
     return r

@@ -32,10 +32,10 @@ export function materialDoTerreno(uni) {
   mat.customProgramCacheKey = () => 'mundo-chao'
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uni)
-    s.vertexShader = 'attribute float altura; attribute vec4 nor, dist, clima, lavra; varying vec3 vMundo, vNor; varying float vCava; varying vec4 vDist, vClima, vLavra;\n' + s.vertexShader
+    s.vertexShader = 'attribute float altura; attribute vec4 nor, dist, clima, lavra, lume; varying float vLume; varying vec3 vMundo, vNor; varying float vCava; varying vec4 vDist, vClima, vLavra;\n' + s.vertexShader
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0, 1.0, 0.0);')
-      .replace('#include <begin_vertex>', `vec3 transformed = vec3(position.x, altura, position.z); vMundo = (modelMatrix * vec4(transformed, 1.0)).xyz; vNor = nor.xyz; vCava = nor.w; vDist = dist * ${FAIXA} + ${BASE}; vClima = clima; vLavra = lavra;`)
-    s.fragmentShader = 'varying vec3 vMundo, vNor; varying float vCava; varying vec4 vDist, vClima, vLavra;\n' + PASSOS + RUIDO + AR + MATERIAS + COR + s.fragmentShader.replace(/gl_FragColor = [^;]+;/, `
+      .replace('#include <begin_vertex>', `vec3 transformed = vec3(position.x, altura, position.z); vMundo = (modelMatrix * vec4(transformed, 1.0)).xyz; vNor = nor.xyz; vCava = nor.w; vDist = dist * ${FAIXA} + ${BASE}; vClima = clima; vLavra = lavra; vLume = lume.x;`)
+    s.fragmentShader = 'varying float vLume; varying vec3 vMundo, vNor; varying float vCava; varying vec4 vDist, vClima, vLavra;\n' + PASSOS + RUIDO + AR + MATERIAS + COR + s.fragmentShader.replace(/gl_FragColor = [^;]+;/, `
       vec2 p = vMundo.xz, dpx = dFdx(p), dpy = dFdy(p); float y = vMundo.y, via = vDist.x + (1.0 - uVias) * 12.0, agua = vDist.y, lote = vDist.z + (1.0 - uCampos) * 12.0, campo = vDist.w + (1.0 - uCampos) * 12.0;
       float umido = vClima.x, serra = vClima.y, geo = vClima.z * 2.0 - 1.0, mata = vClima.w;
       // Three sizes of chance, for edges and slow changes; none of them draws a patch by itself.
@@ -159,7 +159,7 @@ export function materialDoTerreno(uni) {
       vec3 base = cor;
       cor *= ${LUZ} * mix(${NA_SOMBRA}, vec3(1.0), sol * bate) * ab;
       // What the windows and the open doors throw on the ground around a house.
-      cor += base * vec3(1.0, 0.56, 0.22) * ${ACESA} * 0.85 * pow(smoothstep(4.2, 0.0, lote), 2.0) * (0.55 + 0.9 * m2);
+      cor += base * vec3(1.0, 0.56, 0.22) * ${ACESA} * 0.5 * vLume * (0.55 + 0.9 * m2);
       // Water standing in the hollows of the mud gives back a little of the sky.
       cor = mix(cor, vec3(0.50, 0.62, 0.72), clamp(molha, 0.0, 1.0) * 0.32 * (1.0 - l));
       gl_FragColor = vec4(comAr(cor, vMundo), 1.0);`)
@@ -181,7 +181,7 @@ export function malhaDoTerreno(r, mat, lado) {
   g.setAttribute('position', grade.pos)
   g.setAttribute('altura', new THREE.BufferAttribute(r.altura, 1))
   g.setAttribute('nor', new THREE.BufferAttribute(r.normal, 4, true))
-  for (const k of ['dist', 'clima', 'lavra']) g.setAttribute(k, new THREE.BufferAttribute(r[k], 4, true))
+  for (const k of ['dist', 'clima', 'lavra', 'lume']) g.setAttribute(k, new THREE.BufferAttribute(r[k], 4, true))
   g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0.5, (r.baixo + r.alto) / 2, 0.5), 0.72 + (r.alto - r.baixo) / 2 / lado)
   const m = new THREE.Mesh(g, mat)
   m.scale.set(lado, 1, lado)
