@@ -6,6 +6,7 @@ import { gerarVila, vilaAleatoria, VILAS } from '../gerador/vila.js'
 import { limites } from '../gerador/base.js'
 import { criarSimulacao, REGRAS } from './simulacao.js'
 import { criarBonecos } from './bonecos.js'
+import { criarPiso } from './gente/piso.js'
 import { criarCanteiros } from './canteiro.js'
 import { criarSom } from './som.js'
 import { criarToque } from './toque.js'
@@ -426,7 +427,7 @@ function desenhar(dt) {
   }
   j.malhas.girar(dt, (ids) => ids.every((i) => j.sim.quando[i] >= 0 && j.sim.quando[i] + 1 < tempo.value))
   const festa = j.festaEm && tempo.value > j.festaEm
-  bonecos.posar(j.sim.bonecos, tempo.value, j.sim.mapa.altura, festa)
+  bonecos.posar(j.sim.bonecos, tempo.value, j.piso?.de === j.sim ? j.piso : (j.piso = Object.assign(criarPiso(j.vila, j.sim), { de: j.sim })), festa)
   j.canteiros.atualizar(dt)
   if (j.festaEm) mundo.uni.uOnda.value = (tempo.value - j.festaEm + 1.2) * 9
   if (festa && j.vistaAlvo !== cheia()) j.vistaAlvo = cheia()
@@ -488,7 +489,7 @@ else $('dica').textContent = 'Ande com W A S D ou clique no chão'
 }
 
 window.jogo = {
-  estado: j, mundo, tempo, renderer, comecar, vilaAleatoria, REGRAS, camera,
+  estado: j, bonecos, mundo, tempo, renderer, comecar, vilaAleatoria, REGRAS, camera,
   // Runs the game faster than the clock, for tests and recordings.
   avancar(seg, dt = 1 / 30) { for (let t = 0; t < seg - 1e-6; t += dt) passo(dt) },
   desenhar,

@@ -1,5 +1,5 @@
 // The people, measured where the page puts them. The scenarios and limits come from FALHAS-GENTE.md.
-//   node ferramentas/testar-gente.mjs [variedade] [caras] [pano] [andar] [gestos] [ladeira]
+//   node ferramentas/testar-gente.mjs [variedade] [caras] [piso] [pano] [andar] [gestos] [ladeira]
 // Writes fotos/testar-gente.json with the commit, every scenario, what was expected and what came out.
 import { writeFileSync, mkdirSync } from 'node:fs'
 import { execSync } from 'node:child_process'
@@ -7,7 +7,7 @@ import { criarEngine } from '../engine/engine.js'
 import { vidaDaVila } from '../engine/crescer.js'
 import { criarMoradores } from '../mundo/moradores.js'
 import { abrirPalco, PRONTOS } from './palco.mjs'
-import { raiz } from './navegador.mjs'
+import { raiz, abrir } from './navegador.mjs'
 
 const linhas = []
 let falhas = 0
@@ -75,6 +75,49 @@ if (quer('caras')) {
   })
   conferir('em repouso, vista de cima: quanto a ponta de fora da sobrancelha ou do cílio fica acima da de dentro', 'até 2 mm', `${(r.pior * 1000).toFixed(1)} mm (${r.quem}; ${r.medidas} linhas)`, r.medidas > 40 && r.pior <= 0.002)
   conferir('sem erros no console do palco (caras)', '0', `${erros.length}${erros.length ? ': ' + erros[0] : ''}`, !erros.length)
+  await navegador.close()
+}
+
+// In the builder, the boots rest on the paving stones, standing and walking.
+if (quer('piso')) {
+  execSync('node ferramentas/build.mjs construtor.html', { cwd: raiz })
+  const { navegador, novaPagina } = await abrir({ largura: 1200, altura: 800, arquivo: 'construtor.html' })
+  const pagina = await novaPagina('')
+  const r = await pagina.evaluate(async () => {
+    const nota = { afunda: 0, voa: 0, sobre: 0, quadros: 0, andando: 0 }, dt = 1 / 30
+    // The paved spots, from the stones themselves.
+    const caixa = (f) => f.flat().reduce((c, p) => [Math.min(c[0], p[0]), Math.max(c[1], p[0]), Math.max(c[2], p[1]), Math.min(c[3], p[2]), Math.max(c[4], p[2])], [1e9, -1e9, -1e9, 1e9, -1e9])
+    const olhar = () => {
+      const s = jogo.estado.sim, v = s.voce, pele = jogo.bonecos.pele(v), J = jogo.bonecos.sonda(v).juntas
+      const lajes = jogo.estado.vila.pecas.map((p, i) => (p.tipo === 'laje' && !p.obra && s.quando[i] >= 0 ? caixa(p.solidos[0]) : null)).filter(Boolean)
+      // Each boot: its lowest corner against the top of the stone it is over.
+      const sola = (pele.partes.perna ?? []).filter((i) => pele.antes[i][1] < 0.03)
+      const pes = [-1, 1].map((l) => sola.filter((i) => Math.sign(pele.antes[i][0]) === l).reduce((m, i) => (pele.depois[i][1] < m[1] ? pele.depois[i] : m), [0, 1e9, 0]))
+      let baixo = 1e9, ambos = 0
+      for (const p of pes) {
+        const l = lajes.filter((c) => p[0] > c[0] && p[0] < c[1] && p[2] > c[3] && p[2] < c[4])
+        if (!l.length) continue
+        const topo = Math.max(...l.map((c) => c[2]))
+        nota.sobre++; ambos++; nota.afunda = Math.max(nota.afunda, topo - p[1]); baixo = Math.min(baixo, p[1] - topo)
+      }
+      // With stone under both, at least one is down.
+      // (once the last step has come down)
+      nota.quieto = v.andando ? 0 : (nota.quieto ?? 0) + 1
+      if (ambos === 2 && nota.quieto > 8) nota.voa = Math.max(nota.voa, baixo)
+      nota.quadros++
+    }
+    for (let i = 0; i < 90; i++) jogo.avancar(dt)
+    jogo.desenhar(dt); olhar()
+    const p = jogo.estado.vila.praca, v = jogo.estado.sim.voce
+    for (const [dx, dz] of [[2, 0], [-2, 1], [0, -2], [3, 3], [-3, -2]]) {
+      jogo.estado.sim.irPara(p.x + dx, p.z + dz)
+      for (let i = 0; i < 90; i++) { jogo.avancar(dt); jogo.desenhar(dt); if (i > 5 && i % 3 === 0) { olhar(); if (v.andando) nota.andando++ } }
+    }
+    return nota
+  })
+  conferir('construtor, parado e andando na laje: quanto a sola afunda na pedra', 'até 2,5 cm', `${cm(r.afunda)} (${r.sobre} pés sobre pedra em ${r.quadros} quadros, ${r.andando} andando)`, r.sobre > 30 && r.andando > 10 && r.afunda <= 0.025)
+  conferir('construtor, na laje: parado, quanto o pé mais baixo fica acima da pedra', 'até 4 cm', cm(r.voa), r.voa <= 0.04)
+  conferir('sem erros no console do construtor', '0', `${pagina.erros.length}${pagina.erros.length ? ': ' + pagina.erros[0] : ''}`, !pagina.erros.length)
   await navegador.close()
 }
 
