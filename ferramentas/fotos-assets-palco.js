@@ -22,6 +22,16 @@ import { corpo } from '../jogo/gente/roupa.js'
 import { cabeca } from '../jogo/gente/cabeca.js'
 import { ESPECIES, modelo, espiado, folha, novoMolde } from '../gerador/flora.js'
 
+import { criarOficina, LADO as LADOS } from '../mundo/oficina.js'
+import { malhaDoTerreno } from '../mundo/terreno.js'
+import { materialDaAgua, malhaDaAgua } from '../mundo/aguas.js'
+import { materiaisDePredio, malhaDePredio } from '../mundo/predios.js'
+import { criarAr, AR, ALTURA_NUVEM } from '../mundo/ar.js'
+import { criarNuvens } from '../mundo/nuvens.js'
+import { criarReflexo } from '../mundo/reflexo.js'
+import { criarFumaca } from '../cena/fumaca.js'
+import { criarSom } from '../jogo/som.js'
+
 const PAPEL = '#ebe8df', TINTA = '#23261f', VERMELHO = '#c0392b', LARGURA = 1600
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: true })
@@ -782,4 +792,268 @@ window.cenas = {
     }, { fps: 12, pausa: 2.5, cores: 64 })
   },
 }
+// --- a real piece of the endless world ---
+const oficina = criarOficina()
+// The terrain, water and buildings the world's own workshop makes around (x, z), lit as `mundo/mundo.js` lights them.
+// Everything is moved so that (x, z) is at the origin. Trees and bushes are left out.
+function mundoReal({ semente, x, z, raio, nivel = 1, casas = true, solos = 512 }) {
+  const mundo = { semente }, lado = LADOS[nivel]
+  const uni = { ...uniformes(), uSolos: { value: texturaDosSolos(solos) }, uRelevo: { value: 0 }, uClima: { value: 0 }, uAguas: { value: 1 }, uVias: { value: 1 }, uCampos: { value: 1 }, uCasas: { value: 1 }, uMata: { value: 1 } }
+  const cena = new THREE.Scene()
+  cena.background = new THREE.Color(0xe4ecec)
+  const sol = new THREE.DirectionalLight(0xfff0d9, Math.PI * 0.92), apoio = new THREE.DirectionalLight(0xdfeaf7, Math.PI * 0.1)
+  sol.castShadow = true
+  sol.shadow.mapSize.setScalar(4096)
+  sol.shadow.radius = 1.6
+  sol.position.copy(SOL).multiplyScalar(700)
+  Object.assign(sol.shadow.camera, { left: -raio, right: raio, top: raio, bottom: -raio, near: 1, far: 1400 })
+  sol.shadow.normalBias = (2 * raio * 1.1) / 4096
+  sol.shadow.bias = -0.00012
+  apoio.position.set(1, 0.35, 0.6)
+  cena.add(sol, sol.target, apoio, new THREE.HemisphereLight(0xdce9f6, 0xc2b698, Math.PI * 0.4))
+  const ar = criarAr(uni), matChao = materialDoTerreno(uni), matAgua = materialDaAgua(uni), matPredio = materiaisDePredio(uni)
+  criarReflexo(renderer, uni, { pequeno: false }) // only for its uniforms: nothing is mirrored here
+  uni.uReflete.value = 0
+  const grupo = new THREE.Group()
+  grupo.position.set(-x, 0, -z)
+  cena.add(grupo)
+  const tiles = [], obras = []
+  let altura = null
+  for (let i = Math.floor((x - raio) / lado); i * lado < x + raio; i++) for (let j = Math.floor((z - raio) / lado); j * lado < z + raio; j++) {
+    const r = oficina.fazer({ faz: 'terreno', mundo, nivel, i, j })
+    const chao = malhaDoTerreno(r, matChao, lado)
+    chao.position.set(i * lado, 0, j * lado)
+    grupo.add(chao)
+    if (r.agua) {
+      const m = malhaDaAgua(r.agua, matAgua, lado)
+      m.position.set(i * lado, 0, j * lado)
+      grupo.add(m)
+    }
+    tiles.push({ r, i, j, lado })
+    const u = Math.floor(x / lado), v = Math.floor(z / lado)
+    if (i === u && j === v) altura = r.altura[Math.round(((z / lado) % 1 + 1) % 1 * 128) * 129 + Math.round(((x / lado) % 1 + 1) % 1 * 128)]
+    if (casas) for (const o of r.obras) {
+      if (Math.hypot(o.x - x, o.z - z) > raio) continue
+      const p = oficina.fazer({ faz: 'obra', mundo, id: o.id, x: o.x, z: o.z })
+      const m = malhaDePredio(p.partes, matPredio, o)
+      grupo.add(m.grupo)
+      obras.push({ ...o, grupo: m.grupo })
+    }
+  }
+  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 1500)
+  // The world's own camera: `alt` is half the height of the view in metres, `giro` the way it looks from.
+  const olhar = (w, h, { alt, giro = Math.PI / 4, ar: comOAr = false, t = 0 }) => {
+    const E = Math.atan(Math.SQRT1_2), W = (alt * w) / h
+    Object.assign(camera, { left: -W, right: W, top: alt, bottom: -alt })
+    camera.position.set(Math.sin(giro) * Math.cos(E) * 600, altura + Math.sin(E) * 600, Math.cos(giro) * Math.cos(E) * 600)
+    camera.lookAt(0, altura, 0)
+    camera.updateProjectionMatrix()
+    camera.updateMatrixWorld()
+    uni.uTempo.value = t
+    uni.uPixel.value = (2 * alt) / h
+    if (comOAr) ar.respirar({ x: 0, z: 0, alt, giro }, false)
+    return camera
+  }
+  return { cena, uni, grupo, tiles, obras, olhar, altura }
+}
+// What the water is told, drawn flat over it: how deep, or which way it runs.
+function dadosDaAgua(m, campo) {
+  const grupo = new THREE.Group(), raso = new THREE.Color(0xcfe6f2), fundo = new THREE.Color(0x0d3656), c = new THREE.Color(), setas = []
+  for (const { r, i, j, lado } of m.tiles) {
+    if (!r.agua) continue
+    const { nivel, prof, fluxo, idx } = r.agua, pos = new Float32Array(129 * 129 * 3), cor = new Float32Array(129 * 129 * 3)
+    for (let b = 0; b < 129; b++) for (let a = 0; a < 129; a++) {
+      const o = a + b * 129
+      pos.set([(i + a / 128) * lado, nivel[o] + 0.05, (j + b / 128) * lado], o * 3)
+      c.copy(raso).lerp(fundo, Math.min(1, Math.max(0, prof[o]) / 2.5)).toArray(cor, o * 3)
+      if (a % 8 || b % 8 || prof[o] < 0.05) continue
+      const fx = fluxo[o * 4] / 127, fz = fluxo[o * 4 + 1] / 127, n = Math.hypot(fx, fz)
+      if (n < 0.2) continue
+      const x = (i + a / 128) * lado, y = nivel[o] + 0.15, z = (j + b / 128) * lado, u = fx / n, v = fz / n, L = 1.1 + fluxo[o * 4 + 2] / 127
+      const ponta = [x + u * L, y, z + v * L], cauda = [x - u * L, y, z - v * L]
+      for (const p of [[cauda, ponta], [ponta, [x + u * L * 0.2 - v * 0.6, y, z + v * L * 0.2 + u * 0.6]], [ponta, [x + u * L * 0.2 + v * 0.6, y, z + v * L * 0.2 - u * 0.6]]]) setas.push(...p[0], ...p[1])
+    }
+    // Only where there is water above the ground.
+    const molhado = []
+    for (let k = 0; k < idx.length; k += 3) if (prof[idx[k]] > 0 || prof[idx[k + 1]] > 0 || prof[idx[k + 2]] > 0) molhado.push(idx[k], idx[k + 1], idx[k + 2])
+    const g = new THREE.BufferGeometry()
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3))
+    g.setAttribute('color', new THREE.BufferAttribute(cor, 3))
+    g.setIndex(molhado)
+    grupo.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })))
+  }
+  if (campo === 'fluxo') {
+    const g = new THREE.BufferGeometry()
+    g.setAttribute('position', new THREE.Float32BufferAttribute(setas, 3))
+    grupo.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xffffff })))
+  }
+  return grupo
+}
+
+// A river with a mill and a bridge over it, in the world of seed 7.
+const RIO = { semente: 7, x: 289, z: -146, raio: 40, nivel: 0 }
+const NUVEM = { semente: 7, x: 314, z: -162, raio: 420, nivel: 2, casas: false, solos: 256 }
+
+Object.assign(window.cenas, {
+  'water-steps'() {
+    const m = mundoReal(RIO), vista = { alt: 15, t: 3 }
+    const painel = (rotulo, aguas, extra) => {
+      const w = 800, h = 560, [c] = folhaEmBranco(w, h)
+      m.uni.uAguas.value = aguas
+      if (extra) m.grupo.add(extra)
+      const [, g] = [c, c.getContext('2d')]
+      desenhar(g, m.cena, m.olhar(w, h, vista), 0, 0, w, h)
+      if (extra) m.grupo.remove(extra)
+      return { rotulo, c }
+    }
+    const paineis = [painel('1. the bed, carved in the ground', 0), painel('2. how deep it is', 0, dadosDaAgua(m, 'prof')), painel('3. which way it runs', 0, dadosDaAgua(m, 'fluxo')), painel('4. the water, drawn from those numbers', 1)]
+    const [c, g] = folhaEmBranco(LARGURA, 2 * 620)
+    paineis.forEach((p, i) => {
+      const x = (i % 2) * 800, y = Math.floor(i / 2) * 620
+      g.drawImage(p.c, x + 2, y, 796, 557)
+      escrever(g, p.rotulo, x + 400, y + 595, { centro: true })
+    })
+    return { foto: c.toDataURL('image/png') }
+  },
+  'water-moving'() {
+    const m = mundoReal({ ...RIO, x: 277, z: -148 }), w = 640, h = 440, [c, g] = folhaEmBranco(w, h)
+    return filme(36, (k) => {
+      desenhar(g, m.cena, m.olhar(w, h, { alt: 8, t: 3 + k / 12 }), 0, 0, w, h)
+      return c
+    }, { fps: 12, pausa: 0, cores: 64 })
+  },
+  clouds() {
+    const m = mundoReal(NUVEM), nuvens = criarNuvens(renderer, m.uni, { pequeno: false }), alt = 100, w = 533, h = 640
+    m.cena.add(nuvens.manto)
+    // The same question the volume and the shadows ask, painted on a flat sheet.
+    const mapa = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
+      uniforms: m.uni, transparent: true, depthTest: false,
+      vertexShader: 'varying vec2 vP; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xz; gl_Position = projectionMatrix * viewMatrix * w; }',
+      fragmentShader: RUIDO + AR + 'varying vec2 vP; void main() { float n = fartura(vP); gl_FragColor = vec4(mix(vec3(0.10, 0.12, 0.16), vec3(1.0), smoothstep(0.54, 0.66, n)) * (1.0 - 0.3 * smoothstep(0.66, 0.55, n) * step(0.55, n)), 0.8); }',
+    }))
+    // Laid at the height where the eye sees the clouds, so the map lies exactly under the volume of the third picture.
+    mapa.position.y = ALTURA_NUVEM
+    mapa.renderOrder = 10
+    const [c, g] = folhaEmBranco(LARGURA, h + 70)
+    const passos = ['1. the map: where a cloud is', '2. its shadow on the ground', '3. the volume, over its shadow']
+    passos.forEach((rotulo, k) => {
+      const camera = m.olhar(w, h, { alt, ar: true, t: 40 })
+      // Haze is left out, so that only the clouds change from one picture to the next.
+      m.uni.uAr.value.y = 0
+      nuvens.manto.visible = false
+      if (k === 0) m.cena.add(mapa)
+      if (k === 2) nuvens.preparar(camera, { x: 0, z: 0, alt, giro: Math.PI / 4 })
+      desenhar(g, m.cena, camera, k * w + 2, 0, w - 4, h)
+      if (k === 0) m.cena.remove(mapa)
+      escrever(g, rotulo, k * w + w / 2, h + 42, { centro: true, corpo: 28 })
+    })
+    return { foto: c.toDataURL('image/png') }
+  },
+  smoke() {
+    const pecas = casaDe('padeiro'), m = vestir(pecas), fumaca = criarFumaca(m.uni)
+    m.tudo()
+    const vasos = pecas.filter((p) => p.tipo === 'vaso' && p.solidos).map((p) => p.solidos.flat(2)).filter((v) => Math.min(...v.map((q) => q[1])) > 2.75)
+    if (!vasos.length) throw new Error('the house has no chimney pot: pick another')
+    const bocas = vasos.map((v) => { const eixo = (e) => [Math.min(...v.map((q) => q[e])), Math.max(...v.map((q) => q[e]))]; const [x, y, z] = [eixo(0), eixo(1), eixo(2)]; return { obra: 1, x: (x[0] + x[1]) / 2, y: y[1], z: (z[0] + z[1]) / 2, escura: false } })
+    fumaca.moldar(bocas)
+    fumaca.atualizar(() => true, 0, true)
+    m.cena.add(fumaca.malha)
+    const w = 480, h = 480, [c, g] = folhaEmBranco(w, h)
+    const topo = bocas.flatMap((b) => [[b.x + 2, b.y + 2.6, b.z - 0.8], [b.x, b.y + 2.6, b.z]])
+    const perto = bocas.flatMap((b) => [[b.x - 1.4, b.y - 1.8, b.z], [b.x + 2.2, b.y - 1.8, b.z]])
+    const cam = m.olhar([...perto, ...topo], w, h, { giro: 0.62, eleva: 0.3, chao: null, folga: 1.05 })
+    return filme(36, (k) => {
+      // A patch of sky: smoke this pale is lost on paper.
+      g.fillStyle = '#8fabc2'
+      g.fillRect(0, 0, w, h)
+      m.uni.uTempo.value = 20 + k / 12
+      desenhar(g, m.cena, cam, 0, 0, w, h)
+      return c
+    }, { fps: 12, pausa: 0, cores: 96 })
+  },
+  // The six sounds of the game, rendered to samples instead of to the speakers, and drawn.
+  async sounds() {
+    const taxa = 44100, dura = 0.9, verdadeiro = window.AudioContext, tocar = [['a piece of stone lands', (s) => s.peca(false)], ['a piece of wood lands', (s) => s.peca(true)], ['a building is finished', (s) => s.obra()], ['somebody is called', (s) => s.chamar()], ['a coin', (s) => s.moeda()], ['the village is complete', (s) => s.vila()]]
+    const [c, g] = folhaEmBranco(LARGURA, 3 * 250)
+    for (let k = 0; k < tocar.length; k++) {
+      let ctx
+      window.AudioContext = function () {
+        ctx = new OfflineAudioContext(1, taxa * dura, taxa)
+        Object.defineProperties(ctx, { state: { value: 'running' }, currentTime: { value: 0.08 }, resume: { value: () => {} } })
+        return ctx
+      }
+      const som = criarSom()
+      som.abrir()
+      tocar[k][1](som)
+      const onda = (await ctx.startRendering()).getChannelData(0), x0 = (k % 2) * 800 + 40, y0 = Math.floor(k / 2) * 250 + 110
+      g.strokeStyle = '#3d6b7d'
+      g.lineWidth = 2
+      for (let x = 0; x < 720; x++) {
+        const parte = onda.subarray(Math.floor((x / 720) * onda.length), Math.floor(((x + 1) / 720) * onda.length))
+        let min = 0, max = 0
+        for (const v of parte) { min = Math.min(min, v); max = Math.max(max, v) }
+        g.beginPath(); g.moveTo(x0 + x, y0 - max * 900); g.lineTo(x0 + x, y0 - min * 900 + 1); g.stroke()
+      }
+      escrever(g, tocar[k][0], x0 + 360, y0 + 115, { centro: true })
+    }
+    window.AudioContext = verdadeiro
+    return { foto: c.toDataURL('image/png') }
+  },
+})
+// The village of the pictures, in the world of seed 7.
+const VILA = { semente: 7, x: 307, z: -147, raio: 150, nivel: 1 }
+
+Object.assign(window.cenas, {
+  // The same piece of world with one more thing decided in each picture, using the switches of the world page.
+  'land-layers'() {
+    const m = mundoReal(VILA), w = 533, h = 480, [c, g] = folhaEmBranco(LARGURA, 2 * (h + 60))
+    const passos = [
+      ['1. the ground, with its river beds', { uRelevo: 1, uClima: 0, uAguas: 0, uVias: 0, uCampos: 0, uMata: 0 }, false],
+      ['2. water in the beds', { uAguas: 1 }, false],
+      ['3. climate: where it is wet or dry', { uRelevo: 0, uClima: 1 }, false],
+      ['4. a village site, and roads to it', { uClima: 0, uVias: 1 }, false],
+      ['5. the rules claim lots', { uCampos: 1 }, true],
+      ['6. the same lots, from closer', {}, true, 30],
+    ]
+    const estado = {}
+    passos.forEach(([rotulo, muda, casas, alt = 62], k) => {
+      for (const [nome, v] of Object.entries(Object.assign(estado, muda))) m.uni[nome].value = v
+      m.obras.forEach((o) => (o.grupo.visible = casas))
+      const x = (k % 3) * w, y = Math.floor(k / 3) * (h + 60)
+      desenhar(g, m.cena, m.olhar(w, h, { alt }), x + 2, y, w - 4, h)
+      escrever(g, rotulo, x + w / 2, y + h + 38, { centro: true, corpo: 27 })
+    })
+    return { foto: c.toDataURL('image/png') }
+  },
+  // Each building appears in the order in which its rule claimed the ground.
+  'village-order'() {
+    const m = mundoReal(VILA), w = 720, h = 480, [c, g] = folhaEmBranco(w, h)
+    // Bridges are no lot of the plan: they stand from the start.
+    const ordem = (o) => (o.id.includes('/') ? Number(o.id.split('/')[1]) : -1)
+    const lotes = m.obras.filter((o) => o.id.startsWith('v1,-1/')).sort((a, b) => ordem(a) - ordem(b))
+    if (lotes.length < 10) throw new Error('the village of the picture is gone: pick another')
+    const nomes = { 'poço': 'the well', barraca: 'market stalls', 'moinho d’água': 'the water mill', igreja: 'the church', casa: 'houses', 'moinho de vento': 'the windmill', campo: 'fields', feno: 'haystacks', placa: 'signposts' }
+    const passos = 34
+    return filme(passos, (k) => {
+      const n = Math.ceil((k / (passos - 1)) * lotes.length)
+      lotes.forEach((o, i) => (o.grupo.visible = i < n))
+      desenhar(g, m.cena, m.olhar(w, h, { alt: 42 }), 0, 0, w, h)
+      const agora = n ? (nomes[lotes[n - 1].tipo] ?? lotes[n - 1].tipo) : 'empty ground'
+      g.fillStyle = PAPEL
+      g.fillRect(14, h - 58, 250, 44)
+      escrever(g, agora, 30, h - 28, { corpo: 24 })
+      return c
+    }, { fps: 5, pausa: 3, cores: 96 })
+  },
+  'land-seeds'() {
+    const w = 400, h = 400, [c, g] = folhaEmBranco(LARGURA, h + 60)
+    ;[1, 2, 3, 7].forEach((semente, k) => {
+      const s = oficina.fazer({ faz: 'comecar', mundo: { semente } })
+      const m = mundoReal({ semente, x: s.x, z: s.z, raio: 420, nivel: 2, casas: false, solos: 256 })
+      desenhar(g, m.cena, m.olhar(w, h, { alt: 170 }), k * w + 2, 0, w - 4, h)
+      escrever(g, `seed ${semente}: ${s.nome}`, k * w + w / 2, h + 38, { centro: true, corpo: 27 })
+    })
+    return { foto: c.toDataURL('image/png') }
+  },
+})
 document.documentElement.dataset.pronto = '1'
