@@ -82,14 +82,14 @@ Here the engine learns that a village with an orchard keeps beehives beside it.
   quantos: (v, c) => (c.lotes.some((t) => t.cultura === 'pomar') ? 1 : 0),
   tamanho: () => [2, 1.4],
   nota: (t, c) => { const p = perto(c, t, (o) => o.cultura === 'pomar'); return p && p[0] < 30 ? 1 - p[0] * 0.05 : NaN },
-  planejar(t) { t.nome = 'Colmeias' },
-  porque: (t, c) => [`As abelhas precisam de flor: o pomar fica a ${metros(perto(c, t, (o) => o.cultura === 'pomar')[0])}.`],
+  planejar(t, c) { t.nome = c.diz('Colmeias', 'Beehives') },
+  porque: (t, c) => { const d = metros(perto(c, t, (o) => o.cultura === 'pomar')[0]); return [c.diz(`As abelhas precisam de flor: o pomar fica a ${d}.`, `Bees need flowers, and the orchard is ${d} away.`)] },
 },
 ```
 
 Add it at the end of `REGRAS`, so the orchard already exists when the hives look for a place.
 `perto` and `metros` are helpers already available in that file.
-The rules of the engine write each sentence in both languages with `c.diz(portuguese, english)`; this example writes only Portuguese.
+Every name and sentence is written in both languages with `c.diz(portuguese, english)`.
 
 To draw it, give the same name a shape in `engine/construir.js` (an entry in `PERTO`) and a height in `ALTURA`:
 
@@ -99,7 +99,7 @@ colmeias: (o) => { for (const x of [-0.65, 0, 0.65]) o.por('viga', 1, [mover(blo
 
 We ran exactly this on world 7.
 Of the 29 villages within 900 m of the origin, 26 placed hives.
-At the Vila do Moinho they went between the orchard and the kitchen garden, and touching them answered "bees need flowers: the orchard is 9 m away":
+At the Vila do Moinho they went between the orchard and the kitchen garden, and touching them answered "Bees need flowers, and the orchard is 9 m away":
 
 ![Three hives between an orchard and a kitchen garden, with the card that explains them](media/teach-hives.webp)
 

@@ -2,9 +2,10 @@
 import * as THREE from 'three'
 import { modelo } from '../gerador/flora.js'
 import { RUIDO } from './glsl.js'
+import { SOMBRA, REFLEXO } from './recorte.js'
 
 // Lambert light that wraps around leaves, because leaves let light through.
-export const LUZ_FOLHA = THREE.ShaderChunk.lights_lambert_pars_fragment.replace('float dotNL = saturate( dot( geometryNormal, directLight.direction ) );', 'float dNL = dot( geometryNormal, directLight.direction ), dotNL = mix( saturate( dNL ), saturate( ( dNL + 0.4 ) / 1.4 ), vFolha );')
+export const LUZ_FOLHA = THREE.ShaderChunk.lights_lambert_pars_fragment.replace('float dotNL = saturate( dot( geometryNormal, directLight.direction ) );', 'float dNL = dot( geometryNormal, directLight.direction ), bate = saturate( dNL ); vec3 dotNL = mix( vec3( bate ), bate + ( saturate( ( dNL + 0.5 ) / 1.5 ) - bate ) * vec3( 1.25, 1.45, 0.45 ), vFolha );')
 // Leaves are lit by the shape of the crown, whichever side of them is seen.
 const NORMAL_COPA = 'float faceDirection = 1.0; vec3 normal = normalize( vNormal ); vec3 nonPerturbedNormal = normal;'
 
@@ -98,16 +99,25 @@ function geometria(cheio, leve) {
   return g
 }
 
+// The plants of one species. The hooks belong to the class, not to each mesh: with a function of its own on every mesh the browser
+// can no longer run the loops of Three.js over them at full speed, and the whole frame pays for it.
+class Especie extends THREE.InstancedMesh {
+  constructor(g, mat, n) { super(g, mat, n); this.cheio = this.leve = null; this.quadro = this.sombra = this.reflexo = n; this.longe = false }
+  faixa(trecho, quantas) { this.geometry.setDrawRange(trecho[0], trecho[1]); this.count = quantas }
+  onBeforeRender(r, cena, camera) { if (camera.userData.espelho) this.faixa(this.leve, this.reflexo); else this.faixa(this.longe ? this.leve : this.cheio, this.quadro) }
+  onBeforeShadow() { this.faixa(this.leve, this.sombra) }
+}
+
 export function criarPlantas(lista, mats) {
   // lista: [{ i, sp, v, x, y, z, giro, k, tom, brilho }]
   const grupos = new Map(), onde = new Map(), grupo = new THREE.Group(), malhas = []
-  let longe = false
+  let tirada = -1, distante = false // the share of leaves and the distance the meshes are set for
   for (const p of lista) { const c = `${p.sp}/${p.v}`; (grupos.get(c) ?? grupos.set(c, []).get(c)).push(p) }
   for (const ps of grupos.values()) {
     const m = modelo(ps[0].sp, ps[0].v), leve = modelo(ps[0].sp, ps[0].v, true), g = geometria(m, leve)
     const vida = new THREE.InstancedBufferAttribute(new Float32Array(ps.length * 4), 4)
     g.setAttribute('aVida', vida)
-    const malha = new THREE.InstancedMesh(g, mats.folha, ps.length), M = new THREE.Matrix4(), q = new THREE.Quaternion(), a = new THREE.Vector3(), b = new THREE.Vector3()
+    const malha = new Especie(g, mats.folha, ps.length), M = new THREE.Matrix4(), q = new THREE.Quaternion(), a = new THREE.Vector3(), b = new THREE.Vector3()
     // Everything about each plant, kept apart from what the card gets: that is only the plants each pass can see, in order.
     const todas = ps.map((p) => {
       M.compose(a.set(p.x, p.y ?? 0, p.z), q.setFromAxisAngle(eixoY, p.giro ?? 0), b.setScalar(p.k ?? 1))
@@ -115,10 +125,8 @@ export function criarPlantas(lista, mats) {
       return { matriz: M.toArray(), vida: [NUNCA, p.tom ?? 0, (p.x * 0.35 - p.z * 0.25) % 6.28, p.brilho ?? 1], x: p.x, y: (p.y ?? 0) + alto / 2, z: p.z, raio, alto: (p.y ?? 0) + alto, largo: m.raio * k, molha: false }
     })
     ps.forEach((p, n) => onde.set(p.i, [malhas.length, n]))
-    const F = { malha, todas, ordem: new Uint8Array(ps.length).fill(7), lugar: new Int32Array(ps.length), mudou: true, escrever: false, cheio: [0, m.idx.length], leve: [m.idx.length, leve.idx.length], modelos: [m, leve], quadro: ps.length, sombra: ps.length, reflexo: ps.length }
-    const faixa = ([inicio, n], quantas) => { g.setDrawRange(inicio, n); malha.count = quantas }
-    malha.onBeforeRender = (r, cena, camera) => (camera.userData.espelho ? faixa(F.leve, F.reflexo) : faixa(longe ? F.leve : F.cheio, F.quadro))
-    malha.onBeforeShadow = () => faixa(F.leve, F.sombra)
+    const F = { malha, todas, ordem: new Uint8Array(ps.length).fill(7), lugar: new Int32Array(ps.length), mudou: true, escrever: false, modelos: [m, leve] }
+    malha.cheio = [0, m.idx.length]; malha.leve = [m.idx.length, leve.idx.length]
     malha.customDepthMaterial = mats.sombra
     malha.castShadow = malha.receiveShadow = true
     malha.frustumCulled = false
@@ -137,7 +145,7 @@ export function criarPlantas(lista, mats) {
       if (LUGAR[F.ordem[i]] !== lugar) { if (LUGAR[F.ordem[i]] < 0) F.lugar[i] = -1; return }
       M.set(p.matriz, n * 16); vida.set(p.vida, n * 4); F.lugar[i] = n++; conta[lugar]++
     })
-    F.reflexo = conta[0] + conta[1]; F.quadro = conta[0] + conta[1] + conta[2]; F.sombra = n
+    F.malha.reflexo = conta[0] + conta[1]; F.malha.quadro = conta[0] + conta[1] + conta[2]; F.malha.sombra = n
     F.malha.visible = n > 0
     F.malha.instanceMatrix.needsUpdate = true; F.malha.geometry.attributes.aVida.needsUpdate = true
   }
@@ -164,14 +172,21 @@ export function criarPlantas(lista, mats) {
         F.mudou = false
       }
     },
+    // A species with nothing to draw in a pass still costs the processor as much as one that has, so it is left out of it whole.
+    passar(passe) { for (const { malha } of malhas) malha.visible = (passe === SOMBRA ? malha.sombra : passe === REFLEXO ? malha.reflexo : malha.quadro) > 0 },
     // `parcela` of the leaves is drawn; the rest of the crown is filled by drawing those larger. Seen from far (`pixel` is the
     // size of one on the ground), the fold of a leaf is smaller than a pixel and the light model draws the picture too.
     folhagem(parcela, pixel = 0) {
-      longe = pixel > 0.035
-      for (const F of malhas) [F.cheio, F.leve].forEach((faixa, k) => {
-        const m = F.modelos[k], f = (m.idx.length - m.tronco) / m.passo, quantas = f > 300 ? Math.round(f * parcela) : Math.ceil(f)
-        faixa[1] = Math.min(m.idx.length, m.tronco + quantas * m.passo)
-      })
+      const longe = pixel > 0.035
+      if (parcela === tirada && longe === distante) return 1 / Math.sqrt(parcela)
+      tirada = parcela; distante = longe
+      for (const { malha, modelos } of malhas) {
+        malha.longe = longe
+        for (const [m, faixa] of [[modelos[0], malha.cheio], [modelos[1], malha.leve]]) {
+          const f = (m.idx.length - m.tronco) / m.passo, quantas = f > 300 ? Math.round(f * parcela) : Math.ceil(f)
+          faixa[1] = Math.min(m.idx.length, m.tronco + quantas * m.passo)
+        }
+      }
       return 1 / Math.sqrt(parcela)
     },
     liberar() { for (const { malha } of malhas) { malha.geometry.dispose(); malha.dispose() } },

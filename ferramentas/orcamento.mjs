@@ -2,7 +2,7 @@
 // machine; whoever needs more has to make room somewhere first, or raise the number here and say why.
 export const ORCAMENTO = {
   vila: {
-    terreno: [290, 10], agua: [32, 8], plantas: [42, 46], predios: [620, 46], pessoas: [60, 70], nuvens: [2, 4], sombras: [520, 125], total: [1550, 290],
+    terreno: [290, 10], agua: [32, 8], plantas: [42, 46], predios: [530, 46], pessoas: [60, 70], nuvens: [2, 4], sombras: [380, 70], total: [1320, 180],
   },
   longe: {
     terreno: [540, 20], agua: [28, 14], plantas: [40, 40], predios: [75, 20], pessoas: [3, 6], nuvens: [2, 4], sombras: [80, 40], total: [760, 125],

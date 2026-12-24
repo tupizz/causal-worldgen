@@ -1,7 +1,8 @@
 import * as THREE from 'three'
 import { materiais, montarMalhas } from './malhas.js'
 import { criarAgua } from './agua.js'
-import { iluminar, iluminarDia, FUNDO, ELEVACAO, SOL } from './luz.js'
+import { iluminar, FUNDO, ELEVACAO, SOL } from './luz.js'
+import { iluminarDia, revelar } from './dia.js'
 import { criarMundo } from './mundo.js'
 import { criarMundoDePecas } from './materia.js'
 import { diz } from './idioma.js'
@@ -43,7 +44,7 @@ function desenharIcones() {
   r.setSize(lado, lado, false)
   r.shadowMap.enabled = true
   const c = new THREE.Scene()
-  if (colorida) iluminarDia(c, 4, 1024)
+  if (colorida) { iluminarDia(c, 4, 1024); revelar(r) }
   else iluminar(c, true, 4)
   const piso = new THREE.Mesh(new THREE.PlaneGeometry(20, 20).rotateX(-Math.PI / 2), chao.material.clone())
   piso.receiveShadow = true

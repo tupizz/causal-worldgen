@@ -5,6 +5,7 @@ import { dividir } from './soltar.js'
 import { FICHAS, fichaDe } from './fichas.js'
 import { materiaisDePlanta } from '../cena/plantas-vivas.js'
 import { SOL } from '../cena/luz.js'
+import { luzesDoDia, NA_SOMBRA } from '../cena/dia.js'
 import { RUIDO } from '../cena/glsl.js'
 import { AR } from './ar.js'
 
@@ -22,9 +23,7 @@ export function criarFiguras(renderer, uni, elevacao, { reduz = 1 } = {}) {
 
   // --- the studio: one model at a time, in the light of the world ---
   const estudio = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 60), relogio = { value: 1e6 }, parado = { value: 0 }
-  const luz = new THREE.DirectionalLight(0xfff0d9, Math.PI * 0.92); luz.position.copy(SOL).multiplyScalar(40)
-  const apoio = new THREE.DirectionalLight(0xdfeaf7, Math.PI * 0.1); apoio.position.set(1, 0.35, 0.6)
-  estudio.add(luz, luz.target, apoio, new THREE.HemisphereLight(0xdce9f6, 0xc2b698, Math.PI * 0.4))
+  estudio.add(...luzesDoDia().todas)
   const deEstudio = { ...uni, uRelogio: relogio, uTempo: parado, uFolhas: { value: 1 }, uOlho: { value: new THREE.Vector4() }, uPixel: { value: 0.012 } }, mats = materiaisDePlanta(deEstudio)
   // Ivy lies on walls, so it stays a model.
   const vivos = materiaisDePlanta({ ...deEstudio, uTempo: uni.uTempo, uPixel: uni.uPixel })
@@ -108,7 +107,7 @@ export function criarFiguras(renderer, uni, elevacao, { reduz = 1 } = {}) {
       // Leaves smaller than a pixel only flicker: the colour of a crown is read from a smaller picture, its outline is not.
       float l = longe(); if (l > 0.0) { vec4 m = texture2D(uFiguras, vUvF, 2.0 * l); t = mix(t, m * (t.a / max(m.a, 0.05)), 0.7 * l); }
       vec3 c = t.rgb / t.a; c = c * c * vTom;
-      gl_FragColor = vec4(comAr(c * mix(vec3(0.44, 0.50, 0.58), vec3(1.0), getShadowMask() * vNuvem), vPe), a);`)
+      gl_FragColor = vec4(comAr(c * mix(${NA_SOMBRA}, vec3(1.0), getShadowMask() * vNuvem), vPe), a);`)
   }
   const sombra = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide })
   sombra.customProgramCacheKey = () => 'mundo-figuras-sombra'
