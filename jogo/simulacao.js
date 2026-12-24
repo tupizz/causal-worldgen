@@ -9,7 +9,8 @@ export const REGRAS = {
 }
 export const NOMES = { 'casa alta': 'Sobrado', 'casa media': 'Casa', 'casa baixa': 'Casa', horta: 'Horta', igreja: 'Igreja', ponte: 'Ponte', poço: 'Poço', barraca: 'Barraca', barco: 'Barco', carroça: 'Carroça', feno: 'Feno', 'moinho d’água': 'Moinho d’água', 'moinho de vento': 'Moinho de vento', 'torre de vigia': 'Torre de vigia' }
 
-export function criarSimulacao(vila, { equipe = 0, moedas = 0 } = {}) {
+// `salvo` is what `guardar` returned for the same village: the game goes on from there.
+export function criarSimulacao(vila, { equipe = 0, moedas = 0, salvo = null } = {}) {
   const s = criarSorteio(vila.receita.semente * 7 + 3), mapa = criarMapa(vila)
   const quando = new Float64Array(vila.pecas.length).fill(-1)
   const eventos = []
@@ -25,14 +26,29 @@ export function criarSimulacao(vila, { equipe = 0, moedas = 0 } = {}) {
   let esperando = soltas
 
   const jogo = { mapa, obras, quando, eventos, tempo: 0, moedas, ganhas: 0, gastas: 0, colocadas: 0, total: vila.pecas.length, bonecos: [], ajudaEm: 0, ajudaAte: 0, pronta: false, duracao: 0 }
+  if (salvo) {
+    // Placed pieces count as laid long ago. The clock starts past zero because `quando` below zero means missing.
+    jogo.tempo = Math.max(60, salvo.tempo)
+    const antiga = jogo.tempo - 60, por = (i) => { quando[i] = antiga; jogo.colocadas++ }, feitas = new Set(salvo.soltas)
+    for (const o of obras.values()) {
+      o.feito = Math.min(o.fila.length, salvo.feito[o.id] ?? 0)
+      o.fila.slice(0, o.feito).forEach(por)
+      if (o.feito < o.fila.length) continue
+      o.pronta = true
+      o.fim = antiga
+      if (o.id === vila.ponte.id) mapa.abrirPonte()
+    }
+    esperando = esperando.filter((q) => !feitas.has(q.i) || (por(q.i), false))
+    Object.assign(jogo, { moedas: salvo.moedas, ganhas: salvo.ganhas, gastas: salvo.gastas, ajudaEm: salvo.ajudaEm })
+    equipe = salvo.equipe
+  }
   const partida = mapa.perto(vila.praca.x + 1.2, vila.praca.z + 3)
-  const entrada = mapa.perto(-19.6, 0.4, mapa.areaDe(...partida))
   let proximoId = 0
   const criar = (tipo, [x, z]) => { const b = { id: proximoId++, tipo, x, z, ang: Math.PI / 4, caminho: [], obra: null, andou: 0, andando: false, trabalhando: false, saldo: 0, casa: [x, z], nasceu: jogo.tempo, some: null, pausa: 0 }; jogo.bonecos.push(b); return b }
-  const voce = criar('voce', partida)
+  const voce = criar('voce', salvo ? mapa.perto(...salvo.voce) : partida)
   jogo.voce = voce
   const contratados = () => jogo.bonecos.filter((b) => b.tipo === 'contratado').length
-  for (let i = 0; i < equipe; i++) criar('contratado', mapa.perto(partida[0] - 1.4 + (i % 4) * 0.9, partida[1] + 1.1 + Math.floor(i / 4) * 0.9, mapa.areaDe(...partida)))
+  for (let i = 0; i < equipe; i++) criar('contratado', mapa.perto(voce.x - 1.4 + (i % 4) * 0.9, voce.z + 1.1 + Math.floor(i / 4) * 0.9, mapa.areaDe(voce.x, voce.z)))
 
   const colocar = (i, de, atraso = 0) => {
     if (quando[i] >= 0) throw new Error(`peça ${i} colocada duas vezes`)
@@ -134,7 +150,8 @@ export function criarSimulacao(vila, { equipe = 0, moedas = 0 } = {}) {
     if (jogo.moedas < custo || n >= REGRAS.maximo) return null
     jogo.moedas -= custo
     jogo.gastas += custo
-    const b = criar('contratado', entrada)
+    // Whoever was just hired shows up beside you, where the person paying can see them.
+    const b = criar('contratado', mapa.perto(voce.x + 0.9, voce.z + 0.9, mapa.areaDe(voce.x, voce.z)))
     eventos.push({ tipo: 'contratou', boneco: b })
     return b
   }
@@ -148,12 +165,12 @@ export function criarSimulacao(vila, { equipe = 0, moedas = 0 } = {}) {
     jogo.ajudaEm = jogo.tempo + REGRAS.ajudaEspera
     jogo.ajudaAte = jogo.tempo + REGRAS.ajudaDura
     for (const b of jogo.bonecos) if (b.tipo === 'contratado') mandar(b, o)
-    // Neighbours come out of finished houses; before the first one, from the road.
-    const casa = mapa.areaDe(voce.x, voce.z)
-    const portas = [...obras.values()].filter((q) => q.pronta && q.tipo.startsWith('casa')).flatMap((q) => mapa.postos(q.lote, casa).slice(0, 1))
+    // Neighbours come out of the closest finished houses; before the first one, from a few steps away. Help lasts too little for a long walk.
+    const casa = mapa.areaDe(voce.x, voce.z), longe = (q) => Math.hypot(q.lote.x - o.lote.x, q.lote.z - o.lote.z)
+    const portas = [...obras.values()].filter((q) => q.pronta && q.tipo.startsWith('casa')).sort((a, b) => longe(a) - longe(b)).flatMap((q) => mapa.postos(q.lote, casa).slice(0, 1))
     const quantos = Math.min(8, 3 + portas.length)
     for (let i = 0; i < quantos; i++) {
-      const [x, z] = portas.length ? portas[i % portas.length] : entrada
+      const [x, z] = portas.length ? portas[i % portas.length] : [o.lote.x - 6, o.lote.z + 5]
       const b = criar('vizinho', mapa.perto(x + s.mais(0.6), z + s.mais(0.6), casa))
       mandar(b, o)
     }
@@ -161,7 +178,17 @@ export function criarSimulacao(vila, { equipe = 0, moedas = 0 } = {}) {
     return quantos
   }
 
-  // `direcao` is where the keys point, in world axes; empty when the player is following a click.
+  // Everything needed to rebuild this game on the same village.
+  jogo.guardar = () => {
+    const feito = {}, soltasPostas = soltas.filter((q) => quando[q.i] >= 0).map((q) => q.i)
+    for (const o of obras.values()) if (o.feito) feito[o.id] = o.feito
+    const { tempo, moedas, ganhas, gastas, ajudaEm } = jogo
+    return { v: 1, semente: vila.receita.semente, tempo, moedas, ganhas, gastas, ajudaEm, equipe: contratados(), voce: [voce.x, voce.z], feito, soltas: soltasPostas }
+  }
+  // How many neighbours would answer right now.
+  jogo.vizinhosPerto = () => Math.min(8, 3 + [...obras.values()].filter((q) => q.pronta && q.tipo.startsWith('casa')).length)
+
+  // `direcao` is where the keys or the stick point, in world axes; empty when the player is following a click.
   jogo.avancar = (dt, direcao = null) => {
     jogo.tempo += dt
     for (const b of jogo.bonecos) b.andando = b.trabalhando = false
@@ -173,7 +200,7 @@ export function criarSimulacao(vila, { equipe = 0, moedas = 0 } = {}) {
       if (pode(x + dx, z + dz)) { voce.x += dx; voce.z += dz }
       else {
         // Slide along whatever is in the way, at any angle.
-        for (const g of [0.4, -0.4, 0.8, -0.8, 1.2, -1.2]) {
+        for (const g of [0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.45, -1.45]) {
           const c = Math.cos(g), q = Math.sin(g), f = Math.cos(g), a = (dx * c - dz * q) * f, e = (dx * q + dz * c) * f
           if (pode(x + a, z + e)) { voce.x += a; voce.z += e; break }
         }
