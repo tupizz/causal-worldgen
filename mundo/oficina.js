@@ -42,7 +42,7 @@ export function criarOficina() {
       const folga = 0.5 + passo * 1.6, n = noMar ? 0 : lago < folga ? P.oLago.nivel : rio < folga ? P.nivel : h < 0.6 ? 0 : -99
       if (n > -90) {
         agua[o] = n; prof[o] = n - h
-        if (!noMar && n === P.nivel && P.trecho) { const p = P.trecho.pts, e = p[P.k], g = p[P.k + 1], d = Math.hypot(g[0] - e[0], g[1] - e[1]) || 1, k = 1 - degrau(-0.5, 1.5, 0.6 - lago); fluxo[q] = ((g[0] - e[0]) / d) * 127 * k; fluxo[q + 1] = ((g[1] - e[1]) / d) * 127 * k; fluxo[q + 2] = Math.min(127, ((e[2] - g[2]) / d) * 500 + Math.max(0, 2.4 - P.meia) * 45); fluxo[q + 3] = 127 }
+        if (!noMar && n === P.nivel && P.trecho) { const p = P.trecho.pts, e = p[P.k], g = p[P.k + 1], d = Math.hypot(g[0] - e[0], g[1] - e[1]) || 1, k = 1 - degrau(-0.5, 1.5, 0.6 - lago); fluxo[q] = ((g[0] - e[0]) / d) * 127 * k; fluxo[q + 1] = ((g[1] - e[1]) / d) * 127 * k; fluxo[q + 2] = Math.min(127, ((e[2] - g[2]) / d) * 500 + Math.max(0, 2.4 - P.meia) * 45) * k; fluxo[q + 3] = 127 * k }
       }
     }
     for (let b = 0; b < V1; b++) for (let a = 0; a < V1; a++) { const o = a + 1 + (b + 1) * W, q = (a + b * V1) * 4, dx = alt[o - 1] - alt[o + 1], dz = alt[o - W] - alt[o + W], k = 127 / Math.hypot(dx, dz, 2 * passo); normal[q] = dx * k; normal[q + 1] = 2 * passo * k; normal[q + 2] = dz * k }

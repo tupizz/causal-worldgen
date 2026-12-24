@@ -1,5 +1,5 @@
 // Uses the endless world the way a person does and prints expected vs. actual for each step.
-//   node ferramentas/testar-mundo.mjs [obra] [semGuardar] [uso] [passeio] [telefone] [deitado] [faixa] [longe] [sozinho] [chao] [agua] [fluidez] [desempenho]
+//   node ferramentas/testar-mundo.mjs [obra] [semGuardar] [uso] [passeio] [telefone] [deitado] [faixa] [longe] [sozinho] [chao] [agua] [nuvens] [fluidez] [desempenho]
 import { mkdirSync } from 'node:fs'
 import { criarEngine } from '../engine/engine.js'
 import { abrir, raiz } from './navegador.mjs'
@@ -328,6 +328,61 @@ const CENAS = {
     conferir('as ondas chegam na praia', 'o desenho anda 2 pontos ou mais para a terra', `${chega.toFixed(1)} pontos`, chega >= 2)
     await fim()
   },
+  // Clouds: nothing in the way from near, depth from far, carried by the wind, and each shadow where the sun would throw it.
+  async nuvens() {
+    const { p, conferir, pronta, parada, fim } = await abrirPagina('nuvens', '#m=2')
+    await p.evaluate(() => { window.T = 30; Object.defineProperty(mundo.uni.uTempo, 'value', { get: () => window.T, set() {} }) })
+    const base = await p.evaluate(() => ({ x: mundo.vista.x, z: mundo.vista.z }))
+    const vista = async (x, z, alt) => { await p.evaluate(([x, z, alt]) => { mundo.mostrar(3); mundo.ver(x, z, alt, 0) }, [x, z, alt]); await espera(400); await pronta(); await parada(); await espera(900) }
+    const tirar = async (o = {}) => { await p.evaluate((o) => { window.T = o.t ?? 30; mundo.nuvens.desligadas = !!o.sem; mundo.nuvens.semSombra = !!o.lisa }, o); await espera(400); return 'data:image/png;base64,' + (await p.screenshot({ clip: { x: 0, y: 70, width: 1280, height: 640 } })).toString('base64') }
+    // Where two pictures differ, at a quarter of the size: `escuro` asks only for what the first has darker.
+    const mascara = (a, b, escuro) => p.evaluate(async ([fs, escuro]) => {
+      const d = []
+      for (const f of fs) { const i = new Image(); i.src = f; await i.decode(); const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }); c.width = 320; c.height = 160; g.drawImage(i, 0, 0, 320, 160); d.push(g.getImageData(0, 0, 320, 160).data) }
+      const [A, B] = d, m = []
+      for (let k = 0; k < A.length; k += 4) { const da = A[k] + A[k + 1] + A[k + 2], db = B[k] + B[k + 1] + B[k + 2]; m.push((escuro ? db - da : Math.abs(da - db)) > (escuro ? 24 : 30) ? 1 : 0) }
+      return m
+    }, [[a, b], escuro])
+    const parte = (m) => (100 * m.reduce((s, v) => s + v, 0)) / m.length
+    // The shift, in quarter pixels, that lays mask `a` best over mask `b`.
+    const deslizar = (a, b, [cx, cy], raio) => { let melhor = [0, 0], nota = -1; for (let dy = cy - raio; dy <= cy + raio; dy++) for (let dx = cx - raio; dx <= cx + raio; dx++) { let ambos = 0, um = 0; for (let y = 0; y < 160; y += 2) for (let x = 0; x < 320; x += 2) { const u = x + dx, v = y + dy; if (u < 0 || v < 0 || u >= 320 || v >= 160) continue; const i = a[y * 320 + x], j = b[v * 320 + u]; ambos += i & j; um += i | j } const q = ambos / (um || 1); if (q > nota) { nota = q; melhor = [dx, dy] } } return { d: melhor, nota } }
+
+    await vista(base.x, base.z, 14)
+    const perto = parte(await mascara(await tirar(), await tirar({ sem: true })))
+    conferir('de perto nenhuma nuvem tapa a vila', 'menos de 0,3% da imagem muda sem elas', `${perto.toFixed(2)}%`, perto < 0.3)
+    await vista(base.x, base.z, 58)
+    const meia = await mascara(await tirar(), await tirar({ sem: true })), miolo = parte(meia.filter((_, k) => Math.abs((k % 320) - 160) < 60 && Math.abs(Math.floor(k / 320) - 80) < 40))
+    conferir('de meia altura a vila continua à vista', 'menos de 5% do meio da imagem muda sem as nuvens', `${miolo.toFixed(2)}%`, miolo < 5)
+    await vista(base.x, base.z, 110)
+    const com = await tirar(), sem = await tirar({ sem: true }), nuvem = await mascara(com, sem), cobre = parte(nuvem)
+    conferir('de longe há nuvens, sem esconder o mundo', 'de 6% a 55% da imagem', `${cobre.toFixed(1)}%`, cobre > 6 && cobre < 55)
+    const lisa = await tirar({ sem: true, lisa: true }), sombra = await mascara(sem, lisa, true)
+    // Looked at point by point: how much of each cloud hides the ground, how dark its shadow.
+    const miudo = await p.evaluate(async (fs) => {
+      const d = []
+      for (const f of fs) { const i = new Image(); i.src = f; await i.decode(); const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }); c.width = i.width; c.height = i.height; g.drawImage(i, 0, 0); d.push(g.getImageData(0, 0, c.width, c.height).data) }
+      const [C, S, L] = d, W = 1280, luz = (A, k) => A[k] * 0.3 + A[k + 1] * 0.59 + A[k + 2] * 0.11, muda = (k) => Math.abs(C[k] - S[k]) + Math.abs(C[k + 1] - S[k + 1]) + Math.abs(C[k + 2] - S[k + 2])
+      let tocadas = 0, cheias = 0; const escuro = []
+      for (let y = 2; y < 638; y++) for (let x = 2; x < W - 2; x++) {
+        const k = (y * W + x) * 4, m = muda(k)
+        if (m > 30) tocadas++
+        if (m > 100) cheias++
+        const q = 1 - luz(S, k) / Math.max(1, luz(L, k)); if (q > 0.05) escuro.push(q)
+      }
+      escuro.sort((a, b) => a - b)
+      return { cheias: (100 * cheias) / Math.max(1, tocadas), sombra: 100 * (escuro[Math.floor(escuro.length * 0.75)] ?? 0) }
+    }, [com, sem, lisa])
+    conferir('a nuvem que se vê é cheia, não um véu de vapor', 'mais de 65% do que ela toca fica bem escondido', `${miudo.cheias.toFixed(0)}%`, miudo.cheias > 65)
+    conferir('a sombra de cada nuvem se vê no chão', 'o quarto mais sombreado perde 14% da luz ou mais', `${miudo.sombra.toFixed(1)}%`, miudo.sombra > 14)
+    // A cloud at its height and its shadow on the ground, seen on the screen: apart by what the sun and the camera say.
+    const sol = [-0.47, 1, 0.585], alto = await p.evaluate(() => mundo.nuvens.altura), de = await naTela(p, base.x, alto, base.z), ate = await naTela(p, base.x - (sol[0] / sol[1]) * alto, 0, base.z - (sol[2] / sol[1]) * alto), esperado = [(ate[0] - de[0]) / 4, (ate[1] - de[1]) / 4].map(Math.round)
+    const casa = deslizar(nuvem, sombra, esperado, 24), erro = Math.hypot(casa.d[0] - esperado[0], casa.d[1] - esperado[1])
+    conferir('a sombra no chão é a das mesmas nuvens, onde o sol a joga', `deslocada ${esperado} (um quarto de ponto), erro até 8`, `${casa.d}, erro ${erro.toFixed(1)}, sobreposição ${casa.nota.toFixed(2)}`, erro <= 8 && casa.nota > 0.25)
+    const depois = await mascara(await tirar({ t: 36 }), await tirar({ t: 36, sem: true })), vento = deslizar(nuvem, depois, [0, 0], 20)
+    conferir('o vento leva as nuvens', 'elas andam 2 ou mais em 6 s', `${vento.d}`, Math.hypot(...vento.d) >= 2 && vento.nota > 0.4)
+    await p.evaluate(() => { mundo.nuvens.desligadas = mundo.nuvens.semSombra = false })
+    await fim()
+  },
   // Each part of the world keeps within its share (see orcamento.mjs); going past it fails here.
   async desempenho() {
     const linhas = (feitas.desempenho = []), conferir = (o, esperado, obtido, ok) => { if (!ok) falhas++; linhas.push(`${ok ? 'ok   ' : 'FALHA'} desempenho: ${o} | esperado: ${esperado} | obtido: ${obtido}`) }
@@ -353,7 +408,7 @@ const CENAS = {
     await fim()
   },
 }
-const quais = process.argv.slice(2).length ? process.argv.slice(2) : ['uso', 'passeio', 'telefone', 'deitado', 'faixa', 'longe', 'sozinho', 'chao', 'agua', 'obra', 'semGuardar']
+const quais = process.argv.slice(2).length ? process.argv.slice(2) : ['uso', 'passeio', 'telefone', 'deitado', 'faixa', 'longe', 'sozinho', 'chao', 'agua', 'nuvens', 'obra', 'semGuardar']
 await Promise.all(quais.map((q) => CENAS[q]().catch((e) => { falhas++; console.log([...(feitas[q] ?? []), `FALHA ${q} parou: ${e.message.slice(0, 400)}`].join('\n')) })))
 await navegador.close()
 console.log(falhas ? `${falhas} falhas` : 'tudo certo')

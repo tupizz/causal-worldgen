@@ -6,6 +6,7 @@ import { FICHAS } from './fichas.js'
 import { materialDoTerreno, malhaDoTerreno } from './terreno.js'
 import { materialDaAgua, malhaDaAgua } from './aguas.js'
 import { criarReflexo } from './reflexo.js'
+import { criarNuvens } from './nuvens.js'
 import { materiaisDePredio, malhaDePredio, malhaDeEsbocos } from './predios.js'
 import { criarFiguras } from './figuras.js'
 import { criarRetratos } from './retratos.js'
@@ -43,7 +44,8 @@ const ar = criarAr(uni), matChao = materialDoTerreno(uni), matAgua = materialDaA
 const contorno = new Line2(new LineGeometry(), new LineMaterial({ color: 0xf2a81d, linewidth: 2.5, depthTest: false, transparent: true })); contorno.renderOrder = 9; contorno.visible = false; contorno.frustumCulled = false; cena.add(contorno)
 const bonecos = criarBonecos(uni), fumaca = criarFumaca(uni); cena.add(bonecos.grupo, fumaca.malha)
 const retratos = criarRetratos(renderer, uni, { pequeno, semAr: ar.semAr }); cena.add(retratos.malha)
-const reflexo = criarReflexo(renderer, uni, { pequeno })
+const reflexo = criarReflexo(renderer, uni, { pequeno }), nuvens = criarNuvens(renderer, uni, { pequeno })
+cena.add(nuvens.manto)
 const moradores = criarMoradores(), canteiros = criarCanteiros({ cena, matPredio, uni })
 for (const m of new Set(bonecos.grupo.children.map((o) => o.material))) comNevoa(m, uni)
 
@@ -422,13 +424,14 @@ function quadro(agora) {
     for (const r of o.malha.rodas) { r.m.quaternion.setFromAxisAngle(r.eixo, uni.uTempo.value * r.vel); if (vista.alt < 40) sombraViva = true }
   }
   if (modelos === FICHAS.length) figuras.virar(vista.giro, vista.giro === alvo.giro)
-  ar.respirar(vista)
+  ar.respirar(vista, nuvens.semSombra)
   if (nivel === 2 || vista.alt > TROCA[1] * 0.75) vestirObras()
   viver(dt); fumegar()
   // People and wheels move a little at a time: their shadows are redrawn every other frame, everything else at once.
   semSombraHa++
   const novo = sombraVelha
   if (iluminar() || sombraVelha || (sombraViva && semSombraHa >= 2)) { renderer.shadowMap.needsUpdate = true; sombraVelha = sombraViva = false; semSombraHa = 0 }
+  nuvens.preparar(camera, vista)
   renderer.render(cena, camera)
   // After the picture, so it is taken with shadows already up to date; the water shows it from the next frame on.
   reflexo.atualizar(cena, camera, vista, uni.uAguas.value > 0 ? visiveis.flatMap((p) => p.grupo.visible ? p.grupo.children.filter((m) => m.userData.agua) : []) : [], novo)
@@ -443,6 +446,6 @@ medir()
 mostrar(+(url.get('camada') ?? 5))
 criar(true)
 if (url.has('alt')) { vista.alt = alvo.alt = +url.get('alt') }
-window.mundo = { bonecos, camera, vista, alvo, raio, elevacao: SE, gente: () => aVista, relogio, moradores, canteiros, mundo, uni, renderer, pedacos, obras, perguntar, mostrar, criar, figuras, cena, oficiais, get resposta() { return resposta }, get nivel() { return nivel }, get visiveis() { return visiveis.length }, get escala() { return escala }, cheio: () => modelos === FICHAS.length && !!comeco && oficiais.ocupados <= vivendo && !pedidos.length && nivel === quer && visiveis.length > 0 && !(nivel === 2 && semRetrato), retratos, get retratadas() { return retratadas.length }, troca: TROCA,
+window.mundo = { nuvens, bonecos, camera, vista, alvo, raio, elevacao: SE, gente: () => aVista, relogio, moradores, canteiros, mundo, uni, renderer, pedacos, obras, perguntar, mostrar, criar, figuras, cena, oficiais, get resposta() { return resposta }, get nivel() { return nivel }, get visiveis() { return visiveis.length }, get escala() { return escala }, cheio: () => modelos === FICHAS.length && !!comeco && oficiais.ocupados <= vivendo && !pedidos.length && nivel === quer && visiveis.length > 0 && !(nivel === 2 && semRetrato), retratos, get retratadas() { return retratadas.length }, troca: TROCA,
   ver(x, z, alt, giro) { Object.assign(alvo, { x, z }); if (alt) alvo.alt = alt; if (giro !== undefined) alvo.giro = giro; mudou = true } }
 if (captura) { const bate = () => { mudou = true; quadro(performance.now()); setTimeout(bate, 60) }; bate() } else requestAnimationFrame(quadro)

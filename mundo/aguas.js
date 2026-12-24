@@ -2,7 +2,7 @@
 // Foam only where something makes it: the bank of fast water, a fall, whatever stands in the current, waves on a beach.
 import * as THREE from 'three'
 import { RUIDO } from '../cena/glsl.js'
-import { AR } from './ar.js'
+import { AR, ALTURA_NUVEM } from './ar.js'
 import { gradeDaTerra } from './terreno.js'
 
 export function materialDaAgua(uni) {
@@ -13,7 +13,7 @@ export function materialDaAgua(uni) {
     s.vertexShader = 'attribute float nivel, prof, causa; attribute vec4 fluxo; varying vec3 vMundo; varying float vProf, vCausa; varying vec4 vFluxo;\n' + s.vertexShader
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0, 1.0, 0.0);')
       .replace('#include <begin_vertex>', 'vec3 transformed = vec3(position.x, nivel, position.z); vMundo = (modelMatrix * vec4(transformed, 1.0)).xyz; vProf = prof; vCausa = causa; vFluxo = fluxo;')
-    s.fragmentShader = 'varying vec3 vMundo; varying float vProf, vCausa; varying vec4 vFluxo; uniform float uTempo, uPixel, uAguas, uNivel, uReflete; uniform vec3 uSol, uOlho3; uniform sampler2D uReflexo; uniform mat4 uEspelho;\n' + RUIDO + AR + `
+    s.fragmentShader = 'varying vec3 vMundo; varying float vProf, vCausa; varying vec4 vFluxo; uniform float uTempo, uPixel, uAguas, uNivel, uReflete; uniform vec3 uSol, uOlho3; uniform sampler2D uReflexo, uFundoReflexo; uniform mat4 uEspelho; uniform vec4 uAlturaReflexo;\n' + RUIDO + AR + `
       float nit(float f) { return 1.0 - smoothstep(0.22, 0.6, f * uPixel); }
       // Waves of two moments, one fading in while the other fades out: the pattern follows any bend without tearing.
       float corre(vec2 p, vec2 d, float f, float vel, float s) { float k = nit(f); if (k <= 0.0) return 0.5; float t = uTempo * 0.42, a = fract(t), b = fract(t + 0.5), w = abs(a * 2.0 - 1.0); return mix(0.5, mix(ru(vec3((p - d * vel * (a - 0.5)) * f, s + uTempo * 0.12 + floor(t) * 3.7)), ru(vec3((p - d * vel * (b - 0.5)) * f, s + uTempo * 0.12 + floor(t + 0.5) * 3.7 + 9.0)), w), k); }
@@ -36,11 +36,24 @@ export function materialDaAgua(uni) {
       // Flecks carried down the river tell which way it runs, and how fast.
       cor += smoothstep(0.64, 0.88, b * 0.65 + c * 0.35) * vec3(0.20, 0.21, 0.21) * rio * (0.55 + 0.45 * rapido);
 
+      // And the clouds themselves, where the mirrored line of sight meets their layer.
+      cor = mix(cor, vec3(0.74, 0.84, 0.96), nuvemEm(p + uOlho3.xz / uOlho3.y * ${ALTURA_NUVEM.toFixed(1)}) * 0.22);
+
       // What stands at the edge shows upside down, broken by the ripples.
       float cobre = mix(0.16, 0.86, smoothstep(0.0, 0.8, vProf)), ha = uReflete * (1.0 - smoothstep(0.35, 1.2, abs(vMundo.y - uNivel))) * (1.0 - longe());
       if (ha > 0.0) {
-        vec4 q = uEspelho * vec4(vMundo.x + incl.x * 0.45, uNivel, vMundo.z + incl.y * 0.45, 1.0);
-        if (q.x > 0.0 && q.y > 0.0 && q.x < 1.0 && q.y < 1.0) { vec4 r = texture2D(uReflexo, q.xy); float k = r.a * ha; cor = mix(cor, r.rgb / max(r.a, 0.01) * 0.8 + vec3(0.03, 0.06, 0.09), k * 0.62 * (1.0 - 0.25 * rio)); cobre = mix(cobre, 0.9, k * 0.7); }
+        vec4 q = uEspelho * vec4(vMundo.x, uNivel, vMundo.z, 1.0);
+        if (q.x > 0.0 && q.y > 0.0 && q.x < 1.0 && q.y < 1.0) {
+          // The higher what is mirrored, the more the ripples pull it apart and the fainter it gets: no edge stays straight.
+          float z = texture2D(uFundoReflexo, q.xy).r, alto = z < 1.0 ? max(0.0, dot(uAlturaReflexo, vec4(q.xy, z, 1.0))) : 1.5;
+          vec2 onde = incl * (0.3 + 0.1 * min(alto, 6.0)) + (vec2(ru(vec3(p * 2.3 + vec2(0.0, uTempo * 0.7), 11.0)), ru(vec3(p * 2.3 + 9.0, uTempo * 0.6))) - 0.5) * (0.1 + 0.06 * min(alto, 6.0));
+          vec4 u = uEspelho * vec4(vMundo.x + onde.x, uNivel, vMundo.z + onde.y, 1.0), r = vec4(0.0);
+          for (int i = -2; i <= 2; i++) { vec4 t = texture2D(uReflexo, u.xy + vec2(0.0, float(i) * (0.001 + 0.0005 * min(alto, 6.0)))); r += vec4(t.rgb * t.a, t.a) * (0.3 - 0.05 * abs(float(i))) ; }
+          r.rgb /= max(r.a, 0.001); r.a /= 1.2;
+          float k = r.a * ha * mix(1.0, 0.5, smoothstep(1.5, 7.0, alto));
+          vec3 espelhado = max(mix(vec3(dot(r.rgb, vec3(0.3, 0.6, 0.1))), r.rgb, 1.7), 0.0);
+          cor = mix(cor, espelhado * 0.9 + vec3(0.0, 0.01, 0.03), k * 0.8 * (1.0 - 0.15 * rio)); cobre = mix(cobre, 0.9, k * 0.7);
+        }
       }
 
       // From above: bands of calm and ruffled water, and sparks where the ruffled ones face the sun.
@@ -52,7 +65,7 @@ export function materialDaAgua(uni) {
         float g = exp2(floor(log2(0.60 / uPixel))); vec2 q = p * g; float faisca = ru(vec3(q + uTempo * 0.5, uTempo * 1.3)) * ru(vec3(q * 0.71 - uTempo * 0.4, 5.0 + uTempo)); cor += vec3(0.30, 0.29, 0.25) * smoothstep(0.52, 0.72, faisca) * smoothstep(0.46, 0.66, brisa) * l * (1.0 - rio * 0.6) * sombra;
       }
       // Near: the sun glints on the crests that turn their face to it.
-      float brilho = smoothstep(0.10, 0.34, dot(incl, normalize(uSol.xz))) * mix(0.5, 1.0, rio) * smoothstep(0.62, 0.82, c * 0.7 + ru(vec3(p * 5.0 + uTempo, uTempo * 1.7)) * 0.3) * (1.0 - l) * sombra;
+      float brilho = smoothstep(0.10, 0.34, dot(incl, normalize(uSol.xz))) * mix(0.3, 1.0, rio) * smoothstep(0.62, 0.82, c * 0.7 + ru(vec3(p * 5.0 + uTempo, uTempo * 1.7)) * 0.3) * (1.0 - l) * sombra;
       cor += vec3(0.55, 0.50, 0.36) * brilho;
 
       // Foam. A thin line where water meets the bank, stronger where it runs; white water on falls and against what stands in it.
