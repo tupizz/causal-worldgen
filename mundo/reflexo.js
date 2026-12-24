@@ -6,10 +6,10 @@ const FOLGA = 1.25 // the picture is a little wider than the view, so walking do
 const APARECE = /^(mundo-figuras|mundo-predio-(?!sombra)|flora(?!-sombra))/
 
 export function criarReflexo(renderer, uni, { pequeno }) {
-  const alvo = new THREE.WebGLRenderTarget(4, 4, { type: THREE.UnsignedByteType })
-  const espelho = new THREE.OrthographicCamera(), matriz = new THREE.Matrix4(), limpo = new THREE.Color(), tam = new THREE.Vector2()
+  const alvo = new THREE.WebGLRenderTarget(4, 4, { type: THREE.UnsignedByteType, depthTexture: new THREE.DepthTexture(4, 4) })
+  const espelho = new THREE.OrthographicCamera(), matriz = new THREE.Matrix4(), inversa = new THREE.Matrix4(), limpo = new THREE.Color(), tam = new THREE.Vector2()
   espelho.userData.espelho = true
-  Object.assign(uni, { uReflexo: { value: alvo.texture }, uEspelho: { value: matriz }, uNivel: { value: 0 }, uReflete: { value: 1 }, uOlho3: { value: new THREE.Vector3(0, 0.577, 0.816) } })
+  Object.assign(uni, { uReflexo: { value: alvo.texture }, uEspelho: { value: matriz }, uFundoReflexo: { value: alvo.depthTexture }, uAlturaReflexo: { value: new THREE.Vector4() }, uNivel: { value: 0 }, uReflete: { value: 1 }, uOlho3: { value: new THREE.Vector3(0, 0.577, 0.816) } })
   let feito = null, quando = 0, quadros = 0
   // The height of the water in sight: the middle one of a few points of each visible sheet near the centre.
   function nivelEm(folhas, vista, camera) {
@@ -44,6 +44,9 @@ export function criarReflexo(renderer, uni, { pequeno }) {
       espelho.updateProjectionMatrix(); espelho.updateMatrixWorld()
       uni.uNivel.value = nivel
       matriz.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(espelho.projectionMatrix).multiply(espelho.matrixWorldInverse)
+      // How high above the water stands what each point of the picture shows: the height read back from its depth.
+      const v = inversa.copy(matriz).invert().elements
+      uni.uAlturaReflexo.value.set(v[1], v[5], v[9], v[13] - nivel)
 
       const escondidos = [], plantas = []
       cena.traverseVisible((o) => {
@@ -55,11 +58,16 @@ export function criarReflexo(renderer, uni, { pequeno }) {
       for (const o of escondidos) o.visible = false
       // The cards of the plants keep the page opaque on screen; here their alpha says where there is something to reflect.
       for (const m of plantas) { m.blendSrcAlpha = THREE.OneFactor }
+      // Seen from below, faces turn away from the sun: light from all round keeps the colour of stone and tile.
+      const ceu = []
+      cena.traverse((o) => { if (o.isHemisphereLight) ceu.push([o, o.intensity, o.groundColor.getHex()]) })
+      for (const [o] of ceu) { o.intensity *= 2.1; o.groundColor.copy(o.color) }
       const alfa = renderer.getClearAlpha(), fundo = cena.background, sombras = renderer.shadowMap.needsUpdate
       renderer.getClearColor(limpo); cena.background = null; renderer.setClearColor(0x000000, 0); renderer.shadowMap.needsUpdate = false
       renderer.setRenderTarget(alvo); renderer.clear(); renderer.render(cena, espelho); renderer.setRenderTarget(null)
       renderer.setClearColor(limpo, alfa); cena.background = fundo; renderer.shadowMap.needsUpdate = sombras
       for (const m of plantas) m.blendSrcAlpha = THREE.ZeroFactor
+      for (const [o, i, c] of ceu) { o.intensity = i; o.groundColor.setHex(c) }
       for (const o of escondidos) o.visible = true
     },
   }
