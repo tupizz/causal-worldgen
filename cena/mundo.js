@@ -1,6 +1,7 @@
 // Everything the village page and the game share: light, ground, river, pieces and plants, drawn together.
 import * as THREE from 'three'
 import { iluminarDia, SOL, FUNDO } from './luz.js'
+import { criarRecorte } from './recorte.js'
 import { criarAgua, AZUL } from './agua.js'
 import { criarChao } from './chao.js'
 import { criarMundoDePecas } from './materia.js'
@@ -28,7 +29,7 @@ export function criarMundo({ cena, renderer, tempo, relogio = tempo, cinza = fal
   iluminarDia(cena, 27, pequeno ? 2048 : 4096)
   cena.background = new THREE.Color(FUNDO)
   const chao = criarChao(uni, { leve: pequeno }), agua = criarAgua(renderer, tempo, AZUL, uni)
-  const fumaca = criarFumaca(uni)
+  const fumaca = criarFumaca(uni), recorte = criarRecorte(SOL)
   chao.relva.renderOrder = 2
   cena.add(chao.malha, chao.relva, agua.malha, fumaca.malha)
   const sombraDeNuvem = nuvens ? criarSombraDeNuvem(uni) : null
@@ -44,6 +45,7 @@ export function criarMundo({ cena, renderer, tempo, relogio = tempo, cinza = fal
       for (const k of ['uOcupa', 'uOrigem', 'uTamanho', 'uPecas']) (uni[k] ??= {}).value = daVila[k].value
       m.uni.uOnda.value = -9
       chao.moldar(vila)
+      recorte.rio(vila.agua.margem)
       agua.moldar(vila.agua, vila.relevo)
       fumaca.moldar(bocasDe(vila))
       // Things that stand in the river: the two bridge piers and the feet of the arches, the wheel, the boats.
@@ -65,7 +67,9 @@ export function criarMundo({ cena, renderer, tempo, relogio = tempo, cinza = fal
       // One shadow map serves both the reflection and the picture.
       renderer.shadowMap.autoUpdate = false
       renderer.shadowMap.needsUpdate = true
-      uni.uFolhas.value = m.pecas.folhagem(parte)
+      uni.uFolhas.value = m.pecas.folhagem(parte, px)
+      recorte.apontar(camera, agua.mirar(camera))
+      m.pecas.recortar(recorte)
       agua.refletir(cena, camera, [chao.malha, chao.relva, fumaca.malha, ...(sombraDeNuvem ? [sombraDeNuvem] : []), ...esconder])
       renderer.render(cena, camera)
     },

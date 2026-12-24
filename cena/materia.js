@@ -5,6 +5,7 @@ import { criarPlantas, materiaisDePlanta } from './plantas-vivas.js'
 import { ESPECIES } from '../gerador/flora.js'
 import { RUIDO, OCUPA } from './glsl.js'
 import { gravar, espalhar } from './gravar.js'
+import { criarMalhaEmPe } from './empe.js'
 
 const LARG = 256, NUNCA = 1e9
 
@@ -192,7 +193,9 @@ export function criarMundoDePecas(pecas, uni) {
   const ocupa = criarOcupacao(uni), lugar = (i) => [((i % LARG) + Math.floor(i / LARG) * 2 * LARG) * 4, ((i % LARG) + (Math.floor(i / LARG) * 2 + 1) * LARG) * 4]
   const conta = new Map([[null, 0]]), plantas = [], centros = [], enche = []
   for (const p of pecas) if (p.solidos) { const g = p.gira ?? null; let n = conta.get(g) ?? 0; for (const f of p.solidos) for (const q of f) n += (q.length - 2) * 3; conta.set(g, n) }
-  const alvos = new Map([...conta].map(([g, n]) => [g, { n: 0, pos: new Float32Array(n * 3), nor: new Int8Array(n * 4), cor: new Uint8Array(n * 4), fio: new Float32Array(n * 3), dentro: new Int8Array(n * 4), meia: new Uint8Array(n * 4), ids: new Float32Array(n), pecas: [] }]))
+  const alvos = new Map([...conta].map(([g, n]) => [g, { n: 0, idx: [], pos: new Float32Array(n * 3), nor: new Int8Array(n * 4), cor: new Uint8Array(n * 4), fio: new Float32Array(n * 3), dentro: new Int8Array(n * 4), meia: new Uint8Array(n * 4), ids: new Float32Array(n), pecas: [] }]))
+  // The standing pieces are drawn as each pass needs them, so their triangles are kept by piece, with the solid each came from.
+  const solidos = pecas.map(() => null)
   let quantos = 0
   pecas.forEach((p, i) => {
     let centro, cheia = []
@@ -207,8 +210,9 @@ export function criarMundoDePecas(pecas, uni) {
       const alvo = alvos.get(p.gira ?? null), g = p.gira?.centro ?? [0, 0, 0], min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity], comeco = alvo.n, etiqueta = Math.round((p.musgo ?? 0.4) * 15) * 16
       if (p.gira) alvo.pecas.push(i)
       for (const f of p.solidos) {
-        const cor = pintar(p, f), o = gravar(alvo, f, cor, etiqueta + cor[3], p.liso, i, g, quantos++)
+        const cor = pintar(p, f), de = alvo.idx.length, o = gravar(alvo, f, cor, etiqueta + cor[3], p.liso, i, g, quantos++)
         if (p.gira) continue
+        ;(solidos[i] ??= []).push([de, alvo.idx.length, f])
         espalhar(o, CEL, ocupa.celula, cheia)
       }
       for (let k = comeco * 3; k < alvo.n * 3; k++) { const e = k % 3, v = alvo.pos[k]; if (v < min[e]) min[e] = v; if (v > max[e]) max[e] = v }
@@ -224,24 +228,23 @@ export function criarMundoDePecas(pecas, uni) {
 
   const mat = materiais(uni), grupo = new THREE.Group(), floresta = criarPlantas(plantas, mat)
   grupo.add(floresta.grupo)
+  let emPe = null
   const malhas = [...alvos].map(([gira, d]) => {
-    const g = new THREE.BufferGeometry()
-    g.setAttribute('position', new THREE.BufferAttribute(d.pos, 3))
-    g.setAttribute('normal', new THREE.BufferAttribute(d.nor, 4, true))
-    g.setAttribute('cor', new THREE.BufferAttribute(d.cor, 4, true))
-    g.setAttribute('fio', new THREE.BufferAttribute(d.fio, 3))
-    g.setAttribute('dentro', new THREE.BufferAttribute(d.dentro, 4, true))
-    g.setAttribute('meia', new THREE.BufferAttribute(d.meia, 4, true))
-    g.setAttribute('peca', new THREE.BufferAttribute(d.ids, 1))
+    const g = new THREE.BufferGeometry(), atributo = (nome, dados, tam, norm) => g.setAttribute(nome, new THREE.BufferAttribute(dados.slice(0, d.n * tam), tam, norm))
+    atributo('position', d.pos, 3); atributo('normal', d.nor, 4, true); atributo('cor', d.cor, 4, true); atributo('fio', d.fio, 3)
+    atributo('dentro', d.dentro, 4, true); atributo('meia', d.meia, 4, true); atributo('peca', d.ids, 1)
+    if (gira) g.setIndex(new THREE.BufferAttribute(Uint32Array.from(d.idx), 1))
     const m = new THREE.Mesh(g, mat.solido)
     m.customDepthMaterial = mat.sombraSolida
     m.castShadow = m.receiveShadow = true
     m.frustumCulled = false
     if (gira) m.position.set(...gira.centro)
+    else emPe = criarMalhaEmPe(m, d, solidos)
     grupo.add(m)
     return { m, gira, pecas: d.pecas, ang: 0, peso: 0, eixo: gira && new THREE.Vector3(...gira.direcao) }
   })
   const rodas = malhas.filter((r) => r.gira)
+  let margeado = false
   return {
     grupo, centros, ocupa, rodas,
     triangulos: [...conta.values()].reduce((a, b) => a + b, 0) / 3,
@@ -249,6 +252,7 @@ export function criarMundoDePecas(pecas, uni) {
       const p = pecas[i], c = centros[i], [a, b] = lugar(i)
       ocupa.encher(enche[i])
       if (p.flora) return floresta.nascer(i, quando)
+      if (!p.gira) emPe.nascer(i)
       // Turning parts appear on their axle, the rest flies from the builder's hands.
       const origem = p.gira ? c : de ?? [c[0], c[1] + 1.6, c[2]]
       dados.set([quando, ...origem], a)
@@ -259,6 +263,7 @@ export function criarMundoDePecas(pecas, uni) {
     esquecer() {
       for (let i = 0; i < pecas.length; i++) dados[lugar(i)[0]] = NUNCA
       textura.needsUpdate = true
+      emPe?.esquecer()
       ocupa.limpar()
       plantas.forEach((p) => floresta.nascer(p.i, NUNCA))
     },
@@ -271,6 +276,12 @@ export function criarMundoDePecas(pecas, uni) {
       return r
     },
     folhagem: floresta.folhagem,
+    // Leaves out of each pass what it cannot see, from the next picture on.
+    recortar(recorte) {
+      if (!margeado) { margeado = true; floresta.margear(recorte) }
+      floresta.recortar(recorte)
+      emPe?.recortar(recorte)
+    },
     // Wheels and sails only start once every part of them is up.
     girar(dt, completa) {
       for (const r of rodas) {

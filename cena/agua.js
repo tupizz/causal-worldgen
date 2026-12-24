@@ -45,6 +45,7 @@ export function criarAgua(renderer, tempo, cores = CINZA, uni = null) {
   const espumas = Array.from({ length: 16 }, () => new THREE.Vector4())
   const alvo = new THREE.WebGLRenderTarget(4, 4, { samples: 4, type: THREE.HalfFloatType })
   const espelho = new THREE.OrthographicCamera()
+  espelho.userData.espelho = true
   const matriz = new THREE.Matrix4()
   const material = new THREE.ShaderMaterial({
     transparent: true,
@@ -123,11 +124,9 @@ export function criarAgua(renderer, tempo, cores = CINZA, uni = null) {
       malha.geometry.setAttribute('borda', new THREE.Float32BufferAttribute(borda, 1))
       malha.geometry.setIndex(idx)
     },
-    refletir(cena, camera, esconder) {
-      if (!malha.visible) return
-      // Moving water hides the difference, so the river reflects at half size.
-      const t = renderer.getDrawingBufferSize(new THREE.Vector2()).multiplyScalar(uni ? 0.5 : 1).floor()
-      if (alvo.width !== t.x || alvo.height !== t.y) alvo.setSize(t.x, t.y)
+    // Sets the mirrored camera for this view and returns it, or nothing without water.
+    mirar(camera) {
+      if (!malha.visible) return null
       const cima = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion)
       const frente = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).add(camera.position)
       espelho.position.copy(camera.position).setY(2 * nivel - camera.position.y)
@@ -140,7 +139,13 @@ export function criarAgua(renderer, tempo, cores = CINZA, uni = null) {
       espelho.updateMatrixWorld()
       matriz.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1)
         .multiply(espelho.projectionMatrix).multiply(espelho.matrixWorldInverse)
-
+      return espelho
+    },
+    refletir(cena, camera, esconder) {
+      if (!this.mirar(camera)) return
+      // Moving water hides the difference, so the river reflects at half size.
+      const t = renderer.getDrawingBufferSize(new THREE.Vector2()).multiplyScalar(uni ? 0.5 : 1).floor()
+      if (alvo.width !== t.x || alvo.height !== t.y) alvo.setSize(t.x, t.y)
       const estados = esconder.map((o) => o.visible)
       esconder.forEach((o) => (o.visible = false))
       malha.visible = false

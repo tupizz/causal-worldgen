@@ -83,39 +83,91 @@ export function materiaisDePlanta(uniformes) {
 }
 
 const eixoY = new THREE.Vector3(0, 1, 0)
+const NUNCA = 1e9
+// Where a plant goes in the list of its species, by the passes that can show it: -1 is nowhere.
+const LUGAR = [-1, 2, 3, 2, 0, 1, 0, 1]
+// The full model and the light one share one geometry, one after the other, so a pass picks its own with a draw range.
+function geometria(cheio, leve) {
+  const g = new THREE.BufferGeometry(), v = cheio.pos.length / 3
+  const junto = (k, T, n, norm) => { const a = new T(cheio[k].length + leve[k].length); a.set(cheio[k]); a.set(leve[k], cheio[k].length); g.setAttribute(k === 'pos' ? 'position' : k === 'nor' ? 'normal' : k, new THREE.BufferAttribute(a, n, norm)) }
+  junto('pos', Float32Array, 3); junto('nor', Float32Array, 3); junto('cor', Uint8Array, 4, true); junto('vento', Float32Array, 2); junto('fol', Float32Array, 3)
+  const idx = new Uint32Array(cheio.idx.length + leve.idx.length)
+  idx.set(cheio.idx)
+  leve.idx.forEach((i, n) => (idx[cheio.idx.length + n] = i + v))
+  g.setIndex(new THREE.BufferAttribute(idx, 1))
+  return g
+}
+
 export function criarPlantas(lista, mats) {
   // lista: [{ i, sp, v, x, y, z, giro, k, tom, brilho }]
   const grupos = new Map(), onde = new Map(), grupo = new THREE.Group(), malhas = []
+  let longe = false
   for (const p of lista) { const c = `${p.sp}/${p.v}`; (grupos.get(c) ?? grupos.set(c, []).get(c)).push(p) }
   for (const ps of grupos.values()) {
-    const m = modelo(ps[0].sp, ps[0].v), g = new THREE.BufferGeometry()
-    g.setAttribute('position', new THREE.BufferAttribute(m.pos, 3))
-    g.setAttribute('normal', new THREE.BufferAttribute(m.nor, 3))
-    g.setAttribute('cor', new THREE.BufferAttribute(m.cor, 4, true))
-    g.setAttribute('vento', new THREE.BufferAttribute(m.vento, 2))
-    g.setAttribute('fol', new THREE.BufferAttribute(m.fol, 3))
-    g.setIndex(new THREE.BufferAttribute(m.idx, 1))
+    const m = modelo(ps[0].sp, ps[0].v), leve = modelo(ps[0].sp, ps[0].v, true), g = geometria(m, leve)
     const vida = new THREE.InstancedBufferAttribute(new Float32Array(ps.length * 4), 4)
     g.setAttribute('aVida', vida)
     const malha = new THREE.InstancedMesh(g, mats.folha, ps.length), M = new THREE.Matrix4(), q = new THREE.Quaternion(), a = new THREE.Vector3(), b = new THREE.Vector3()
-    ps.forEach((p, n) => {
-      malha.setMatrixAt(n, M.compose(a.set(p.x, p.y ?? 0, p.z), q.setFromAxisAngle(eixoY, p.giro ?? 0), b.setScalar(p.k ?? 1)))
-      vida.setXYZW(n, 1e9, p.tom ?? 0, (p.x * 0.35 - p.z * 0.25) % 6.28, p.brilho ?? 1)
-      onde.set(p.i, [vida, n])
+    // Everything about each plant, kept apart from what the card gets: that is only the plants each pass can see, in order.
+    const todas = ps.map((p) => {
+      M.compose(a.set(p.x, p.y ?? 0, p.z), q.setFromAxisAngle(eixoY, p.giro ?? 0), b.setScalar(p.k ?? 1))
+      const k = p.k ?? 1, alto = m.alto * k, raio = Math.hypot(m.raio * k, alto / 2) + 0.15
+      return { matriz: M.toArray(), vida: [NUNCA, p.tom ?? 0, (p.x * 0.35 - p.z * 0.25) % 6.28, p.brilho ?? 1], x: p.x, y: (p.y ?? 0) + alto / 2, z: p.z, raio, alto: (p.y ?? 0) + alto, largo: m.raio * k, molha: false }
     })
+    ps.forEach((p, n) => onde.set(p.i, [malhas.length, n]))
+    const F = { malha, todas, ordem: new Uint8Array(ps.length).fill(7), lugar: new Int32Array(ps.length), mudou: false, cheio: [0, m.idx.length], leve: [m.idx.length, leve.idx.length], modelos: [m, leve], quadro: ps.length, sombra: ps.length, reflexo: ps.length }
+    const faixa = ([inicio, n], quantas) => { g.setDrawRange(inicio, n); malha.count = quantas }
+    malha.onBeforeRender = (r, cena, camera) => (camera.userData.espelho ? faixa(F.leve, F.reflexo) : faixa(longe ? F.leve : F.cheio, F.quadro))
+    malha.onBeforeShadow = () => faixa(F.leve, F.sombra)
     malha.customDepthMaterial = mats.sombra
     malha.castShadow = malha.receiveShadow = true
     malha.frustumCulled = false
     malha.renderOrder = 2
-    malhas.push({ malha, m })
+    escrever(F)
+    malhas.push(F)
     grupo.add(malha)
+  }
+  // Writes the plants of one species that some pass needs: those only in the river, then in the river and the picture, then only
+  // in the picture, then only casting a shadow into view. Each pass draws the stretch it needs from the start, so the picture
+  // also draws the few that are only mirrored, which fall outside it.
+  function escrever(F) {
+    const M = F.malha.instanceMatrix.array, vida = F.malha.geometry.attributes.aVida.array, conta = [0, 0, 0, 0]
+    let n = 0
+    for (let lugar = 0; lugar < 4; lugar++) F.todas.forEach((p, i) => {
+      if (LUGAR[F.ordem[i]] !== lugar) { if (LUGAR[F.ordem[i]] < 0) F.lugar[i] = -1; return }
+      M.set(p.matriz, n * 16); vida.set(p.vida, n * 4); F.lugar[i] = n++; conta[lugar]++
+    })
+    F.reflexo = conta[0] + conta[1]; F.quadro = conta[0] + conta[1] + conta[2]; F.sombra = n
+    F.malha.visible = n > 0
+    F.malha.instanceMatrix.needsUpdate = true; F.malha.geometry.attributes.aVida.needsUpdate = true
   }
   return {
     grupo,
-    nascer(i, quando) { const [vida, n] = onde.get(i); vida.setX(n, quando); vida.needsUpdate = true },
-    // `parcela` of the leaves is drawn; the rest of the crown is filled by drawing those larger.
-    folhagem(parcela) {
-      for (const { malha, m } of malhas) { const f = (m.idx.length - m.tronco) / 12, quantas = f > 300 ? Math.round(f * parcela) : Math.ceil(f); malha.geometry.setDrawRange(0, m.tronco + quantas * 12) }
+    nascer(i, quando) {
+      const [f, n] = onde.get(i), F = malhas[f], em = F.lugar[n], vida = F.malha.geometry.attributes.aVida
+      F.todas[n].vida[0] = quando
+      if (em >= 0) { vida.setX(em, quando); vida.needsUpdate = true }
+    },
+    // Which plants stand where the river can mirror them.
+    margear(recorte) { for (const F of malhas) for (const p of F.todas) p.molha = recorte.molha(p.x, p.z, p.alto, p.largo) },
+    // Decides what each pass of this frame draws. Without it, every pass draws every plant.
+    recortar(recorte) {
+      for (const F of malhas) {
+        F.todas.forEach((p, i) => {
+          const bits = p.vida[0] >= NUNCA ? 0 : recorte.passes(p.x, p.y, p.z, p.raio, p.alto, p.molha)
+          if (F.ordem[i] !== bits) { F.ordem[i] = bits; F.mudou = true }
+        })
+        if (F.mudou) { escrever(F); F.mudou = false }
+      }
+    },
+    // `parcela` of the leaves is drawn; the rest of the crown is filled by drawing those larger. Seen from far (`pixel` is the
+    // size of one on the ground), the fold of a leaf is smaller than a pixel and the light model draws the picture too.
+    folhagem(parcela, pixel = 0) {
+      longe = pixel > 0.035
+      for (const F of malhas) [F.cheio, F.leve].forEach((faixa, k) => {
+        const m = F.modelos[k], f = (m.idx.length - m.tronco) / m.passo, quantas = f > 300 ? Math.round(f * parcela) : Math.ceil(f)
+        faixa[1] = Math.min(m.idx.length, m.tronco + quantas * m.passo)
+      })
       return 1 / Math.sqrt(parcela)
     },
     liberar() { for (const { malha } of malhas) { malha.geometry.dispose(); malha.dispose() } },
