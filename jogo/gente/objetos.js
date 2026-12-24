@@ -10,6 +10,8 @@ export const FERRAMENTA = {
   vassoura: { ponta: [0, 0, 0.66], outra: 0.2 }, vara: { ponta: [0, 0, 1.15], outra: -0.11 }, balde: { ponta: [0, -0.15, 0], outra: null }, pincel: { ponta: [0, 0, 0.15], outra: null },
   concha: { ponta: [0, -0.03, 0.14], outra: null }, agulha: { ponta: [0, 0, 0.07], outra: null }, estaca: { ponta: [0, 0, 0.2], outra: 0.09 }, bengala: { ponta: [0, 0, 0.5], outra: null },
 }
+// Half the width where the fists take hold of what is carried in the arms, and how high above its middle.
+export const PEGA = { pao: [0.134, 0.02], cesto: [0.134, 0.02], peixe: [0.134, 0.02], pedra: [0.146, -0.02], telhas: [0.122, -0.05], lenha: [0.15, -0.035], pote: [0.108, -0.02], barro: [0.13, -0.02], la: [0.135, 0], pano: [0.128, -0.03] }
 export const NOS_BRACOS = new Set(['pao', 'pedra', 'telhas', 'lenha', 'cesto', 'pote', 'barro', 'la', 'pano', 'peixe']), NO_OMBRO = new Set(['saco', 'tora', 'tabuas'])
 
 export function ferramenta(F, nome, nivel, comprimento = 0.5) {

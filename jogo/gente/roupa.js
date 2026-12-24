@@ -24,7 +24,7 @@ export function corpo(F, r, m, nivel) {
   const saiaCor = r.tunica, calca = r.calca, pele = r.pele
   // Trunk, with the folds a belt pulls above itself.
   const alturas = [[m.H - 0.04, m.H + 0.015, m.H + 0.06, m.cintura + 0.015, lerp(m.cintura, m.peito, 0.25), lerp(m.cintura, m.peito, 0.55), m.peito + 0.04, m.ombroY - 0.015, m.ombroY + 0.022, m.pescoco + 0.012], [m.H - 0.04, m.H + 0.04, m.cintura + 0.015, lerp(m.cintura, m.peito, 0.55), m.peito + 0.04, m.ombroY - 0.01, m.pescoco + 0.012], [m.H - 0.04, m.cintura, m.peito + 0.03, m.ombroY, m.pescoco + 0.01]][nivel]
-  F.anel(alturas.map((y) => { const [rx, rz, z] = t(y), baixo = y < m.H + 0.03, dobra = y > m.cintura && y < m.peito; return { p: [0, y, z], rx, rz, peso: P(y), cor: (c, s, g) => (baixo ? (saia ? saiaCor : calca) : sombrear(topo, (dobra && nivel === 0 ? 1 + 0.09 * Math.cos(g * 7 + y * 60) : 1) * (y < m.cintura + 0.03 ? 0.93 : 1) * (Math.abs(c) > 0.8 && y > m.peito - 0.02 && y < m.ombroY ? 0.85 : 1))) } }), S, { pontaA: true, pontaB: true })
+  F.anel(alturas.map((y) => { const [rx, rz, z] = t(y), baixo = y < m.H + 0.03, dobra = y > m.cintura && y < m.peito; return { p: [0, y, z], rx, rz, peso: P(y), cor: (c, s, g) => (baixo ? (saia || r.roupaTopo !== 'camisa' ? saiaCor : calca) : sombrear(topo, (dobra && nivel === 0 ? 1 + 0.09 * Math.cos(g * 7 + y * 60) : 1) * (y < m.cintura + 0.03 ? 0.93 : 1) * (Math.abs(c) > 0.8 && y > m.peito - 0.02 && y < m.ombroY ? 0.85 : 1))) } }), S, { pontaA: true, pontaB: true })
   // Neck
   F.anel([{ p: [0, m.pescoco - 0.025, -0.004], rx: 0.046 * Math.sqrt(gr), rz: 0.046 * Math.sqrt(gr), peso: 'peito', cor: sombrear(pele, 0.85) }, { p: [0, m.cabeca - 0.008, -0.004], rx: 0.036 * gr, rz: 0.037 * gr, peso: ['pescoco', 'peito', 0.75], cor: sombrear(pele, 0.9) }, { p: [0, m.cabeca + 0.04, -0.004], rx: 0.036 * gr, rz: 0.037 * gr, peso: ['cabeca', 'pescoco', 0.7], cor: pele }], [12, 8, 5][nivel])
   // Collar
@@ -36,6 +36,8 @@ export function corpo(F, r, m, nivel) {
     if (r.gola === 'laco' && nivel === 0) for (let i = 0; i < 3; i++) { const y = m.ombroY - 0.015 - i * 0.022; F.haste([-0.016, y, frente(y) + 0.001], [0.016, y - 0.018, frente(y - 0.018) + 0.001], 0.0028, 0.0028, 0x4a3426, 'peito', 4); F.haste([0.016, y, frente(y) + 0.001], [-0.016, y - 0.018, frente(y - 0.018) + 0.001], 0.0028, 0.0028, 0x4a3426, 'peito', 4) }
   }
 
+  // Where the hem of the skirt or tunic falls.
+  const yb = r.idade === 'crianca' && saia ? m.H * 0.5 : saia ? (longa ? lerp(0.17, 0.065, r.comprimento) : m.H * 0.45) : r.roupaTopo === 'camisa' ? m.H - 0.015 : r.roupaTopo === 'gibao' ? m.H - 0.05 : m.H - lerp(0.07, 0.16, r.comprimento)
   for (const [s, d] of [['E', -1], ['D', 1]]) {
     // --- arm: shoulder, elbow and wrist in one skin ---
     const sx = d * lo, sy = m.ombroY, ex = d * (lo + 0.018), ey = sy - m.braco, wx = d * (lo + 0.026), wy = ey - m.ante, br = 'braco' + s, an = 'ante' + s, q = Math.sqrt(gr)
@@ -57,13 +59,15 @@ export function corpo(F, r, m, nivel) {
     // --- leg, inside what covers it ---
     const x = d * lq, kx = x, ky = m.H - m.coxa, ay = m.tornozelo, co = 'coxa' + s, ca = 'canela' + s, pe = 'pe' + s, qq = Math.pow(gr, 0.6)
     const perna = [a(x, m.H + 0.012, 0.052 * gr, ['quadril', co, 0.5], calca), a(x, m.H - 0.045, 0.058 * gr, co, calca), a(x, m.H - m.coxa * 0.55, 0.048 * qq, co, calca), a(kx, ky + 0.022, 0.039 * qq, [co, ca, 0.8], calca), a(kx, ky, 0.038 * qq, [co, ca, 0.5], calca), a(kx, ky - 0.025, 0.038 * qq, [ca, co, 0.8], calca), a(x, ky - m.canela * 0.35, 0.042 * qq, ca, calca), a(x, ay + 0.03, 0.028 * qq, ca, calca), a(x, ay - 0.012, 0.027, [ca, pe, 0.45], calca)]
+    // Under the cloth the thigh is slimmer, so it never shows through at the hip.
+    for (const k of perna) if (k.p[1] > yb + 0.03) { k.rx *= 0.74; k.rz *= 0.74 }
     for (const k of perna) k.p[2] = k.p[1] > ky - 0.01 && k.p[1] < ky + 0.01 ? 0.005 : 0
-    F.anel(longa ? perna.slice(4) : nivel === 2 ? [perna[0], perna[2], perna[4], perna[6], perna[8]] : perna, [11, 7, 5][nivel], { pontaA: longa })
+    F.parte('perna', () => F.anel(longa ? perna.slice(4) : nivel === 2 ? [perna[0], perna[2], perna[4], perna[6], perna[8]] : perna, [11, 7, 5][nivel], { pontaA: longa }))
     // Boot: a shaft on the shin and a shoe on the foot.
     const bota = r.couroBota, alto = r.botas === 'altas' ? m.canela * 0.66 : r.botas === 'sapato' ? 0.012 : 0.062
     const cano = [a(x, ay + alto, 0.035 * qq + (alto > 0.1 ? 0.012 : 0), ca, bota), a(x, ay + alto * 0.45, 0.033 * qq + 0.004, ca, bota), a(x, ay + 0.006, 0.035, [ca, pe, 0.6], bota), a(x, ay - 0.03, 0.037, pe, bota)]
     if (r.botas === 'altas') cano.unshift(a(x, ay + alto - 0.004, 0.044 * qq + 0.01, ca, sombrear(bota, 1.18)), a(x, ay + alto + 0.014, 0.041 * qq + 0.008, ca, sombrear(bota, 1.18)))
-    F.anel(nivel === 2 ? [cano[0], cano.at(-1)] : cano, [11, 7, 5][nivel])
+    F.parte('perna', () => F.anel(nivel === 2 ? [cano[0], cano.at(-1)] : cano, [11, 7, 5][nivel]))
     const sola = (c, sn) => (sn < -0.55 ? sombrear(bota, 0.62) : bota), pz = (z, rx, ry) => ({ p: [x, ry, z], rx, rz: ry, u: [1, 0, 0], v: [0, 1, 0], chao: 0.001 })
     if (nivel === 2) F.caixa([x, 0.03, 0.028], 0.072, 0.058, 0.145, bota, pe)
     else F.anel([pz(-0.047, 0.018, 0.022), pz(-0.033, 0.034, 0.036), pz(0, 0.038, 0.047), pz(0.035, 0.039, 0.033), pz(0.075, 0.038, 0.026), pz(0.1, 0.028, 0.019), pz(0.108, 0.012, 0.012)], [12, 8, 5][nivel], { cor: sola, peso: pe, pontaA: true, pontaB: true })
@@ -71,21 +75,28 @@ export function corpo(F, r, m, nivel) {
 
   // --- what hangs from the waist: the skirt of a tunic or of a dress ---
   const yc = m.cintura + 0.005, [wX, wZ, wz] = t(yc)
-  const yb = r.idade === 'crianca' && saia ? m.H * 0.5 : saia ? (longa ? lerp(0.17, 0.065, r.comprimento) : m.H * 0.45) : r.roupaTopo === 'camisa' ? m.H - 0.015 : r.roupaTopo === 'gibao' ? m.H - 0.05 : m.H - lerp(0.07, 0.16, r.comprimento)
   const roda = saia ? lerp(0.075, 0.15, r.rodado) : lerp(0.01, 0.036, r.rodado), hX = Math.max(wX + 0.015, lq + 0.052 * gr + roda), hZ = Math.max(wZ + 0.012, 0.07 * gr + roda * 0.85)
   const pregas = [r.rodado > 0.5 ? 9 : 7, 6, 0][nivel], fase = r.rodado * 7
   // Cloth never follows one leg: the front goes with whichever leg is forward, the back with whichever is behind, and the
   // sides share both, so no edge is ever pulled two ways.
-  const doPano = (k) => (c, s) => { const w = Math.min(1, k * (saia ? 1.05 : 1.2)), f = 0.5 + Math.asin(Math.max(-1, Math.min(1, s))) / PI; return ['quadril', 'saiaF', 'saiaT', 1 - w, w * f] }
+  // Below the knee the cloth also answers to the knee, so it can fall from there.
+  const joelho = m.H - m.coxa
+  const doPano = (k, y) => (c, s) => { const longo = yb < joelho - 0.05, w = Math.min(1, Math.max(0, (m.cintura + 0.005 - y) / ((m.cintura + 0.005 - joelho) * 0.42))), f = suave(-1, 1, s); // The row on the knee goes half with the thigh, so lap and seat turn a rounded corner.
+    if (longo && Math.abs(y - (joelho - 0.012)) < 0.008) { const q = 0.5 * Math.min(1, Math.abs(f - 0.5) * 3); return [f < 0.5 ? 'saiaT' : 'saiaF', 'joelho', 'joelhoT', q, (1 - q) * f] }; return longo && y < joelho ? ['joelho', 'joelhoT', f] : ['quadril', 'saiaF', 'saiaT', 1 - w, w * f] }
   // Where the cloth is at share `k` from the waist to the hem, `mais` outside it.
-  const pano = (k, mais, cor, ate = yb, amp = 1) => { const y = lerp(yc, ate, k), e = Math.pow(k, saia ? 0.75 : 0.9), dobra = (g) => (pregas ? Math.cos(g * pregas + fase) * k * amp : 0); return { p: [0, y, wz * (1 - k)], rx: lerp(wX + 0.006, hX, e) + mais, rz: lerp(wZ + 0.006, hZ, e) + mais, r: (g) => 1 + (saia ? 0.075 : 0.05) * dobra(g), peso: doPano(k * Math.min(1, (yc - ate) / (yc - m.H + 0.09))), cor: typeof cor === 'function' ? cor : (c, s, g) => sombrear(cor, 1 + 0.2 * dobra(g)) } }
-  const filas = [saia ? 6 : 4, 4, 2][nivel], seg = [pregas * 4 || 32, 14, 8][nivel]
-  const aneis = Array.from({ length: filas + 1 }, (_, i) => pano(i / filas, 0, saiaCor))
+  const pano = (k, mais, cor, ate = yb, amp = 1) => { const y = lerp(yc, ate, k), e = Math.pow(k, saia ? 0.75 : 0.9), dobra = (g) => (pregas ? Math.cos(g * pregas + fase) * k * amp : 0); return { p: [0, y, wz * (1 - k)], rx: lerp(wX + 0.006, hX, e) + mais, rz: lerp(wZ + 0.006, hZ, e) + mais, r: (g) => 1 + (saia ? 0.075 : 0.05) * dobra(g), peso: doPano(k * Math.min(1, (yc - ate) / (yc - m.H + 0.09)), y), cor: typeof cor === 'function' ? cor : (c, s, g) => sombrear(cor, 1 + 0.2 * dobra(g)) } }
+  const filas = [saia ? (yb < joelho - 0.05 ? 6 : 10) : 4, 4, 2][nivel], seg = [pregas * 4 || 32, 14, 8][nivel]
+  // A long skirt has rows either side of the knee, where it breaks when its owner sits.
+  const dobras = yb < joelho - 0.05 ? [joelho + 0.115, joelho + 0.06, joelho + 0.018, joelho - 0.012, joelho - 0.042].map((y) => (yc - y) / (yc - yb)) : []
+  const corte = [...Array.from({ length: filas + 1 }, (_, i) => i / filas).filter((k) => dobras.every((q) => Math.abs(q - k) > 0.05)), ...dobras].sort((x, y) => x - y)
+  const aneis = corte.map((k) => pano(k, 0, saiaCor))
   if (nivel < 2) aneis.push(pano(1, -0.002, sombrear(r.tunica2, 0.92)), { ...pano(1, -0.004, sombrear(r.tunica2, 0.92)), p: [0, yb - 0.02, 0] })
   F.parte('saia', () => F.anel(aneis, seg))
   // --- apron ---
   // A flat ribbon that follows the chest: straps of an apron or of a bag.
   const fita = (via, largura, cor) => F.anel(via.map((p, i) => { const a = via[Math.max(0, i - 1)], b = via[Math.min(via.length - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1; return { p, rx: largura, rz: 0.0028, u: [dy / l, -dx / l, 0], v: [0, 0, 1], peso: P(p[1]) } }), [6, 4, 4][nivel], { cor, pontaA: true, pontaB: true })
+  // The same ribbon going over a shoulder, width across it.
+  const alca = (via, largura, cor) => F.anel(via.map((p, i) => { const a = via[Math.max(0, i - 1)], b = via[Math.min(via.length - 1, i + 1)], dy = b[1] - a[1], dz = b[2] - a[2], l = Math.hypot(dy, dz) || 1; return { p, rx: largura, rz: 0.0035, u: [1, 0, 0], v: [0, -dz / l, dy / l], peso: P(p[1]) } }), [6, 4, 4][nivel], { cor, pontaA: true, pontaB: true })
   // Where the front of the chest is at height y and side x.
   const noPeito = (x, y, fora) => { const [rx, rz, z] = t(y); return [x, y, z + rz * Math.sqrt(Math.max(0.08, 1 - (x / rx) ** 2)) + fora] }
   if (r.avental != null) {
@@ -93,8 +104,8 @@ export function corpo(F, r, m, nivel) {
     const cor = (c, s, g) => (sujo && nivel === 0 && Math.sin(g * 23 + c * 41) * Math.sin(g * 11) > 0.55 ? misturar(am, sujo, 0.55) : sombrear(am, Math.abs(c) > 0.5 ? 0.85 : 1 + 0.06 * Math.cos(g * 14)))
     // Ring for ring with the skirt and outside its fullest fold, so the two bend together and the skirt never comes through.
     // Each row sits level with a row of the skirt, takes its bones and hangs outside its fullest fold; past the hem it keeps the hem's.
-    const fundo = (yc - ate) / (yc - yb), ks = [...Array.from({ length: filas + 1 }, (_, i) => i / filas).filter((k) => k < fundo - 0.04), ...(fundo > 1.04 ? [1] : []), fundo].filter((k, i, l) => l.indexOf(k) === i).sort((x, y) => x - y)
-    const av = ks.map((k) => { const q = pano(Math.min(1, k), 0.015, cor, yb, 0), fora = (saia ? 0.085 : 0.055) * (pregas ? Math.min(1, k) : 0); q.p[1] = lerp(yc, yb, k); q.rx *= 1 + fora; q.rz = q.rz * (1 + fora) + (saia ? 0 : 0.008); q.r = null; return q })
+    const fundo = (yc - ate) / (yc - yb), ks = [...corte.filter((k) => k < fundo - 0.04 || (dobras.includes(k) && k < fundo)), ...(fundo > 1.04 ? [1] : []), fundo].filter((k, i, l) => l.indexOf(k) === i).sort((x, y) => x - y)
+    const av = ks.map((k) => { const q = pano(Math.min(1, k), 0.024, cor, yb, 0), fora = (saia ? 0.085 : 0.055) * (pregas ? Math.min(1, k) : 0) + (saia ? 0.05 * Math.max(0, 1 - k * 1.6) : 0); q.p[1] = lerp(yc, yb, k); q.peso = doPano(Math.min(1, k) * Math.min(1, (yc - yb) / (yc - m.H + 0.09)), q.p[1]); q.rx *= 1 + fora; q.rz = q.rz * (1 + fora) + (saia ? 0 : 0.008); q.r = null; return q })
     F.parte('avental', () => F.anel(av, [12, 8, 4][nivel], { arco: [PI / 2 - 0.82, PI / 2 + 0.82] }))
     if (r.aventalPeito) {
       const ys = [yc, lerp(yc, m.peito, 0.5), m.peito, m.peito + 0.075]
@@ -112,11 +123,10 @@ export function corpo(F, r, m, nivel) {
   if (nivel === 0) F.caixa([0, yc, wz + wZ + 0.018], 0.034, 0.03, 0.01, 0xc7a75a, ['quadril', 'cintura', 0.4])
 
   // --- over the tunic ---
-  // The shirt's shoulders show past the waistcoat, so sleeve and body read as one.
-  const manga = r.roupaTopo === 'corpete' ? LINHO : topo
   if (r.colete != null) {
-    const ys = [yc + 0.01, lerp(yc, m.peito, 0.55), m.peito + 0.04, m.ombroY - 0.015, m.ombroY + 0.02]
-    F.anel(ys.map((y) => { const [rx, rz, z] = t(y); return { p: [0, y, z], rx: rx + 0.009, rz: rz + 0.009, peso: P(y), cor: (c, s, g) => (Math.abs(c) > 0.7 && y > m.ombroY - 0.02 ? manga : sombrear(r.colete, s > 0.85 ? 0.78 : 1)) } }), [20, 12, 8][nivel], { arco: [PI / 2 + 0.2, PI / 2 + PI * 2 - 0.2] })
+    // Ring for ring with the trunk, so it never comes through in teeth.
+    const ys = [yc + 0.01, ...alturas.filter((y) => y > yc + 0.025 && y <= m.ombroY + 0.025)]
+    F.anel(ys.map((y) => { const [rx, rz, z] = t(y); return { p: [0, y, z], rx: rx + 0.009, rz: rz + 0.009, peso: P(y), cor: (c, s, g) => sombrear(r.colete, s > 0.85 ? 0.78 : 1) } }), [20, 12, 8][nivel], { arco: [PI / 2 + 0.2, PI / 2 + PI * 2 - 0.2] })
     if (nivel === 0) for (let i = 0; i < 3; i++) { const y = lerp(yc, m.ombroY, 0.22 + i * 0.22), [rx, rz, z] = t(y); F.bola([Math.sin(0.24) * rx, y, z + (rz + 0.012) * Math.cos(0.24)], 0.0065, 0.0065, 0.004, 0xc7a75a, P(y), 6, 3) }
   }
   if (r.bolsa != null) {
@@ -126,18 +136,22 @@ export function corpo(F, r, m, nivel) {
   }
   if (r.fuso && nivel < 2) { F.haste([-wX - 0.022, yc - 0.01, 0.045], [-wX - 0.05, yc - 0.12, 0.055], 0.006, 0.004, 0x9a744c, 'quadril', 5); F.bola([-wX - 0.042, yc - 0.085, 0.053], 0.024, 0.02, 0.024, 0xf0ead8, 'quadril', 7, 4) }
   if (r.ferramentas && r.avental == null) for (const dx of [-0.06, 0.05]) { F.haste([dx, yc - 0.02, -wZ - 0.025], [dx, yc - 0.1, -wZ - 0.04], 0.008, 0.008, 0x9a744c, 'quadril', 5); F.caixa([dx, yc - 0.015, -wZ - 0.026], 0.045, 0.02, 0.022, FERRO, 'quadril') }
-  if (r.toalha) { const [, rz] = t(m.peito); F.haste([-lo * 0.55, m.peito - 0.02, rz + 0.035], [-lo * 0.6, m.ombroY + 0.052, 0.012], 0.03, 0.028, LINHO, 'peito', 5); F.haste([-lo * 0.6, m.ombroY + 0.052, 0.012], [-lo * 0.56, m.peito + 0.02, -rz - 0.032], 0.028, 0.03, sombrear(LINHO, 0.93), 'peito', 5) }
+  if (r.toalha) { const x = -lo * 0.55; alca([noPeito(x, m.peito - 0.035, 0.02), noPeito(x, m.peito + 0.04, 0.024), noPeito(x, m.ombroY - 0.012, 0.026), [x, m.ombroY + 0.044, 0.012], [x, m.ombroY + 0.04, -0.036], [x, m.ombroY - 0.008, -t(m.ombroY)[1] - 0.022], [x, m.peito + 0.02, -t(m.peito)[1] - 0.02]], 0.028, LINHO) }
   // A coil of rope slung across the chest.
   if (r.rede && nivel < 2) for (let k = 0; k < 2; k++) { const [rx, rz] = t(m.peito), volta = Array.from({ length: 9 }, (_, i) => { const g = (i / 8) * PI * 2, c = Math.cos(g), sn = Math.sin(g); return [c * (rx * 0.66) + k * 0.008, lerp(yc, m.ombroY, 0.55) + c * (m.ombroY - yc) * 0.46 + k * 0.012, sn * (rz + 0.03)] }); for (let i = 0; i < 8; i++) F.haste(volta[i], volta[i + 1], 0.008, 0.008, k ? 0xb8a476 : 0xcbb88a, 'peito', 4, false) }
   if (r.cesto || r.mochila) {
     const z = -t(m.peito)[1] - 0.075, vime = r.cesto ? 0xb48a4e : 0x7d6043
     F.anel([[m.cintura + 0.02, 0.06, 0.045], [m.peito + 0.02, 0.085, 0.062], [m.ombroY, 0.095, 0.07], [m.ombroY + 0.006, 0.08, 0.056]].map(([y, rx, rz], i) => ({ p: [0, y, z], rx, rz, cor: (c, s, g) => sombrear(vime, (Math.floor(g * 5) + i) & 1 && nivel < 2 ? 0.8 : 1.04) })), [14, 9, 6][nivel], { peso: 'peito', pontaA: true, pontaB: true })
-    for (const d of [-1, 1]) F.haste([d * 0.065, m.ombroY + 0.02, -t(m.ombroY)[1] - 0.012], [d * 0.085, m.ombroY + 0.035, 0.03], 0.008, 0.008, sombrear(vime, 0.7), 'peito', 4)
+    // Straps: from the load over each shoulder and down the chest to under the arm.
+    if (nivel < 2) for (const d of [-1, 1]) {
+      const x = d * 0.064
+      alca([[x, m.peito + 0.035, -t(m.peito)[1] - 0.016], [x, m.ombroY - 0.005, -t(m.ombroY)[1] - 0.018], [x, m.ombroY + 0.036, -0.038], [x, m.ombroY + 0.042, 0.012], noPeito(x, m.ombroY - 0.012, 0.022), noPeito(x * 1.08, m.peito + 0.03, 0.019), noPeito(x * 1.3, m.peito - 0.045, 0.014)], 0.0095, sombrear(vime, 0.7))
+    }
     if (r.cesto && nivel < 2) for (let i = 0; i < 4; i++) F.bola([(i - 1.5) * 0.038, m.ombroY + 0.012 + (i % 2) * 0.012, z], 0.028, 0.024, 0.028, [0xc75d3f, 0xd9b968, 0x8a9a52, 0xc79a4d][i], 'peito', 6, 3)
   }
   if (r.manto != null) {
     const cor = r.manto
-    F.anel([[m.pescoco - 0.008, 0.06, 0.056, 'peito'], [m.ombroY + 0.025, lo * 0.93, 0.095, 'peito'], [m.peito, lo * 0.9 + 0.01, 0.135 * gr, 'peito'], [(m.peito + m.cintura) / 2, lo * 0.5 + wX * 0.5 + 0.012, wZ + 0.085, ['cintura', 'peito', 0.5]], [m.cintura, wX + 0.012, wZ + 0.07, ['cintura', 'quadril', 0.8]], [(m.cintura + m.H - m.coxa * 0.75) / 2, (wX + hX) / 2, (wZ + hZ) / 2 + 0.06, ['cintura', 'quadril', 0.3]], [m.H - m.coxa * 0.75, hX - 0.01, hZ + 0.05, ['saiaT', 'quadril', 0.75]]].map(([y, rx, rz, peso], i) => ({ p: [0, y, 0], rx, rz, peso, r: (g) => 1 + 0.05 * Math.cos(g * 10) * (i / 6), cor: (c, s, g) => sombrear(cor, 1 + 0.18 * Math.cos(g * 10) * (i / 6)) })), [20, 12, 7][nivel], { arco: [PI + 0.02, PI * 2 - 0.02] })
+    F.anel([[m.pescoco - 0.008, 0.06, 0.056, 'peito'], [m.ombroY + 0.025, lo * 0.93, 0.095, 'peito'], [m.peito, lo * 0.9 + 0.01, 0.135 * gr, 'peito'], [(m.peito + m.cintura) / 2, lo * 0.5 + wX * 0.5 + 0.012, wZ + 0.085, ['cintura', 'peito', 0.5]], [m.cintura, wX + 0.012, wZ + 0.07, ['cintura', 'quadril', 0.8]], [(m.cintura + m.H - m.coxa * 0.75) / 2, (wX + hX) / 2, (wZ + hZ) / 2 + 0.06, ['cintura', 'quadril', 0.3]], [m.H - m.coxa * 0.75, hX - 0.01, hZ + 0.05, ['saiaT', 'quadril', 0.25]]].map(([y, rx, rz, peso], i) => ({ p: [0, y, 0], rx, rz, peso, r: (g) => 1 + 0.05 * Math.cos(g * 10) * (i / 6), cor: (c, s, g) => sombrear(cor, 1 + 0.18 * Math.cos(g * 10) * (i / 6)) })), [20, 12, 7][nivel], { arco: [PI + 0.02, PI * 2 - 0.02] })
     if (nivel < 2) F.bola([0, m.pescoco - 0.012, 0.062], 0.014, 0.014, 0.008, 0xc7a75a, 'peito', 6, 3)
   }
   if (r.xale != null) {

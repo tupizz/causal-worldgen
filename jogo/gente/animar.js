@@ -1,9 +1,9 @@
 // One person's body this frame: what they are doing, where the feet go, how the arms reach, where they look. No Three.js here.
 import { O, NB, ESCALA } from './corpo.js'
-import { M, em, filho, dobrar, apontar, orientar, encolher, gravar, norm } from './pose.js'
+import { M, em, filho, dobrar, apontar, orientar, encolher, achatar, alargar, gravar, norm } from './pose.js'
 import { novoPasso, passar, volta, CALCANHAR, PLANTA } from './passo.js'
 import { GESTO, BANCADA, N, PEL, CIN, PEI, CAB, BOCA, CENHO, MAO, POS, EIXO, CIMA, POLO, ABRE, andar, parado, carregar, qualGesto, mao, braco } from './gestos.js'
-import { FERRAMENTA, NOS_BRACOS, NO_OMBRO } from './objetos.js'
+import { FERRAMENTA, NOS_BRACOS, NO_OMBRO, PEGA } from './objetos.js'
 
 const limitar = (v, a, b) => Math.min(b, Math.max(a, v)), suave = (t) => { t = limitar(t, 0, 1); return t * t * (3 - 2 * t) }, frac = (v) => v - Math.floor(v)
 const SOLTA = new Set(['martelo', 'machado', 'colher', 'balde', 'vara', 'enxada', 'pa', 'vassoura'])
@@ -178,8 +178,18 @@ function solver(e, ctx, g, obj, dt, anda, k, chao, tempo) {
     const ca = Math.cos(p.arfa), sa = Math.sin(p.arfa)
     orientar(W, i + 2, T, [Math.sin(d) * ca, -sa, Math.cos(d) * ca], [Math.sin(d) * sa, ca, Math.cos(d) * sa])
     e.info['perna' + l] = Math.atan2(E[2] - S[2], S[1] - E[1])
+    e.info['pe' + l] = Math.atan2(T[2] - S[2], S[1] - T[1])
+    e.info['canela' + l] = Math.atan2(T[2] - E[2], E[1] - T[1])
+    ;(e.info.joelhos ??= [[0, 0, 0], [0, 0, 0]])[l].splice(0, 3, E[0], E[1], E[2])
   }
 
+  // --- what is carried, placed before the arms so that the fists can take hold of it ---
+  if (obj !== 'bengala' && e.b) {
+    const passo = (st.fase ?? 0) * Math.PI * 2, pula = anda ? Math.cos(passo * 2) * 0.007 : 0
+    const ombroCarga = NO_OMBRO.has(e.b.carga)
+    if (ombroCarga) filho(W, P, O.carga, O.peito, -C[CIN] * 0.7, -C[CIN + 1] * 0.5, 0, m.lo * 0.9, m.ombroY + 0.045 - m.peito - 0.02 + pula, -0.2)
+    else filho(W, P, O.carga, O.peito, -(C[CIN] + C[PEI]) * 0.7, 0, 0, 0, pula, Math.max(0, m.g - 1) * 0.09)
+  }
   // --- arms ---
   const eixo = [0, 0, 0], polo = [0, 0, 0], maos = (e.info.maos ??= [[0, 0, 0], [0, 0, 0]]), quer = (e.info.quer ??= [[0, 0, 0], [0, 0, 0]])
   for (const l of [1, 0]) {
@@ -197,11 +207,14 @@ function solver(e, ctx, g, obj, dt, anda, k, chao, tempo) {
       for (let v = 0; v < 3; v++) { G[v] += (h[v] + a[v] * d - G[v]) * q }
       e.info.pega = d
     } else if (l === 0) e.info.pega = null
-    quer[l][0] = G[0]; quer[l][1] = G[1]; quer[l][2] = G[2]
+        // Arms full: each fist on its own edge of what they carry, wherever the chest has taken it.
+    const pega = !g && PEGA[e.b.carga]
+    if (pega) em(W, O.carga, (l ? 1 : -1) * pega[0], pega[1], -0.012, G)
     // Hands stay outside the trunk.
     const raio = (m.g > 1 ? m.g : 1) * 0.105
-    if (G[1] > m.H - 0.05 && G[1] < m.peito + 0.05) { const q = Math.hypot(G[0] / (raio * 1.25), G[2] / raio); if (q < 1 && !g) { G[0] /= Math.max(0.5, q); G[2] /= Math.max(0.5, q) } }
-    braçoAte(e, l, G, eixo, polo, C[o + ABRE])
+    if (G[1] > m.H - 0.05 && G[1] < m.peito + 0.05) { const q = Math.hypot(G[0] / (raio * 1.25), G[2] / raio); if (q < 1 && !g && !pega) { G[0] /= Math.max(0.5, q); G[2] /= Math.max(0.5, q) } }
+    quer[l][0] = G[0]; quer[l][1] = G[1]; quer[l][2] = G[2]
+    braçoAte(e, l, G, eixo, polo, pega ? 0 : C[o + ABRE])
     const d = l ? 1 : -1
     em(W, l ? O.maoD : O.maoE, -d * 0.008, -0.045, 0, maos[l])
   }
@@ -239,15 +252,25 @@ function solver(e, ctx, g, obj, dt, anda, k, chao, tempo) {
   const v = st.v, mola = (i, alvo, k2, amort) => { const x = e.solto[i], vx = e.solto[i + 1], h2 = Math.min(0.033, dt), a = (alvo - x) * k2 - vx * amort; e.solto[i + 1] = vx + a * h2; e.solto[i] = limitar(x + e.solto[i + 1] * h2, -0.6, 0.6) }
   mola(0, limitar(v * 0.07 + st.acc * 0.035, -0.25, 0.45), 70, 7); mola(2, limitar(-st.curva * v * 0.05, -0.25, 0.25), 55, 6)
   const a0 = e.info.perna0, a1 = e.info.perna1, solto = e.solto[0]
-  filho(W, P, O.saiaF, O.quadril, -Math.max(0, a0 - C[PEL + 3], a1 - C[PEL + 3]) * 0.82 + solto * 0.12, 0, e.solto[2] * 0.3)
-  filho(W, P, O.saiaT, O.quadril, -Math.min(0, a0, a1) * 0.82 + solto * 0.45, 0, e.solto[2] * 0.5)
-  filho(W, P, O.cabelo, O.cabeca, solto * 0.9 - Math.min(0, h[1]) * 0.6 + Math.max(0, h[1] + C[CIN] + C[PEI]) * -0.5, 0, e.solto[2] - C[CAB + 2])
-  if (obj !== 'bengala' && e.b) {
-    const passo = (st.fase ?? 0) * Math.PI * 2, pula = anda ? Math.cos(passo * 2) * 0.007 : 0
-    const ombroCarga = NO_OMBRO.has(e.b.carga)
-    if (ombroCarga) filho(W, P, O.carga, O.peito, -C[CIN] * 0.7, -C[CIN + 1] * 0.5, 0, m.lo * 0.9, m.ombroY + 0.045 - m.peito - 0.02 + pula, -0.2)
-    else filho(W, P, O.carga, O.peito, -(C[CIN] + C[PEI]) * 0.7, 0, 0, 0, pula, Math.max(0, m.g - 1) * 0.09)
+  // A bent thigh takes the cloth with it only as far as the knee: from there it falls, as cloth does over a seat.
+  const dobrada = Math.max(0, a0 - C[PEL + 3], a1 - C[PEL + 3]), cai = suave((dobrada - 0.45) / 0.7), vai = dobrada
+  filho(W, P, O.saiaF, O.quadril, -vai + solto * 0.12, 0, e.solto[2] * 0.3)
+  // Seated, the back of the skirt goes forward under the thighs with the rest instead of standing out behind.
+  const menos = Math.max(0, Math.min(a0, a1) - C[PEL + 3]), ambas = suave((menos - 0.35) / 0.55), atras = -Math.min(0, a0, a1) + solto * 0.45, tras = atras * (1 - ambas) - menos * 0.82 * ambas
+  filho(W, P, O.saiaT, O.quadril, tras, 0, e.solto[2] * 0.5)
+  // Below the knee the hem goes as far as the feet push it, so no heel or toe comes through; once the knee bends it hangs from it.
+  const passada = (a) => (a - C[PEL + 3]) * 1.25 + Math.sign(a) * Math.min(0.16, Math.abs(a)), pe0 = passada(e.info.pe0), pe1 = passada(e.info.pe1), J = e.info.joelhos, i0 = O.joelho * 3, comp = P[O.quadril * 3 + 1] - P[i0 + 1]
+  for (const [i, ang, c] of [[O.joelho, Math.max(vai, pe0, pe1), cai], [O.joelhoT, Math.min(tras * -1, pe0, pe1) * (1 - ambas) + menos * 0.7 * ambas, ambas]]) {
+    // Hanging from the knee, it leans with the shins: the front no nearer than the foremost, the back with the rearmost.
+    const f = ang * (1 - c) + (i === O.joelho ? Math.max(0, e.info.canela0 - 0.25, e.info.canela1 - 0.25) : Math.max(-0.2, Math.min(0, e.info.canela0, e.info.canela1))) * c
+    em(W, O.quadril, 0, -comp * Math.cos(ang), comp * Math.sin(ang), s)
+    s[0] += ((J[0][0] + J[1][0]) / 2 - s[0]) * c; s[1] += (Math.max(J[0][1], J[1][1]) - 0.005 - s[1]) * c; s[2] += (Math.max(J[0][2], J[1][2]) - (i === O.joelho ? 0.015 : 0.06) - s[2]) * c
+    orientar(W, i, s, [0, Math.sin(f), Math.cos(f)], [0, Math.cos(f), -Math.sin(f)])
   }
+  // Over a bent thigh the cloth lies down on it instead of keeping the fullness it has standing.
+  if (!b.roupa.saia) for (const i of [O.saiaF, O.saiaT]) alargar(W, i, 1 + 0.18 * cai)
+  for (const [i, q] of [[O.saiaF, 0.45 * cai], [O.saiaT, 0.45 * ambas], [O.joelho, 0.45 * cai], [O.joelhoT, 0]]) achatar(W, i, 1 - (b.roupa.saia ? q : q * 0.4))
+  filho(W, P, O.cabelo, O.cabeca, solto * 0.9 - Math.min(0, h[1]) * 0.6 + Math.max(0, h[1] + C[CIN] + C[PEI]) * -0.5, 0, e.solto[2] - C[CAB + 2])
 }
 
 // Where everything is in the world, for the checks.

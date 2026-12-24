@@ -9,7 +9,7 @@ export function malhaDe(r, nivel, { obj = null, leva = null, banca = null } = {}
   const F = criarForma(), m = medidas(r)
   corpo(F, r, m, nivel); cabeca(F, r, m, nivel)
   if (obj) ferramenta(F, obj, nivel, m.P[11 * 3 + 1] - 0.04)
-  if (leva) carga(F, leva, m, nivel)
+  if (leva) F.parte('carga', () => carga(F, leva, m, nivel))
   if (banca) bancada(F, banca, nivel)
   return F.fechar()
 }
