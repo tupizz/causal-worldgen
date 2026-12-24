@@ -107,6 +107,10 @@ A câmera do jogo fica abaixo delas, então as nuvens em si não aparecem.
 - `jogo/simulacao.js` e `jogo/mapa.js` são as regras (ritmo, moedas, caminhos) e não dependem do Three.js. Os números para calibrar estão em `REGRAS`.
 - `jogo/toque.js` é o que os dedos fazem, e `jogo/tela.js` é o marcador, as moedas que voam, o aro e a vibração.
 - `jogo/jogo.js` desenha, `jogo/bonecos.js` são os moradores e construtores (corpo articulado, com roupa, rosto, cabelo, ferramenta e carga de cada ofício, em adultos, idosos e crianças) e `jogo/canteiro.js` são as pilhas de material, que diminuem conforme a obra sobe.
+- `node ferramentas/medir-jogo.mjs` mede o quadro num celular fraco (processador 4x mais lento) no começo, no meio da obra e com a vila pronta.
+  Com `--partes` diz onde vai o tempo, e com outra página antes do nome compara as duas.
+  O que o quadro pode custar está em `ferramentas/orcamento.mjs`, e `testar-mundo.mjs desempenho` reprova quem passar.
+  O tempo é quase todo de chamadas de desenho, então junte o que se repete numa malha só (veja `jogo/estacas.js`).
 - `node ferramentas/conferir-jogo.mjs 32` joga partidas inteiras sem tela e confere as regras a cada passo.
 - `node ferramentas/testar-jogo.mjs` joga a página com teclado, mouse e toque de verdade, em tamanhos de celular e tablet (`testar-toque.mjs`).
   Com `uso` roda só os passos, com `toque` só os do celular e com `fluidez` só a medida de quadros por segundo; `testar-vila.mjs` aceita `uso` e `fluidez`.

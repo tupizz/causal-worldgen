@@ -1,13 +1,13 @@
 import * as THREE from 'three'
 import { ELEVACAO } from '../cena/luz.js'
 import { criarMundo } from '../cena/mundo.js'
-import { acinzar } from '../cena/glsl.js'
 import { gerarVila, vilaAleatoria, VILAS } from '../gerador/vila.js'
 import { limites } from '../gerador/base.js'
 import { criarSimulacao, REGRAS } from './simulacao.js'
 import { criarBonecos } from './bonecos.js'
 import { criarPiso } from './gente/piso.js'
 import { criarCanteiros } from './canteiro.js'
+import { criarEstacas } from './estacas.js'
 import { criarSom } from './som.js'
 import { criarToque } from './toque.js'
 import { vibrar, voarMoedas, bater, criarOndas, porRumo } from './tela.js'
@@ -31,32 +31,14 @@ const marca = new THREE.Mesh(new THREE.RingGeometry(0.26, 0.36, 28).rotateX(-Mat
 marca.visible = false
 cena.add(bonecos.grupo, bonecos.silhueta, marca)
 
-const j = { sim: null, vila: null, malhas: null, estacas: new Map(), canteiros: null, pisadaEm: -1, giro: Math.PI / 4, giroAlvo: Math.PI / 4, vista: 19, vistaAlvo: 19, zoom: 1, foco: new THREE.Vector3(), frente: [0, 0], antes: [0, 0], rumo: null, rumoEm: -1, andou: false, festaEm: 0 }
-
-// --- a building site before the first stone: four stakes and a rope ---
-function estacas(lote) {
-  const g = new THREE.Group(), madeira = acinzar(new THREE.MeshLambertMaterial({ color: 0x9a7550 }), mundo.uni), topo = new THREE.MeshLambertMaterial({ color: 0xf2a81d }), corda = acinzar(new THREE.MeshLambertMaterial({ color: 0xd8c79e }), mundo.uni)
-  const cantos = [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([a, b]) => [(a * lote.L) / 2, (b * lote.D) / 2])
-  cantos.forEach(([x, z], i) => {
-    const p = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.62, 0.1), madeira), t = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.16, 0.115), topo)
-    p.position.set(x, 0.31, z)
-    t.position.set(x, 0.58, z)
-    const [a, b] = cantos[(i + 1) % 4], c = new THREE.Mesh(new THREE.BoxGeometry(Math.hypot(a - x, b - z), 0.025, 0.025), corda)
-    c.position.set((x + a) / 2, 0.42, (z + b) / 2)
-    c.rotation.y = -Math.atan2(b - z, a - x)
-    g.add(p, t, c)
-  })
-  g.traverse((o) => { o.castShadow = o.receiveShadow = !!o.isMesh })
-  g.position.set(lote.x, 0, lote.z)
-  g.rotation.y = lote.giro
-  return g
-}
+const j = { sim: null, vila: null, malhas: null, estacas: null, canteiros: null, pisadaEm: -1, giro: Math.PI / 4, giroAlvo: Math.PI / 4, vista: 19, vistaAlvo: 19, zoom: 1, foco: new THREE.Vector3(), frente: [0, 0], antes: [0, 0], rumo: null, rumoEm: -1, andou: false, festaEm: 0 }
 
 function comecar(receita, { equipe = 0, moedas = 0, salvo = null } = {}) {
   if (j.malhas) {
     cena.remove(j.canteiros.grupo)
     j.canteiros.liberar()
-    for (const g of j.estacas.values()) { cena.remove(g); g.traverse((o) => { o.geometry?.dispose(); o.material?.dispose() }) }
+    cena.remove(j.estacas.grupo)
+    j.estacas.liberar()
   }
   j.vila = gerarVila(receita, { nova: true })
   j.sim = criarSimulacao(j.vila, { equipe, moedas, salvo })
@@ -67,8 +49,8 @@ function comecar(receita, { equipe = 0, moedas = 0, salvo = null } = {}) {
   j.canteiros = criarCanteiros(j.sim, j.vila.pecas, mundo.uni)
   cena.add(j.canteiros.grupo)
   j.pisadaEm = -1
-  j.estacas = new Map([...j.sim.obras.values()].filter((o) => o.tipo !== 'barco').map((o) => [o.id, estacas(o.lote)]))
-  for (const g of j.estacas.values()) cena.add(g)
+  j.estacas = criarEstacas([...j.sim.obras.values()].filter((o) => o.tipo !== 'barco').map((o) => ({ ...o.lote, id: o.id })), mundo.uni)
+  cena.add(j.estacas.grupo)
   j.alturas = new Map([...j.sim.obras.values()].map((o) => [o.id, o.fila.reduce((m, i) => Math.max(m, j.vila.pecas[i].solidos ? limites(j.vila.pecas[i].solidos.flat()).max[1] : 0), 0)]))
   j.foco.set(j.sim.voce.x, 0, j.sim.voce.z)
   j.zoom = 1
@@ -421,10 +403,7 @@ function desenhar(dt) {
     marca.scale.setScalar(1 + 0.25 * Math.max(0, 1 - f))
     marca.visible = j.sim.voce.caminho.length > 0
   }
-  for (const [id, g] of j.estacas) {
-    const o = j.sim.obras.get(id)
-    if (o.pronta && g.visible) { g.scale.y = Math.max(0.01, 1 - (tempo.value - o.fim) / 0.3); g.visible = g.scale.y > 0.02 }
-  }
+  for (const o of j.sim.obras.values()) if (o.pronta) j.estacas.baixar(o.id, 1 - (tempo.value - o.fim) / 0.3)
   j.malhas.girar(dt, (ids) => ids.every((i) => j.sim.quando[i] >= 0 && j.sim.quando[i] + 1 < tempo.value))
   const festa = j.festaEm && tempo.value > j.festaEm
   bonecos.posar(j.sim.bonecos, tempo.value, j.piso?.de === j.sim ? j.piso : (j.piso = Object.assign(criarPiso(j.vila, j.sim), { de: j.sim })), festa)

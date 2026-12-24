@@ -66,17 +66,22 @@ function instrumentar() {
   }
   // A fixed load drawn by the same context between the frames: times are also given in units of it, which move with the machine
   // the same way the frames do. Its program and target are its own, and the renderer is told to forget what it had bound.
+  // Each pass adds onto the last one: opaque passes over the same pixels are shaded only once by this kind of card.
   const prog = gl.createProgram(), tex = gl.createTexture(), fbo = gl.createFramebuffer()
   for (const [tipo, src] of [[gl.VERTEX_SHADER, '#version 300 es\nvoid main(){ vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }'], [gl.FRAGMENT_SHADER, '#version 300 es\nprecision highp float; out vec4 c; void main(){ vec2 p = gl_FragCoord.xy * 0.013; float s = 0.0; for (int i = 0; i < 48; i++) { p = vec2(sin(p.y * 1.7 + s), cos(p.x * 1.3)) + p * 0.97; s += p.x * 0.01; } c = vec4(fract(s), p * 0.1, 1.0); }']]) { const sh = gl.createShader(tipo); gl.shaderSource(sh, src); gl.compileShader(sh); gl.attachShader(prog, sh) }
   gl.linkProgram(prog)
   gl.bindTexture(gl.TEXTURE_2D, tex); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, 1024, 1024); gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0); gl.bindFramebuffer(gl.FRAMEBUFFER, null)
   R.resetState()
+  const desenharCarga = (vezes) => {
+    R.resetState(); gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.viewport(0, 0, 1024, 1024); gl.useProgram(prog); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE)
+    for (let v = 0; v < vezes; v++) gl.drawArrays(gl.TRIANGLES, 0, 3)
+    gl.disable(gl.BLEND); R.resetState()
+  }
   const regua = () => {
     const q = gl.createQuery()
     gl.beginQuery(ext.TIME_ELAPSED_EXT, q)
-    R.resetState(); gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.viewport(0, 0, 1024, 1024); gl.useProgram(prog)
-    for (let v = 0; v < M.repete; v++) gl.drawArrays(gl.TRIANGLES, 0, 3)
-    gl.endQuery(ext.TIME_ELAPSED_EXT); R.resetState()
+    desenharCarga(M.repete)
+    gl.endQuery(ext.TIME_ELAPSED_EXT); gl.flush()
     return q
   }
   // Triangles and draw calls of each part, the same on every machine: one frame drawn several times with nothing moving in between.
@@ -86,6 +91,30 @@ function instrumentar() {
     for (const p of ['terreno', 'agua', 'plantas', 'predios', 'pessoas', 'nuvens']) { const sem = passo(p, false); partes[p] = { tri: tudo[0] - sem[0], chamadas: tudo[1] - sem[1] } }
     M.fila.forEach(({ q }) => gl.deleteQuery(q)); M.fila = []; R.shadowMap.needsUpdate = true
     return { tri: comSombra[0], chamadas: comSombra[1], partes }
+  }
+  // A fixed scene made like a frame of the world (many calls, about a million small triangles, a screenful of shading), so
+  // that whatever else the machine is doing weighs on both alike.
+  const miudos = gl.createProgram()
+  for (const [tipo, src] of [[gl.VERTEX_SHADER, '#version 300 es\nvoid main(){ int t = gl_VertexID / 3, c = gl_VertexID % 3; vec2 p = vec2(float(t % 100), float(t / 100 % 80)) / vec2(50.0, 40.0) - 1.0; gl_Position = vec4(p + vec2(c == 1, c == 2) * 0.02, 0.0, 1.0); }'], [gl.FRAGMENT_SHADER, '#version 300 es\nprecision highp float; out vec4 c; void main(){ c = vec4(0.01); }']]) { const sh = gl.createShader(tipo); gl.shaderSource(sh, src); gl.compileShader(sh); gl.attachShader(miudos, sh) }
+  gl.linkProgram(miudos)
+  const desenharCena = () => {
+    desenharCarga(1)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.viewport(0, 0, 1024, 1024); gl.useProgram(miudos)
+    for (let v = 0; v < 150; v++) gl.drawArrays(gl.TRIANGLES, 0, 24000)
+    R.resetState()
+  }
+  // A whole frame counted in draws of that scene, without the timer: each is drawn several times over and then one pixel is read
+  // back, which waits for the card. Many short rounds of one after the other, and the least disturbed run of each is the one
+  // that counts: someone else's work only ever adds time.
+  M.emCargas = (rodadas = 31, vezes = 6) => {
+    // The canvas is multisampled, so its pixel is copied out to the load's own target before being read.
+    const um = new Uint8Array(4), esperar = (daTela) => { R.resetState(); if (daTela) { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, fbo); const [w, h] = [gl.drawingBufferWidth, gl.drawingBufferHeight]; gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST) } gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, um); R.resetState() }
+    const quadro = () => { const t0 = performance.now(); for (let v = 0; v < vezes; v++) { R.shadowMap.needsUpdate = v % 2 === 0; mundo.nuvens?.preparar(M.camera, mundo.vista); R.render(mundo.cena, M.camera) } esperar(true); return (performance.now() - t0) / vezes }
+    const carga = () => { const t0 = performance.now(); for (let v = 0; v < vezes; v++) desenharCena(); esperar(false); return (performance.now() - t0) / vezes }
+    const l = []; quadro(); carga()
+    for (let k = 0; k < rodadas; k++) l.push([quadro(), carga()])
+    const menor = (i) => Math.min(...l.map((x) => x[i]))
+    return { cargas: menor(0) / menor(1), ms: menor(0) }
   }
   M.medir = async ({ quadros, partes, anda, gira, repete = 6 }) => {
     M.repete = repete
@@ -143,6 +172,7 @@ export async function abrirMedida(navegador, arquivo, { celular = false, freio =
     },
     medir: (o) => p.evaluate((o) => __m.medir(o), o),
     contar: () => p.evaluate(() => __m.contar()),
+    emCargas: () => p.evaluate(() => { __m.parado = true; const r = __m.emCargas(); __m.parado = false; return r }),
     parar: () => p.evaluate(() => { __m.parado = true }),
     memoria: () => p.evaluate(() => ({ js: performance.memory.usedJSHeapSize / 1048576, gpu: [...__m.bytes.values()].reduce((a, b) => a + b, 0) / 1048576 })),
     fechar: () => ctx.close(),
