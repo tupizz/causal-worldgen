@@ -3,6 +3,24 @@
 Everything is drawn with Three.js through an orthographic camera looking down at a fixed angle.
 No image or model file is loaded; textures are computed when the page opens.
 
+## Light
+
+One daylight serves the world, the village, the builder game, the plant bench and the pictures taken of far houses and plants, so nothing changes colour when a picture gives way to a model.
+`cena/sol.js` says where the sun stands and how steep the camera looks, without Three.js, because the workers read it too.
+`cena/dia.js` holds the lamps, the edges of the shadows and the grade of the colours.
+Only the grey towers keep a sun of their own.
+
+- **Shadows** are sharp where a thing touches the ground and softer further away.
+  The graphics card compares the shadow map by itself, four neighbours in one reading, and every filter weighs all the texels under it.
+  Most points are all in the sun or all in the shade and are settled at once; only the edges are read again.
+- **Shade** is blue from the sky, and closes under eaves and in corners.
+  Near the ground, walls get back some of the warm light of the earth.
+- **Leaves** let part of the light through, warmer than what they reflect.
+- **The grade** makes colours a little richer and leaves white and black where they were.
+  It is worked out as each thing is painted on the screen, so it needs no pass of its own.
+
+Call `amaciar(sun)` after changing the shadow camera or the size of the map, and pass a plain background colour through `revelada()`, because Three.js does not grade backgrounds.
+
 ## Ground
 
 The land is one shared grid per square, coloured from what the engine knows about each point: climate, rock, road, field, shore.
@@ -20,6 +38,7 @@ The ground is painted after whatever stands on it, so hidden pixels are never sh
 
 `mundo/ar.js` decides where there is cloud, so the volume in the sky and the shadow on the ground are the same cloud.
 `mundo/nuvens.js` walks through that layer into a small picture, which is laid over the world as the last object of the scene.
+With the camera still that picture is painted every other frame, because the clouds drift less than half a point between two.
 Near the middle of the view the clouds shrink into small puffs, to keep the village in sight.
 **Keep that order**: switching render target after the main picture cost several times more on the graphics card we measured.
 
@@ -35,6 +54,9 @@ stateDiagram-v2
   Model --> Portrait: camera goes up
   Portrait --> Model: camera comes down or turns
 ```
+
+Near the village the camera only turns around a building, at one height, so the inside of its walls and most of what is under its roof never show.
+Once the view is complete, a worker looks at each building from 16 sides and from the sun (`mundo/avista.js`) and sends back a shorter list of triangles.
 
 ## Plants
 

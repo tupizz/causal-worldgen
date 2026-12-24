@@ -10,11 +10,11 @@ Triangles (in thousands) and draw calls are the same on every machine.
 | Terrain | 290 k, 10 calls | 540 k, 20 calls |
 | Water | 32 k, 8 | 28 k, 14 |
 | Plants | 42 k, 46 | 40 k, 40 |
-| Buildings | 620 k, 46 | 75 k, 20 |
+| Buildings | 530 k, 46 | 75 k, 20 |
 | People | 60 k, 70 | 3 k, 6 |
 | Clouds | 2 k, 4 | 2 k, 4 |
-| Shadows | 520 k, 125 | 80 k, 40 |
-| **Total** | **1550 k, 290** | **760 k, 125** |
+| Shadows | 380 k, 70 | 80 k, 40 |
+| **Total** | **1320 k, 180** | **760 k, 125** |
 
 The builder game has its own budget for a phone-sized screen at three moments of a game, with these ceilings per frame:
 
@@ -52,6 +52,10 @@ It measures the graphics card and a processor slowed four times.
 With `--partes` it says where the time goes, and with another page before the name it compares the two.
 `testar-mundo.mjs desempenho` fails whatever goes over budget.
 
+A graphics card that was idle runs its first second or two much faster, so the first page measured can look up to 70% cheaper than a copy of itself.
+Discard the first round, change the order of the pages, and measure a page against its own copy to learn the size of the error.
+Wait for `mundo.apurando` to reach zero before counting triangles, as the shorter lists of the buildings arrive after the view is complete.
+
 ## What was learned
 
 - Draw the ground after what stands on it, or covered pixels are painted for nothing.
@@ -61,10 +65,14 @@ With `--partes` it says where the time goes, and with another page before the na
 - Switching render target after the main picture was several times more expensive than drawing clouds before it.
 - In the game, almost all processor time went into draw calls, so things that repeat are merged into one mesh (see `jogo/estacas.js`).
 - When a machine is slow, the world page draws fewer pixels.
-- In the village and the game, give the shadow map, the reflection and the picture only what each can see (`cena/recorte.js`). At the start of a game that took a phone frame from 5.9 million triangles to under half a million. Deciding it costs some processor time, about 15% more with the village finished.
+- In the village and the game, give the shadow map, the reflection and the picture only what each can see (`cena/recorte.js`). At the start of a game that took a phone frame from 5.9 million triangles to under half a million. Deciding it costs some processor time.
+- An instanced mesh with nothing to draw still pays its whole set-up in each pass, so hide it for that pass.
+- Keep `onBeforeRender` and `onBeforeShadow` as methods of a class. A new function on every mesh kept the browser from optimising the loops of Three.js, and the finished village cost 18% more processor.
 - Shadows, reflections and far views can use a light model of a plant. It takes the same random numbers as the full one, so both have the same shape.
 - Whatever adds a piece or a plant has to mark its list as changed. Otherwise it only shows up once the view moves.
 - Asking whether a shader compiled (`renderer.debug.checkShaderErrors`) stops the page for hundreds of milliseconds, so only the test pages (`?captura`) ask.
+- Do not jitter shadow readings from one point of the screen to the next to save some of them. Nothing here averages frames, so ropes turn into dots, shade under trees into grain, and all of it flickers behind somebody walking. Photos made smaller hide it: judge shadows on crops at full size.
+- Write shader readings out one by one, with `textureLod`. The same readings in a loop whose length was chosen in the shader made the frame by the village a third slower.
 - Order the faces of buildings in the workers (`mundo/montar.js`), where it does not hold up the page.
 
 The measurements were made on an Apple M5 Max.
