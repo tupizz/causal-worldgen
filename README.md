@@ -207,8 +207,3 @@ node ferramentas/fotos-docs.mjs      # the pictures in docs/media
 
 - Phones are only tested as Chrome emulations of their size and touch, never on a real device.
 - Safari and Firefox are not tested.
-
-## Credit
-
-The project was inspired by a [video by @neilsonks](https://x.com/neilsonks/status/2135529394915426592) of ruined towers assembling piece by piece.
-It is inspiration only: no code or art came from it.
