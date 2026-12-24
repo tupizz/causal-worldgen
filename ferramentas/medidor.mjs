@@ -104,8 +104,8 @@ function instrumentar() {
     R.resetState()
   }
   // A whole frame counted in draws of that scene, without the timer: each is drawn several times over and then one pixel is read
-  // back, which waits for the card. Short rounds of one after the other, and the middle one counts, so that someone else's
-  // work falls on both or spoils only its own round.
+  // back, which waits for the card. Many short rounds of one after the other, and the least disturbed run of each is the one
+  // that counts: someone else's work only ever adds time.
   M.emCargas = (rodadas = 31, vezes = 6) => {
     // The canvas is multisampled, so its pixel is copied out to the load's own target before being read.
     const um = new Uint8Array(4), esperar = (daTela) => { R.resetState(); if (daTela) { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, fbo); const [w, h] = [gl.drawingBufferWidth, gl.drawingBufferHeight]; gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST) } gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, um); R.resetState() }
@@ -113,8 +113,8 @@ function instrumentar() {
     const carga = () => { const t0 = performance.now(); for (let v = 0; v < vezes; v++) desenharCena(); esperar(false); return (performance.now() - t0) / vezes }
     const l = []; quadro(); carga()
     for (let k = 0; k < rodadas; k++) l.push([quadro(), carga()])
-    const meio = (v) => v.sort((a, b) => a - b)[v.length >> 1]
-    return { cargas: meio(l.map(([a, b]) => a / b)), ms: meio(l.map(([a]) => a)) }
+    const menor = (i) => Math.min(...l.map((x) => x[i]))
+    return { cargas: menor(0) / menor(1), ms: menor(0) }
   }
   M.medir = async ({ quadros, partes, anda, gira, repete = 6 }) => {
     M.repete = repete

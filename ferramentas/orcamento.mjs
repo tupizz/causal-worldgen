@@ -9,9 +9,9 @@ export const ORCAMENTO = {
   },
 }
 // Time moves with whatever else the machine is doing, so it is never compared in milliseconds: each frame is counted against a
-// fixed piece of work measured in the same page, in short rounds, and the middle round is the one that counts.
+// fixed piece of work measured in the same page, over several short rounds.
 // Graphics card: a whole frame, waited for, in pieces of the fixed load of `medidor.mjs` (`emCargas`). Seen on an M5 Max with
-// the machine busy: 5.4 to 7.1 by the village and 5.7 to 6.4 from far.
+// the machine busy: 6.2 to 7.2 by the village and 5.8 to 6.4 from far.
 export const TETO_GPU = { vila: 8.5, longe: 8 }
 // The builder's game on a phone, at the three moments of `medir-jogo.mjs`: draw calls and thousands of triangles of one whole frame,
 // and the processor time of its main thread, slowed 4x, in pieces of the fixed work of that file. Calls are what that time is

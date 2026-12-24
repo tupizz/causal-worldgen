@@ -450,7 +450,10 @@ const CENAS = {
   },
 }
 const quais = process.argv.slice(2).length ? process.argv.slice(2) : ['uso', 'passeio', 'telefone', 'deitado', 'faixa', 'longe', 'sozinho', 'chao', 'agua', 'nuvens', 'construtor', 'obra', 'semGuardar']
-await Promise.all(quais.map((q) => CENAS[q]().catch((e) => { falhas++; console.log([...(feitas[q] ?? []), `FALHA ${q} parou: ${e.message.slice(0, 400)}`].join('\n')) })))
+const rodar = (q) => CENAS[q]().catch((e) => { falhas++; console.log([...(feitas[q] ?? []), `FALHA ${q} parou: ${e.message.slice(0, 400)}`].join('\n')) })
+// The others run together; the one that times frames waits for them and has the card to itself.
+await Promise.all(quais.filter((q) => q !== 'desempenho').map(rodar))
+if (quais.includes('desempenho')) await rodar('desempenho')
 await navegador.close()
 console.log(falhas ? `${falhas} falhas` : 'tudo certo')
 process.exit(falhas ? 1 : 0)
