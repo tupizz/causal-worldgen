@@ -25,7 +25,7 @@ export function criarMoradores() {
 
   function receber(id, r) {
     for (const p of r.gente) {
-      p.vivo = { id: p.id + 1, tipo: 'vizinho', nasceu: -1, some: null, andou: 0, ang: 0, x: 0, y: 0, z: 0, ox: 0, oz: 0, nome: p.nome, vila: r.v.nome, fem: p.fem, idade: p.idade, oficio: p.cargo ? { 'Mestre pedreiro': 'pedreiro', Carpinteiro: 'carpinteiro' }[p.cargo] ?? p.papel : p.papel, cargo: p.fem ? { 'Mestre pedreiro': 'Mestra pedreira', Carpinteiro: 'Carpinteira' }[p.cargo] ?? p.cargo : p.cargo }
+      p.vivo = { id: p.id + 1, tipo: 'vizinho', nasceu: -1, some: null, andou: 0, ang: 0, x: 0, y: 0, z: 0, ox: 0, oz: 0, nome: p.nome, vila: r.v.nome, fem: p.fem, idade: p.idade, oficio: { mestre: 'pedreiro', carpinteiro: 'carpinteiro' }[p.funcao] ?? p.papel, cargo: p.fem ? { 'Mestre pedreiro': 'Mestra pedreira', Carpinteiro: 'Carpinteira' }[p.cargo] ?? p.cargo : p.cargo }
     }
     // Dressed together, so that nobody in a village comes out as a copy of a neighbour.
     vestirGrupo(r.gente.map((p) => p.vivo))

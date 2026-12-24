@@ -30,7 +30,7 @@ const junto = (partes, x, y, z, g = [0, 0, 0]) => partes.map((f) => mover(f, [x,
 // `b.por(order, solids, u, v, turn, y)`: u goes from the wall outwards, v from the back to the front of the workshop.
 export const OFICIOS = {
   padeiro: {
-    nome: 'Padaria', paleta: { reboco: REBOCOS.ocre, tinta: 0x9b6a3f, madeira: MADEIRAS.mel }, telhado: 'telha',
+    nome: 'Padaria', en: 'Bakery', paleta: { reboco: REBOCOS.ocre, tinta: 0x9b6a3f, madeira: MADEIRAS.mel }, telhado: 'telha',
     placa: (s) => [liso(em(seguir(Array.from({ length: 9 }, (_, i) => { const a = i * 0.78; return [0.02, Math.sin(a) * 0.1, Math.cos(a) * 0.13] }), [[-0.026, -0.026], [0.026, -0.026], [0.026, 0.026], [-0.026, 0.026]]), 0.02, 0, 0), 0xc98f4e)],
     oficina(b, { D }) {
       const { s } = b, v = -D / 2 + 0.75
@@ -43,7 +43,7 @@ export const OFICIOS = {
     },
   },
   ferreiro: {
-    nome: 'Ferraria', paleta: { pedra: PEDRAS.xisto, reboco: REBOCOS.branco, madeira: MADEIRAS.escuro, tinta: 0x5b4a40 }, telhado: 'ardosia', fumaca: true,
+    nome: 'Ferraria', en: 'Smithy', paleta: { pedra: PEDRAS.xisto, reboco: REBOCOS.branco, madeira: MADEIRAS.escuro, tinta: 0x5b4a40 }, telhado: 'ardosia', fumaca: true,
     placa: (s) => [ferro(em(bloco(0.03, 0.05, 0.24), 0, 0.05, 0)), ferro(em(bloco(0.03, 0.09, 0.09), 0, -0.02, 0)), ferro(em(bloco(0.03, 0.04, 0.16), 0, -0.08, 0))],
     oficina(b, { D }) {
       const { s } = b, v = -D / 2 + 0.7
@@ -56,7 +56,7 @@ export const OFICIOS = {
     },
   },
   pescador: {
-    nome: 'Casa do pescador', paleta: { pedra: PEDRAS.granito, reboco: REBOCOS.azulado, madeira: MADEIRAS.cinza, tinta: TINTAS.azul }, telhado: 'palha',
+    nome: 'Casa do pescador', en: 'Fisher’s house', paleta: { pedra: PEDRAS.granito, reboco: REBOCOS.azulado, madeira: MADEIRAS.cinza, tinta: TINTAS.azul }, telhado: 'palha',
     placa: () => [liso(em(bola(0.03, 0.06, 0.15, 8), 0, 0, 0.02), 0x8fa9b4), liso(em(torneado([[0.09, 0], [0.001, 0.09]], 4).map((f) => f.map((p) => [p[0] * 0.2, p[1], p[2]])), 0, 0, -0.12, [Math.PI / 2, 0, 0]), 0x7894a0)],
     oficina(b, { D }) {
       const { s } = b, partes = [pau(viga(s, [0, 0, -0.95], [0, 1.45, -0.95], 0.07)), pau(viga(s, [0, 0, 0.95], [0, 1.45, 0.95], 0.07)), pau(viga(s, [0, 1.4, -1.05], [0, 1.4, 1.05], 0.05))]
@@ -72,7 +72,7 @@ export const OFICIOS = {
     },
   },
   carpinteiro: {
-    nome: 'Carpintaria', paleta: { pedra: PEDRAS.arenito, reboco: REBOCOS.creme, madeira: MADEIRAS.mel, tinta: TINTAS.verde }, telhado: 'ardosia',
+    nome: 'Carpintaria', en: 'Carpenter’s workshop', paleta: { pedra: PEDRAS.arenito, reboco: REBOCOS.creme, madeira: MADEIRAS.mel, tinta: TINTAS.verde }, telhado: 'ardosia',
     placa: (s) => [ferro(em(bloco(0.015, 0.09, 0.3), 0, 0.01, 0.02), 0.6), pau(em(bloco(0.035, 0.11, 0.08), 0, 0.02, -0.15), 0xb58a58)],
     oficina(b, { D }) {
       const { s } = b, cav = (z) => [[-1, 1], [1, 1]].map(([k]) => pau(viga(s, [k * 0.24, 0, z], [-k * 0.05, 0.68, z], 0.055))).concat([pau(viga(s, [-0.16, 0.36, z], [0.16, 0.36, z], 0.04))])
@@ -84,7 +84,7 @@ export const OFICIOS = {
     },
   },
   oleiro: {
-    nome: 'Olaria', paleta: { pedra: PEDRAS.rosado, reboco: REBOCOS.rosa, madeira: MADEIRAS.castanho, tinta: 0xa5603f }, telhado: 'telha',
+    nome: 'Olaria', en: 'Pottery', paleta: { pedra: PEDRAS.rosado, reboco: REBOCOS.rosa, madeira: MADEIRAS.castanho, tinta: 0xa5603f }, telhado: 'telha',
     placa: (s) => [junto([vaso(s, 0.55)], 0, -0.11, 0)[0]],
     oficina(b, { D }) {
       const { s } = b, partes = [pau(em(placa(s, 0.3, 1.5, 0.05), 0, 0.75, -0.8)), pau(em(placa(s, 0.3, 1.5, 0.05), 0, 0.75, 0.8))]
@@ -96,7 +96,7 @@ export const OFICIOS = {
     },
   },
   tecela: {
-    nome: 'Tecelagem', paleta: { pedra: PEDRAS.calcario, reboco: REBOCOS.verdagua, madeira: MADEIRAS.castanho, tinta: TINTAS.vinho }, telhado: 'ardosia',
+    nome: 'Tecelagem', en: 'Weaver’s house', paleta: { pedra: PEDRAS.calcario, reboco: REBOCOS.verdagua, madeira: MADEIRAS.castanho, tinta: TINTAS.vinho }, telhado: 'ardosia',
     placa: () => [liso(em(torneado([[0.07, -0.1], [0.035, -0.08], [0.05, 0], [0.035, 0.08], [0.07, 0.1], [0, 0.1]], 10), 0, 0, 0), 0xb5544f)],
     oficina(b, { D }) {
       const { s } = b, cores = [0xb5544f, 0xd7a24c, 0x5f87a8, 0x7d9a6a, 0x8d6b96], partes = []
@@ -113,7 +113,7 @@ export const OFICIOS = {
     },
   },
   taberneiro: {
-    nome: 'Taberna', paleta: { pedra: PEDRAS.granito, reboco: REBOCOS.creme, madeira: MADEIRAS.escuro, tinta: TINTAS.vinho }, telhado: 'telha',
+    nome: 'Taberna', en: 'Tavern', paleta: { pedra: PEDRAS.granito, reboco: REBOCOS.creme, madeira: MADEIRAS.escuro, tinta: TINTAS.vinho }, telhado: 'telha',
     placa: () => [liso(em(torneado([[0, -0.1], [0.08, -0.1], [0.085, 0.08], [0.06, 0.08], [0, 0.06]], 10), 0, 0, 0), 0xb98a57), liso(em(bola(0.09, 0.035, 0.09), 0, 0.09, 0), 0xf6f0e2), liso(em(bloco(0.025, 0.11, 0.05), 0, 0, 0.11), 0xb98a57)],
     oficina(b, { D }) {
       const { s } = b, deita = (z, y) => barril(0.95).map((f) => mover(mover(f, [0, -0.3, 0]), [0, y + 0.245, z], [0, 0, Math.PI / 2]))
@@ -123,7 +123,7 @@ export const OFICIOS = {
     },
   },
   apicultora: {
-    nome: 'Casa das abelhas', paleta: { pedra: PEDRAS.calcario, reboco: REBOCOS.ocre, madeira: MADEIRAS.mel, tinta: TINTAS.mostarda }, telhado: 'palha', flores: 'lavanda',
+    nome: 'Casa das abelhas', en: 'Beekeeper’s house', paleta: { pedra: PEDRAS.calcario, reboco: REBOCOS.ocre, madeira: MADEIRAS.mel, tinta: TINTAS.mostarda }, telhado: 'palha', flores: 'lavanda',
     placa: () => [liso(em(bola(0.055, 0.06, 0.1, 8), 0, 0, 0), 0xe0b23e), liso(em(torneado([[0.058, -0.012], [0.062, 0], [0.058, 0.012]], 9), 0, 0, 0.03, [Math.PI / 2, 0, 0]), 0x4a3a2c), liso(em(placa(b0, 0.012, 0.09, 0.08), 0, 0.09, 0), 0xf3f0e6)],
     oficina(b, { D }) {
       const { s } = b, colmeia = () => [tingir(torneado([[0, 0], [0.23, 0], [0.25, 0.06], [0.235, 0.1], [0.245, 0.15], [0.22, 0.19], [0.225, 0.24], [0.185, 0.28], [0.18, 0.32], [0.11, 0.37], [0.001, 0.41]], 14), 'palha', 0xd4b06a), liso(em(bloco(0.08, 0.05, 0.05), 0.225, 0.06, 0), 0x3a2c20)]
@@ -134,7 +134,7 @@ export const OFICIOS = {
     },
   },
   lavrador: {
-    nome: 'Casa do lavrador', paleta: { pedra: PEDRAS.arenito, reboco: REBOCOS.branco, madeira: MADEIRAS.cinza, tinta: TINTAS.verde }, telhado: 'palha',
+    nome: 'Casa do lavrador', en: 'Farmhouse', paleta: { pedra: PEDRAS.arenito, reboco: REBOCOS.branco, madeira: MADEIRAS.cinza, tinta: TINTAS.verde }, telhado: 'palha',
     placa: () => [liso(em(bola(0.08, 0.1, 0.08), 0, -0.02, 0), 0xd97f3a), liso(em(bloco(0.02, 0.06, 0.02), 0, 0.09, 0), 0x6f8c50)],
     oficina(b, { D }) {
       const { s } = b, abobora = (r) => [liso(torneado([[0.001, 0], [r * 0.7, 0.01], [r, r * 0.45], [r * 0.75, r * 0.95], [r * 0.15, r * 0.92], [0.001, r * 0.85]], 12), s.um([0xd97f3a, 0xe0953f, 0xc7682f])), liso(em(bloco(0.03, 0.08, 0.03), 0, r * 0.95, 0), 0x6f8c50)]

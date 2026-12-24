@@ -37,7 +37,7 @@ const aoLongo = (pts, passo) => {
   return r
 }
 
-export function criarPovo({ semente, ajustes, camada, terra, regras }) {
+export function criarPovo({ semente, ajustes, camada, terra, regras, diz }) {
   const { gente } = ajustes, { solo: solo1, P } = terra
 
   // --- a place to live: water close by, but above the floods; flat; with soil that grows something ---
@@ -344,7 +344,7 @@ export function criarPovo({ semente, ajustes, camada, terra, regras }) {
         return null
       }).filter(Boolean),
     }
-    const contexto = { v, s, ruas: proximas, entradas: R.entradas, lotes, terra, solo: solo2, alcance: R.alcance, cruzes: R.entradas.length }
+    const contexto = { v, s, ruas: proximas, entradas: R.entradas, lotes, terra, solo: solo2, alcance: R.alcance, cruzes: R.entradas.length, diz }
     for (const regra of regras) {
       const quantos = regra.quantos(v, contexto)
       if (!(quantos > 0)) continue
@@ -410,11 +410,11 @@ export function criarPovo({ semente, ajustes, camada, terra, regras }) {
       }
       if (!melhor) break
       const t = melhor.t
-      Object.assign(t, { regra: 'casa', tipo: 'casa', nome: 'Casa', futuro: n + 1, folga: 1.7, nivela: true, vila: v, ordem: feitos + n, id: `${v.id}/f${n}`, semente: Math.floor(s.r() * 1e9), casa: null })
+      Object.assign(t, { regra: 'casa', tipo: 'casa', nome: diz('Casa', 'House'), futuro: n + 1, folga: 1.7, nivela: true, vila: v, ordem: feitos + n, id: `${v.id}/f${n}`, semente: Math.floor(s.r() * 1e9), casa: null })
       t.casa = porte
       t.y = limitar(solo2(t.de[0], t.de[1]), t.alt - 0.8, t.alt + 0.8)
       casa.destinar(t, contexto)
-      t.porque = [t.motivo ?? `Os moradores de ${v.nome} a levantaram para a família que cresceu, no lote livre mais perto da praça.`, ...casa.porque(t, contexto).slice(1)]
+      t.porque = [t.motivo ?? diz(`Os moradores de ${v.nome} a levantaram para a família que cresceu, no lote livre mais perto da praça.`, `The people of ${v.nome} raised it for a family that had grown, on the free plot nearest the square.`), ...casa.porque(t, contexto).slice(1)]
       const [ax, az] = paraFora(t, 0, t.D / 2 + 0.3), alvo = passos.map(([, p]) => [Math.hypot(p.x - ax, p.z - az), p]).sort((a, b) => a[0] - b[0])[0]
       if (alvo && alvo[0] < 30) acessos.push([[ax, az], [(ax + alvo[1].x) / 2 + s.mais(0.5), (az + alvo[1].z) / 2 + s.mais(0.5)], [alvo[1].x, alvo[1].z]])
       lotes.push(t); futuros.push(t)
@@ -442,7 +442,7 @@ export function criarPovo({ semente, ajustes, camada, terra, regras }) {
     let e = null, d = 95
     for (const a of vilasPerto(vi, vj, 2)) for (const b of ligacoes.em(a.i, a.j)) for (const p of estrada(a, b)?.pts ?? []) { const q = Math.hypot(p[0] - m.x, p[1] - m.z); if (q < d) { d = q; e = estrada(a, b) } }
     if (!e || d < 9) return null
-    return { id: `m${i},${j}`, tipo: 'ruína', regra: 'ruína', x: m.x, z: m.z, y: m.h, giro: s.mais(0.5), L: 5, D: 5, nivela: true, livre: 3.4, semente: Math.floor(s.r() * 1e9), alt: m.h, porque: [`Fica ${metros(m.acima)} acima do vale, com vista para a estrada entre ${e.a.nome} e ${e.b.nome}, a ${metros(d)} daqui.`, 'Era a torre de vigia dessa estrada. Sem uso, as pedras do alto foram caindo.'] }
+    return { id: `m${i},${j}`, tipo: 'ruína', regra: 'ruína', x: m.x, z: m.z, y: m.h, giro: s.mais(0.5), L: 5, D: 5, nivela: true, livre: 3.4, semente: Math.floor(s.r() * 1e9), alt: m.h, porque: [diz(`Fica ${metros(m.acima)} acima do vale, com vista para a estrada entre ${e.a.nome} e ${e.b.nome}, a ${metros(d)} daqui.`, `It stands ${metros(m.acima)} above the valley, looking down on the road between ${e.a.nome} and ${e.b.nome}, ${metros(d)} from here.`), diz('Era a torre de vigia dessa estrada. Sem uso, as pedras do alto foram caindo.', 'It was the watchtower for that road. Left unused, it has been losing its top stones ever since.')] }
   })
 
   const lotesPerto = camada('lotes por perto', NO, (i, j) => {
