@@ -155,7 +155,8 @@ export function materialDoTerreno(uni) {
       if (uRelevo > 0.0) { float q = clamp(y / 38.0, 0.0, 1.0); vec3 m = y < 0.0 ? mix(vec3(0.62, 0.70, 0.74), vec3(0.40, 0.52, 0.60), clamp(-y / 9.0, 0.0, 1.0)) : mix(mix(vec3(0.56, 0.66, 0.45), vec3(0.86, 0.79, 0.55), smoothstep(0.0, 0.35, q)), mix(vec3(0.66, 0.50, 0.36), vec3(0.95), smoothstep(0.65, 1.0, q)), smoothstep(0.3, 0.72, q)); float l = y * 0.5, w = fwidth(l); m *= 1.0 - 0.32 * (1.0 - smoothstep(0.6, 1.5, abs(fract(l + 0.5) - 0.5) / max(w, 1e-4))) * (1.0 - smoothstep(0.25, 0.6, w)); cor = mix(cor, m, uRelevo); }
       if (uClima > 0.0) { float q = floor(umido * 14.0) / 14.0; vec3 m = mix(mix(vec3(0.86, 0.66, 0.36), vec3(0.80, 0.82, 0.52), smoothstep(0.12, 0.45, q)), mix(vec3(0.38, 0.66, 0.44), vec3(0.13, 0.44, 0.52), smoothstep(0.6, 0.95, q)), smoothstep(0.42, 0.66, q)); cor = mix(cor, m, uClima * step(0.0, agua) * step(0.0, y)); }
 
-      float bate = clamp(dot(n, uSol) / uSol.y, 0.0, 1.32), sol = getShadowMask() * nuvem(p - uSol.xz / uSol.y * y), ab = mix(0.62, 1.0, smoothstep(-0.15, 0.85, lote)) * (1.0 - 0.28 * sombra * (1.0 - uRelevo) * (1.0 - uClima));
+      // A low sun would turn every bank a hand high into a long dark stain, so the relief never shows more than it does at eleven.
+      float bate = clamp(mix(n.y, dot(n, uSol) / uSol.y, min(1.0, uSol.y / length(uSol.xz) * 0.7505)), 0.0, 1.32), sol = getShadowMask() * nuvem(p - uSol.xz / uSol.y * y), ab = mix(0.62, 1.0, smoothstep(-0.15, 0.85, lote)) * (1.0 - 0.28 * sombra * (1.0 - uRelevo) * (1.0 - uClima));
       vec3 base = cor;
       cor *= uLuz * mix(uNaSombra, vec3(1.0), sol * bate) * ab;
       // What the windows and the open doors throw on the ground around a house.
