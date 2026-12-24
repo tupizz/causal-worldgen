@@ -2,9 +2,8 @@
 import * as THREE from 'three'
 import { MATERIA } from '../cena/materia.js'
 import { RUIDO } from '../cena/glsl.js'
-import { ESC, ESC_FIO } from './montar.js'
+import { ESC, ESC_FIO, PASSO, JANELA, volta, onde } from './montar.js'
 import { AR } from './ar.js'
-import { SOL, ELEVACAO } from '../cena/luz.js'
 
 // Pieces fall into place in the order somebody would lay them.
 const CAIR = /* glsl */ `
@@ -58,34 +57,8 @@ export function materiaisDePredio(uni) {
   }
 }
 
-// The camera only turns around: from any side about half the faces of a building look away, and the shadows only need those that face the sun.
-// So the triangles are kept in order of where they look, and each pass draws the one stretch it can see. The ones seen from anywhere
-// (`T`) are repeated between the two halves of the compass (`A`, `B`), so any half turn is one stretch holding them:
-// [A] [T] [B] [T] [A] [T] [B, its first two sectors] [never seen] [facing the sun]
-const SETORES = 16, MEIA = SETORES / 2, PASSO = (2 * Math.PI) / SETORES, TAN = Math.tan(ELEVACAO), FOLGA = 0.02, JANELA = Math.acos(-FOLGA)
-const volta = (k) => ((k % SETORES) + SETORES) % SETORES
-function ordenar(g, idx, pos, giro) {
-  const c = Math.cos(giro), k = Math.sin(giro), sx = SOL.x * c - SOL.z * k, sz = SOL.x * k + SOL.z * c // the sun as the building sees it
-  const lotes = Array.from({ length: SETORES + 2 }, () => []), sol = [], T = SETORES, NUNCA = SETORES + 1
-  for (let t = 0; t < idx.length; t += 3) {
-    const a = idx[t] * 4, b = idx[t + 1] * 4, d = idx[t + 2] * 4, ux = pos[b] - pos[a], uy = pos[b + 1] - pos[a + 1], uz = pos[b + 2] - pos[a + 2], vx = pos[d] - pos[a], vy = pos[d + 1] - pos[a + 1], vz = pos[d + 2] - pos[a + 2]
-    const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, h = Math.hypot(x, z), q = h ? (-y * TAN) / h : y > 0 ? -2 : 2 // seen while cos(its direction - the camera's) > q
-    lotes[q >= 1 ? NUNCA : q < -FOLGA ? T : volta(Math.floor(Math.atan2(x, z) / PASSO))].push(t)
-    if (x * sx + y * SOL.y + z * sz > 0) sol.push(t)
-  }
-  const meio = lotes.slice(0, MEIA), outro = lotes.slice(MEIA, SETORES), ordem = [...meio, lotes[T], ...outro, lotes[T], ...meio, lotes[T], ...outro.slice(0, 2), lotes[NUNCA], sol], inicio = [0]
-  for (const l of ordem) inicio.push(inicio.at(-1) + l.length * 3)
-  const saida = new idx.constructor(inicio.at(-1))
-  let n = 0
-  for (const l of ordem) for (const t of l) { saida[n++] = idx[t]; saida[n++] = idx[t + 1]; saida[n++] = idx[t + 2] }
-  // Once on the graphics card the list is not read again.
-  g.setIndex(new THREE.BufferAttribute(saida, 1).onUpload(function () { this.array = null }))
-  // Where sector `s` of the compass starts in the list, counting on past a full turn.
-  const onde = (s) => s + Math.floor(s / MEIA)
-  g.userData.faces = { inicio, onde, sol: [inicio.at(-2), sol.length * 3] }
-}
 function dirigir(m, giro) {
-  const g = m.geometry, { inicio, onde, sol } = g.userData.faces
+  const g = m.geometry, { inicio, sol } = g.userData.faces
   m.onBeforeRender = (r, c, camera) => {
     // Seen from below the water, other faces show: draw them all.
     if (camera.userData.espelho) return g.setDrawRange(0, Infinity)
@@ -102,14 +75,15 @@ function geometria(p, esboco) {
   g.setAttribute('normal', new THREE.InterleavedBufferAttribute(n, 3, 0, true))
   g.setAttribute('aberto', new THREE.InterleavedBufferAttribute(n, 1, 3, true))
   for (const k of ['cor', 'dentro', 'meia', 'fio']) g.setAttribute(k, new THREE.BufferAttribute(p[k], 4, true))
-  g.setIndex(new THREE.BufferAttribute(p.idx, 1))
+  // Once on the graphics card the list is not read again.
+  g.setIndex(new THREE.BufferAttribute(p.idx, 1).onUpload(function () { this.array = null }))
   return g
 }
 export function malhaDePredio(partes, mats, t) {
   const grupo = new THREE.Group(), rodas = [], malhas = [], fixas = []
   for (const p of partes) {
     const g = geometria(p), m = new THREE.Mesh(g, mats.pronto.solido)
-    if (!p.gira) { ordenar(g, p.idx, p.pos, t.giro); dirigir(m, t.giro) }
+    if (p.faces) { g.userData.faces = p.faces; dirigir(m, t.giro) }
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), p.raio * ESC + 1500)
     m.customDepthMaterial = mats.pronto.sombra
     m.castShadow = m.receiveShadow = true

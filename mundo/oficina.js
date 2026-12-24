@@ -103,7 +103,7 @@ export function criarOficina() {
   // A house still to be built: each layer of its plan as a mesh of its own, and where its smoke will leave.
   function canteiro({ i, j, k }) {
     const t = m.povo.planta.em(i, j).futuros[k], pecas = construir(t, m), plano = planoDeObra(t, pecas)
-    return { camadas: Object.fromEntries(Object.entries(plano.camadas).map(([nome, l]) => [nome, { n: l.length, partes: l.length ? montar(l).partes : [] }])), bocas: bocasDe(t, pecas) }
+    return { camadas: Object.fromEntries(Object.entries(plano.camadas).map(([nome, l]) => [nome, { n: l.length, partes: l.length ? montar(l, { giro: t.giro }).partes : [] }])), bocas: bocasDe(t, pecas) }
   }
 
   const achar = ({ id, x, z }) => m.povo.lotesPerto.no(x, z).lotes.find((t) => t.id === id) ?? m.povo.pontesPerto(x, z, 3).find((p) => p.id === id)
@@ -114,7 +114,7 @@ export function criarOficina() {
     return bocas
   }
   function obra(pedido) {
-    const t = achar(pedido), pecas = construir(t, m), r = montar(pecas)
+    const t = achar(pedido), pecas = construir(t, m), r = montar(pecas, { giro: t.giro })
     return { ...r, bocas: bocasDe(t, pecas), plantas: r.plantas.map((p) => ({ ...p, ficha: p.sp === 'hera' ? -1 : fichaDe(p.sp, p.v ?? 0) })) }
   }
 
