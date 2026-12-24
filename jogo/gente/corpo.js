@@ -1,5 +1,5 @@
 // The skeleton everybody shares and where each person's joints sit, from their own measures. No Three.js here.
-export const OSSOS = ['quadril', 'cintura', 'peito', 'pescoco', 'cabeca', 'maxila', 'palpebras', 'sobrancelhas', 'olhos', 'bracoE', 'anteE', 'maoE', 'dedosE', 'bracoD', 'anteD', 'maoD', 'dedosD', 'coxaE', 'canelaE', 'peE', 'coxaD', 'canelaD', 'peD', 'saiaF', 'saiaT', 'cabelo', 'carga', 'objeto', 'bancada']
+export const OSSOS = ['quadril', 'cintura', 'peito', 'pescoco', 'cabeca', 'maxila', 'palpebras', 'sobrancelhas', 'olhos', 'bracoE', 'anteE', 'maoE', 'dedosE', 'bracoD', 'anteD', 'maoD', 'dedosD', 'coxaE', 'canelaE', 'peE', 'coxaD', 'canelaD', 'peD', 'saiaF', 'saiaT', 'cabelo', 'carga', 'objeto', 'bancada', 'joelho', 'joelhoT']
 export const O = Object.fromEntries(OSSOS.map((n, i) => [n, i]))
 export const NB = OSSOS.length
 export const ESCALA = 1.36 // from the model to the world
@@ -17,6 +17,6 @@ export function medidas(r) {
     por('braco' + s, d * lo, ombroY); por('ante' + s, d * (lo + 0.018), ombroY - braco); por('mao' + s, d * (lo + 0.026), ombroY - braco - ante); por('dedos' + s, d * (lo + 0.028), ombroY - braco - ante - 0.043)
     por('coxa' + s, d * lq, H); por('canela' + s, d * lq, H - coxa, 0.004); por('pe' + s, d * lq, tornozelo)
   }
-  por('saiaF', 0, cintura - 0.03, 0.08); por('saiaT', 0, cintura - 0.03, -0.08); por('cabelo', 0, hc - 0.01, -0.08 * r.cabecaT); por('carga', 0, peito + 0.02, 0.2); por('objeto', 0, 0, 0); por('bancada', 0, 0, 0)
+  por('saiaF', 0, H, 0); por('saiaT', 0, H, 0); por('cabelo', 0, hc - 0.01, -0.08 * r.cabecaT); por('carga', 0, peito + 0.02, 0.2); por('objeto', 0, 0, 0); por('bancada', 0, 0, 0); por('joelho', 0, H - coxa, 0); por('joelhoT', 0, H - coxa, 0)
   return { P, H, cintura, peito, ombroY, pescoco, cabeca, hc, lo, lq, coxa, canela, tornozelo, braco, ante, g, gr, tronco }
 }
