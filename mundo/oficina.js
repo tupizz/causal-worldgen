@@ -9,6 +9,7 @@ import { degrau } from '../engine/nucleo.js'
 import { limites } from '../gerador/base.js'
 import { FICHAS, fichaDe, moldar } from './fichas.js'
 import { montar, juntarEsbocos } from './montar.js'
+import { sombraRente } from './rente.js'
 import { lampadaDe } from './lampadas.js'
 import { pintar, MAT } from '../gerador/materiais.js'
 import { RUMO_DO_SOL as SOL } from '../cena/sol.js'
@@ -110,7 +111,7 @@ export function criarOficina() {
   // A house still to be built: each layer of its plan as a mesh of its own, and where its smoke will leave.
   function canteiro({ i, j, k }) {
     const t = m.povo.planta.em(i, j).futuros[k], pecas = construir(t, m), plano = planoDeObra(t, pecas)
-    return { camadas: Object.fromEntries(Object.entries(plano.camadas).map(([nome, l]) => [nome, { n: l.length, partes: l.length ? montar(l, { giro: t.giro, lampada: lampada(t) ?? undefined }).partes : [] }])), bocas: bocasDe(t, pecas), janelas: janelasDe(t, pecas), lampada: lampada(t) }
+    return { camadas: Object.fromEntries(Object.entries(plano.camadas).map(([nome, l]) => [nome, { n: l.length, partes: l.length ? montar(l, { giro: t.giro, lampada: lampada(t) ?? undefined }).partes : [] }])), bocas: bocasDe(t, pecas), janelas: janelasDe(t, pecas), lampada: lampada(t), rente: sombraRente(pecas, t.L, t.D) }
   }
 
   const achar = ({ id, x, z }) => m.povo.lotesPerto.no(x, z).lotes.find((t) => t.id === id) ?? m.povo.pontesPerto(x, z, 3).find((p) => p.id === id)
@@ -131,7 +132,8 @@ export function criarOficina() {
   }
   function obra(pedido) {
     const t = achar(pedido), pecas = construir(t, m), r = montar(pecas, { giro: t.giro, lampada: lampada(t) ?? undefined })
-    return { ...r, bocas: bocasDe(t, pecas), janelas: janelasDe(t, pecas), lampada: lampada(t), plantas: r.plantas.map((p) => ({ ...p, ficha: p.sp === 'hera' ? -1 : fichaDe(p.sp, p.v ?? 0) })) }
+    // A bridge stands over water and banks, not on a level plot.
+    return { ...r, rente: t.L && t.D ? sombraRente(pecas, t.L, t.D) : null, bocas: bocasDe(t, pecas), janelas: janelasDe(t, pecas), lampada: lampada(t), plantas: r.plantas.map((p) => ({ ...p, ficha: p.sp === 'hera' ? -1 : fichaDe(p.sp, p.v ?? 0) })) }
   }
   // The same building again, only for the order of its faces, now without those nobody can see. Asked for when there is nothing else to do.
   function enxugar(pedido) {

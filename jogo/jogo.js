@@ -437,6 +437,7 @@ function desenhar(dt) {
   const v = j.sim.voce
   olho.set(v.x, j.sim.mapa.altura(v.x, v.z) + 0.8, v.z).applyMatrix4(camera.matrixWorldInverse)
   mundo.uni.uOlho.value.set(-olho.x, -olho.y, -olho.z, j.festaEm ? 0 : 1)
+  mundo.gente = j.sim.bonecos
   mundo.desenhar(camera, [bonecos.silhueta, marca, ...festejos.meshes()], obraPronta)
 }
 let antes = 0, lentos = 0, guardou = 0, mexeu = 0

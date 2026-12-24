@@ -154,7 +154,7 @@ function materiais(uni) {
         normal = relevarReta(normal, dFdx(vRep), dot(sobe, dFdx(vFio)) + dot(sobeR, dFdx(vRep)), dot(sobe, dFdy(vFio)) + dot(sobeR, dFdy(vRep)));`)
       .replace('#include <emissivemap_fragment>', '')
       .replace('#include <aomap_fragment>', `
-        float ab = aberto(vMundo, nMundo); reflectedLight.indirectDiffuse *= emVolta(ab, vMundo.y); reflectedLight.directDiffuse *= mix(1.0, ab, 0.3);
+        float ab = aberto(vMundo, nMundo); reflectedLight.indirectDiffuse *= emVolta(ab, vMundo.y) * rodape(vMundo.y, nMundo.y);
         totalEmissiveRadiance += diffuseColor.rgb * brilho;
         if (verniz > 0.0) { vec3 meioDia = normalize((viewMatrix * vec4(uSol, 0.0)).xyz + vec3(0.0, 0.0, 1.0)); float claro = dot(reflectedLight.directDiffuse, vec3(0.33)) / max(0.02, dot(diffuseColor.rgb, vec3(0.33))); totalEmissiveRadiance += vec3(1.0, 0.95, 0.86) * claro * verniz * pow(max(dot(normal, meioDia), 0.0), 26.0) * 0.55 * (1.0 - uCinza); }`)
   }

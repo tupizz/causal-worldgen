@@ -10,6 +10,7 @@ import { texturaDeRuido } from './texturas.js'
 import { texturaDaPele } from './pele.js'
 import { criarFumaca } from './fumaca.js'
 import { criarSombraDeNuvem } from './nuvem.js'
+import { criarContato, pisadas, PE } from './contato.js'
 import { limites } from '../gerador/base.js'
 
 // Where smoke comes out: the pots on the chimneys, and the flues of the forge and of the baker's oven.
@@ -32,6 +33,8 @@ export function criarMundo({ cena, renderer, tempo, relogio = tempo, cinza = fal
   revelar(renderer)
   cena.background = revelada(FUNDO)
   const chao = criarChao(uni, { leve: pequeno }), agua = criarAgua(renderer, tempo, AZUL, uni)
+  // Voxels of what is built shade the ground around it (`aberto`); plants and people, which are not in them, leave marks.
+  const contato = criarContato(renderer, uni, { pequeno }), pes = new Float32Array(128 * 4)
   const fumaca = criarFumaca(uni), recorte = criarRecorte(SOL)
   chao.relva.renderOrder = 2
   cena.add(chao.malha, chao.relva, agua.malha, fumaca.malha)
@@ -43,11 +46,24 @@ export function criarMundo({ cena, renderer, tempo, relogio = tempo, cinza = fal
   sombras.render = (luzes, c, camera) => { if (c === cena && sombras.needsUpdate) m.pecas?.passar(SOMBRA); desenharSombras.call(sombras, luzes, c, camera) }
   // Everything is placed once for the two or three passes of a frame.
   cena.matrixWorldAutoUpdate = false
+  let brotos = [], raizes = null, dePe = -1, vez = 0
+  function encostar(pronta) {
+    if (vez++ % 20 === 0 || dePe < 0) {
+      const l = brotos.filter((b) => pronta(undefined, b.i))
+      if (l.length !== dePe) { dePe = l.length; if (raizes) contato.tirar(raizes); raizes = l.length ? contato.marcas(Float32Array.from(l.flatMap((b) => b.marca))) : null }
+    }
+    let n = 0
+    for (const b of m.gente) if (b.boneco && Math.abs((b.boneco.y ?? 0) - m.vila.relevo(b.x, b.z)) < 0.3) n = pisadas(b, pes, n)
+    contato.preparar(0, 0, 46, 1, pes, n)
+  }
   const m = {
-    uni, chao, agua, sombraDeNuvem, pecas: null, vila: null,
+    uni, chao, agua, contato, sombraDeNuvem, pecas: null, vila: null, gente: [],
     carregar(vila) {
       if (m.pecas) { cena.remove(m.pecas.grupo); m.pecas.liberar() }
-      m.vila = vila
+      m.vila = vila; dePe = -1
+      if (raizes) contato.tirar(raizes)
+      raizes = null
+      brotos = vila.pecas.flatMap(({ flora: f }, i) => (f && PE[f.sp] ? [{ i, marca: [f.x, f.z, PE[f.sp][0] * (f.k ?? 1), PE[f.sp][1]] }] : []))
       // The ground and the grass outlive the village, so the uniforms they hold are pointed at the new one instead of replaced.
       const daVila = { ...uni }
       m.pecas = criarMundoDePecas(vila.pecas, daVila)
@@ -77,6 +93,7 @@ export function criarMundo({ cena, renderer, tempo, relogio = tempo, cinza = fal
       renderer.shadowMap.autoUpdate = false
       renderer.shadowMap.needsUpdate = true
       cena.updateMatrixWorld()
+      encostar(pronta)
       uni.uFolhas.value = m.pecas.folhagem(parte, px)
       recorte.apontar(camera, agua.mirar(camera))
       m.pecas.recortar(recorte)

@@ -75,6 +75,8 @@ export function iluminarDia(cena, alcance, mapa = 4096) {
 // What reaches a wall from all round: less in tight places, and near the ground the warm light the ground gives back.
 export const EM_VOLTA = /* glsl */ `
   vec3 emVolta(float aberto, float altura) { return aberto * mix(0.45, 1.0, smoothstep(0.35, 1.0, aberto)) * mix(vec3(1.02, 0.86, 0.66), vec3(1.0), smoothstep(0.0, 1.6, altura)); }
+  // The foot of a wall: the corner it makes with the ground sees half the sky, and that is gone a hand further up.
+  float rodape(float altura, float deitada) { return 1.0 - 0.42 * exp(-max(altura, 0.0) * 6.0) * (1.0 - abs(deitada)); }
 `
 
 // --- the picture as a whole ---

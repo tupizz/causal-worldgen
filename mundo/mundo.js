@@ -29,6 +29,8 @@ import { SOL, ELEVACAO } from '../cena/luz.js'
 import { luzesDoDia, amaciar, revelar, revelada, porHora, agora as luz, LUZES } from '../cena/dia.js'
 import { horaDe } from '../engine/hora.js'
 import { criarLumes } from './lumes.js'
+import { criarContato, pisadas, PE } from '../cena/contato.js'
+import { RENTE } from './rente.js'
 
 const $ = (id) => document.getElementById(id), url = new URLSearchParams(location.search), captura = url.has('captura'), limitar = (v, a, b) => Math.min(b, Math.max(a, v)), pequeno = Math.min(innerWidth, innerHeight) < 600
 const CE = Math.cos(ELEVACAO), SE = Math.sin(ELEVACAO), PERTO = 5.5, LONGE = 150
@@ -48,6 +50,7 @@ const luzes = luzesDoDia(), { sol } = luzes
 sol.castShadow = true; sol.shadow.mapSize.setScalar(pequeno ? 2048 : 4096); sol.shadow.camera.near = 1; sol.shadow.camera.far = 1400
 cena.add(...luzes.todas)
 const ar = criarAr(uni), matChao = materialDoTerreno(uni), matAgua = materialDaAgua(uni), matPredio = materiaisDePredio(uni), figuras = criarFiguras(renderer, uni, ELEVACAO, { reduz: pequeno ? 2 : 1 })
+const contato = criarContato(renderer, uni, { pequeno, camadas: pequeno ? 56 : 144, celas: RENTE, marcas: 48 * 3 }), pes = new Float32Array(48 * 3 * 4)
 const contorno = new Line2(new LineGeometry(), new LineMaterial({ color: 0xf2a81d, linewidth: 2.5, depthTest: false, transparent: true })); contorno.renderOrder = 9; contorno.visible = false; contorno.frustumCulled = false; cena.add(contorno)
 const bonecos = criarBonecos(uni), fumaca = criarFumaca(uni); cena.add(bonecos.grupo, fumaca.malha)
 const retratos = criarRetratos(renderer, uni, { pequeno, semAr: ar.semAr }); cena.add(retratos.malha)
@@ -106,7 +109,7 @@ function planejar() {
   if (!visiveis.length) nivel = quer
   const vistos = nivel === quer ? lista : emVista(nivel)
   const agora = new Set(vistos.map((p) => p.k))
-  for (const [k, p] of pedacos) if (p.r && p.grupo.visible !== agora.has(k)) { p.grupo.visible = agora.has(k); sombraVelha = true }
+  for (const [k, p] of pedacos) if (p.r && p.grupo.visible !== agora.has(k)) { p.grupo.visible = agora.has(k); if (p.marcas) contato.sujar(); sombraVelha = true }
   visiveis = vistos.map((p) => pedacos.get(p.k)).filter((p) => p?.r)
   // Squares of the detail that is still arriving count as used, or a wide view would throw them away before showing them.
   const t = (plano = performance.now()); for (const p of visiveis) p.usado = t; for (const { k } of lista) { const p = pedacos.get(k); if (p) p.usado = t }
@@ -176,7 +179,7 @@ oficiais.escolher(() => {
     vivendo++
     if (p.vida) return { pedido: { faz: 'vida', mundo, i: p.vida.i, j: p.vida.j }, pronto: pronto((r) => { moradores.receber(p.vida.id, r); mudou = true }) }
     const q = p.canteiro
-    return { pedido: { faz: 'canteiro', mundo, i: q.i, j: q.j, k: q.k }, pronto: pronto((r) => { canteiros.receber(q.chave, q.obra, r); sombraVelha = true }) }
+    return { pedido: { faz: 'canteiro', mundo, i: q.i, j: q.j, k: q.k }, pronto: pronto((r) => { canteiros.receber(q.chave, q.obra, r); canteiros.sitios.get(q.chave).rente = contato.guardar(r.rente); sombraVelha = true }) }
   }
   // Nothing left to ask: the buildings in sight are gone over again, one at a time, to leave out the faces nobody can see.
   const o = !enxugando && oficiais.total > 1 && nivel < 2 && quer < 2 && obrasVistas.map((q) => obras.get(q.id)).find((q) => q?.malha && !q.enxuta)
@@ -197,15 +200,23 @@ function receberPedaco(p, r) {
   if (r.esbocos) { fila = matPredio.reservar(); g.add(malhaDeEsbocos(r.esbocos, matPredio, fila)); r.obras.forEach((o, i) => esbocoDe.set(o.id, { fila, i: Math.min(i, 63) })) }
   g.visible = false
   cena.add(g)
-  pedacos.set(p.k, { ...p, r, fila, grupo: g, faixa: [r.baixo, r.alto], usado: performance.now() })
+  const marcas = p.n < 2 ? marcasDe(r.plantas, x0, z0) : null
+  pedacos.set(p.k, { ...p, r, fila, marcas, grupo: g, faixa: [r.baixo, r.alto], usado: performance.now() })
   // Remembered after it is dropped, or a square on the rim looks in sight again and is asked for over and over.
   faixas.set(p.k, [r.baixo, r.alto])
   for (const v of r.vilas) nomear(v)
   mudou = true
   esquecer()
 }
+// What each square of land leaves on that map with its plants, rocks and sheep.
+const PES = FICHAS.map((f) => PE[f.sp.split('-')[0]] ?? null)
+function marcasDe(plantas, x0, z0) {
+  const l = []
+  for (let i = 0; i < plantas.length; i += 8) { const q = PES[Math.floor(plantas[i + 4])]; if (q) l.push(x0 + plantas[i], z0 + plantas[i + 2], q[0] * plantas[i + 3], q[1]) }
+  return l.length ? contato.marcas(Float32Array.from(l)) : null
+}
 function receberObra(p, r) {
-  const m = malhaDePredio(r.partes, matPredio, p), o = { ...p, bocas: r.bocas, janelas: r.janelas, lampada: r.lampada, malha: m, nasce: performance.now(), usado: performance.now() }
+  const m = malhaDePredio(r.partes, matPredio, p), o = { ...p, bocas: r.bocas, janelas: r.janelas, lampada: r.lampada, rente: r.rente && contato.guardar(r.rente), malha: m, nasce: performance.now(), usado: performance.now() }
   const flor = r.plantas.filter((f) => f.ficha >= 0)
   // Everything that grows on the building hides with it while it is not up.
   m.grupo.add((o.flora = new THREE.Group()))
@@ -229,8 +240,8 @@ function esquecer() {
   velhos(pedacos, pequeno ? 60 : 130, soltarPedaco); velhos(obras, pequeno ? 45 : 130, soltarObra)
   if (faixas.size > 4000) faixas.clear()
 }
-const soltarPedaco = (p) => { if (p.fila !== null) { matPredio.soltar(p.fila); for (const o of p.r.obras) esbocoDe.delete(o.id) } cena.remove(p.grupo); p.grupo.traverse((o) => { if (o.geometry) soltar(o.geometry) }) }
-const soltarObra = (o) => { retratos.devolver(o); cena.remove(o.malha.grupo); o.malha.liberar(); if (o.flores) soltar(o.flores.geometry) }
+const soltarPedaco = (p) => { if (p.marcas) contato.tirar(p.marcas); if (p.fila !== null) { matPredio.soltar(p.fila); for (const o of p.r.obras) esbocoDe.delete(o.id) } cena.remove(p.grupo); p.grupo.traverse((o) => { if (o.geometry) soltar(o.geometry) }) }
+const soltarObra = (o) => { contato.devolver(o.rente); retratos.devolver(o); cena.remove(o.malha.grupo); o.malha.liberar(); if (o.flores) soltar(o.flores.geometry) }
 
 // --- a new world ---
 function criar(leva) {
@@ -238,7 +249,7 @@ function criar(leva) {
   for (const p of pedacos.values()) if (p.r) soltarPedaco(p)
   for (const o of obras.values()) if (o.malha) soltarObra(o)
   pedacos.clear(); obras.clear(); faixas.clear(); visiveis = []; obrasVistas = []; pedidos = []
-  vivos = []; moradores.limpar(); canteiros.limpar(); pedidas.clear(); relogio.abrir()
+  vivos = []; moradores.limpar(); for (const s of canteiros.sitios.values()) contato.devolver(s.rente); canteiros.limpar(); pedidas.clear(); relogio.abrir()
   for (const n of nomes.values()) n.el.remove(); nomes.clear()
   fecharCartao()
   bruto = criarEngine(mundo)
@@ -445,6 +456,25 @@ function alumiar() {
   if (uni.uCasas.value > 0.9 && nivel < 2) for (const [id, s] of canteiros.sitios) if (s.lampada && relogio.agora >= s.obra.t1) casas.push({ ...s.obra.lote, id, janelas: s.janelas, lampada: s.lampada })
   lumes.por(casas, LUZES.uLume.value.x > 0 && uni.uCasas.value > 0.9 ? moradores.lanternas(relogio.agora) : [], vista)
 }
+// Where houses, trunks and feet meet the ground. From afar it is smaller than a point of the picture and the plot of the house stands for it.
+let comPlantas = true, arrumar = 0
+function encostar(mexeu, mudaram) {
+  const H = vista.alt, forca = nivel < 2 ? 1 - THREE.MathUtils.smoothstep(H, TROCA[1] * 0.55, TROCA[1] * 0.92) : 0, casas = uni.uCasas.value, need = Math.hypot(H * camera.aspecto, H / SE) * 1.05 + 1, lado = 2 * 1.2 ** Math.ceil(Math.log(need) / Math.log(1.2)), plantas = uni.uMata.value > 0.5
+  // The list of houses is only gone over when one came, went or grew, and now and then for the building sites.
+  if (forca > 0 && (mudaram || plantas !== comPlantas || --arrumar < 0)) {
+    arrumar = 30
+    if (plantas !== comPlantas) contato.sujar()
+    comPlantas = plantas
+    for (const p of pedacos.values()) if (p.marcas) p.marcas.visible = p.grupo.visible && plantas
+    const lista = [...obras.values()].filter((o) => o.rente && o.malha.grupo.visible).map((o) => ({ ...o, forca: o.roupa ? o.roupa.uNasce.value : 1 }))
+    if (casas > 0.9) for (const s of canteiros.sitios.values()) if (s.rente && relogio.agora > s.obra.t0) lista.push({ ...s.obra.lote, rente: s.rente, forca: Math.round(limitar((relogio.agora - s.obra.t0) / (s.obra.t1 - s.obra.t0), 0, 1) * 20) / 20 })
+    contato.casas(lista)
+  }
+  let n = 0
+  // Feet on a scaffold or a bridge are not on the ground.
+  if (forca > 0 && H < 40) for (const b of aVista) if (!b.alto && Math.abs(b.y - (alturaEm(b.x, b.z) ?? b.y)) < 0.35) n = pisadas(b, pes, n)
+  contato.preparar(vista.x, vista.z, lado, forca, pes, n, mexeu)
+}
 let antes = performance.now(), lento = 0, rapido = 0, contar = 0, giroVisto = null
 function quadro(agora) {
   const dt = Math.min(0.1, (agora - antes) / 1000), bruta = agora - antes; antes = agora
@@ -477,6 +507,7 @@ function quadro(agora) {
   semSombraHa++
   const novo = sombraVelha
   if (iluminar() || sombraVelha || (sombraViva && semSombraHa >= 2)) { renderer.shadowMap.needsUpdate = true; sombraVelha = sombraViva = false; semSombraHa = 0 }
+  encostar(renderer.shadowMap.needsUpdate, novo)
   nuvens.preparar(camera, vista)
   renderer.render(cena, camera)
   // After the picture, so it is taken with shadows already up to date; the water shows it from the next frame on.
@@ -492,6 +523,6 @@ medir()
 mostrar(+(url.get('camada') ?? 5))
 criar(true)
 if (url.has('alt')) { vista.alt = alvo.alt = +url.get('alt') }
-window.mundo = { luz, get hora() { return horaVista }, nuvens, bonecos, camera, vista, alvo, raio, elevacao: SE, gente: () => aVista, relogio, moradores, canteiros, mundo, uni, renderer, pedacos, obras, perguntar, mostrar, criar, figuras, cena, oficiais, get resposta() { return resposta }, get apurando() { return enxugando }, get nivel() { return nivel }, get visiveis() { return visiveis.length }, get escala() { return escala }, cheio: () => modelos === FICHAS.length && !!comeco && oficiais.ocupados <= vivendo + enxugando && !pedidos.length && nivel === quer && visiveis.length > 0 && !(nivel === 2 && semRetrato), retratos, get retratadas() { return retratadas.length }, troca: TROCA,
+window.mundo = { luz, contato, get hora() { return horaVista }, nuvens, bonecos, camera, vista, alvo, raio, elevacao: SE, gente: () => aVista, relogio, moradores, canteiros, mundo, uni, renderer, pedacos, obras, perguntar, mostrar, criar, figuras, cena, oficiais, get resposta() { return resposta }, get apurando() { return enxugando }, get nivel() { return nivel }, get visiveis() { return visiveis.length }, get escala() { return escala }, cheio: () => modelos === FICHAS.length && !!comeco && oficiais.ocupados <= vivendo + enxugando && !pedidos.length && nivel === quer && visiveis.length > 0 && !(nivel === 2 && semRetrato), retratos, get retratadas() { return retratadas.length }, troca: TROCA,
   ver(x, z, alt, giro) { Object.assign(alvo, { x, z }); if (alt) alvo.alt = alt; if (giro !== undefined) alvo.giro = giro; mudou = true } }
 if (captura) { const bate = () => { mudou = true; quadro(performance.now()); setTimeout(bate, 60) }; bate() } else requestAnimationFrame(quadro)

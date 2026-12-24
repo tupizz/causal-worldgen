@@ -5,6 +5,7 @@ import { RUIDO, OCUPA } from './glsl.js'
 import { texturaDoChao, LADRILHO, CLIVE } from './texturas.js'
 import { FUNDO, SOL } from './luz.js'
 import { NA_SOMBRA } from './dia.js'
+import { CONTATO } from './contato.js'
 
 const N = 384, LADO = 46
 // What grows or lies at a point. `terra` holds worn earth, awake grass, wet soil and fallen leaves, painted by the plan of the village.
@@ -29,7 +30,7 @@ export function criarChao(uni, { leve = false } = {}) {
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uni, proprios)
     s.vertexShader = 'varying vec3 vMundo, vNor;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvMundo = (modelMatrix * vec4(position, 1.0)).xyz; vNor = normal;')
-    s.fragmentShader = 'varying vec3 vMundo, vNor; uniform vec3 uSol;\n' + RUIDO + OCUPA + COR_DO_CHAO + s.fragmentShader.replace(/gl_FragColor = [^;]+;/, `
+    s.fragmentShader = 'varying vec3 vMundo, vNor; uniform vec3 uSol;\n' + RUIDO + OCUPA + CONTATO + COR_DO_CHAO + s.fragmentShader.replace(/gl_FragColor = [^;]+;/, `
       vec2 p = vMundo.xz; vec4 t = texture2D(uTerra, p / ${LADO.toFixed(1)} + 0.5);
       float a = ru(vec3(p * 0.7, 1.0)), b = ru(vec3(p * 2.6, 5.0)), f = ru(vec3(p * 9.0, 9.0));
       // The same drawing at two sizes and angles, so the eye finds no repetition.
@@ -73,7 +74,7 @@ export function criarChao(uni, { leve = false } = {}) {
       cor = mix(cor, vec3(dot(cor, vec3(0.3, 0.6, 0.1))) * 0.35 + uFundo * 0.62, uCinza);
       cor = mix(uFundo, cor, fica * (1.0 - uCinza * 0.55));
       float bate = clamp(dot(n, uSol) / uSol.y, 0.0, 1.45), luz = getShadowMask() * bate, ab = aberto(vMundo + vec3(0.0, 0.02, 0.0), vec3(0.0, 1.0, 0.0));
-      cor *= mix(${NA_SOMBRA}, vec3(1.0), luz) * mix(1.0, ab, 0.62);
+      cor *= ${NA_SOMBRA} * ab * contato(vMundo.xz) + (1.0 - ${NA_SOMBRA}) * luz; // the ground around takes light of the sky away, never of the sun
       gl_FragColor = vec4(cor, 1.0);`)
   }
   const malha = new THREE.Mesh(new THREE.BufferGeometry(), mat)
