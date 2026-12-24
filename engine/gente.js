@@ -1,11 +1,13 @@
 // Who lives in a village and how each one spends the day: out of the door, to where the trade is, back with something in their hands,
-// a word with a neighbour, a rest. A day is a loop of segments, so where somebody is follows from the clock alone.
+// a word with a neighbour, a rest, and home to sleep. The day is one for all (`hora.js`) and a loop of segments, so where somebody is
+// follows from the clock alone.
 import { sorteioEm } from './nucleo.js'
 import { paraFora, paraDentro, metros, portaDoCampo } from './povo.js'
 import { noTronco } from './tronco.js'
 import { criarChao, porta } from './andar.js'
+import { DIA, segundoDe } from './hora.js'
+import { sonoDaCasa, quemVigia } from './noite.js'
 
-export const DIA = 240 // seconds a whole day takes
 // Each trade as it is said of a man and of a woman.
 // Said of a man, of a woman, and in English of either.
 const NOMES = { padeiro: ['Padeiro', 'Padeira', 'Baker'], ferreiro: ['Ferreiro', 'Ferreira', 'Smith'], carpinteiro: ['Carpinteiro', 'Carpinteira', 'Carpenter'], pescador: ['Pescador', 'Pescadora', 'Fisher'], taberneiro: ['Taberneiro', 'Taberneira', 'Innkeeper'], oleiro: ['Oleiro', 'Oleira', 'Potter'], tecela: ['Tecelão', 'Tecelã', 'Weaver'], lavrador: ['Lavrador', 'Lavradora', 'Farmer'], apicultora: ['Apicultor', 'Apicultora', 'Beekeeper'], pedreiro: ['Pedreiro', 'Pedreira', 'Mason'], lenhador: ['Lenhador', 'Lenhadora', 'Woodcutter'] }
@@ -22,6 +24,14 @@ export function pontos(chao, v, lista) {
   return Float32Array.from(r)
 }
 export const comprimento = (p) => { let c = 0; for (let i = 3; i < p.length; i += 3) c += Math.hypot(p[i] - p[i - 3], p[i + 1] - p[i - 2], p[i + 2] - p[i - 1]); return c }
+// A walk cut in two at a part of its length.
+function partir(q, f) {
+  const p = q.p, alvo = comprimento(p) * f
+  let feito = 0, i = 3
+  for (; i < p.length - 3; i += 3) { const d = Math.hypot(p[i] - p[i - 3], p[i + 1] - p[i - 2], p[i + 2] - p[i - 1]); if (feito + d >= alvo) break; feito += d }
+  const d = Math.hypot(p[i] - p[i - 3], p[i + 1] - p[i - 2], p[i + 2] - p[i - 1]) || 1, k = Math.min(1, (alvo - feito) / d), meio = [0, 1, 2].map((e) => p[i - 3 + e] + (p[i + e] - p[i - 3 + e]) * k)
+  return [{ ...q, p: Float32Array.from([...p.slice(0, i), ...meio]), dur: q.dur * f }, { ...q, p: Float32Array.from([...meio, ...p.slice(i)]), dur: q.dur * (1 - f) }]
+}
 // Where somebody is at a time inside a list of segments that follow one another.
 export function amostra(segs, t) {
   let a = 0, b = segs.length - 1
@@ -104,7 +114,7 @@ export function criarGente({ semente, terra, povo, mato, diz: d }) {
     // --- chats: neighbours two by two, at the same hour ---
     const encontro = new Map(), falantes = gente.slice(0, antigos).filter((p) => p.idade !== 'crianca').sort(() => s.r() - 0.5)
     for (let i = 0; i + 1 < falantes.length; i += 2) {
-      const [x, z] = banco(20 + i), quando = s.entre(0, DIA)
+      const [x, z] = banco(20 + i), quando = s.entre(segundoDe(10), segundoDe(16))
       falantes.slice(i, i + 2).forEach((p, k) => encontro.set(p, { ali: [x + k * 0.95 - 0.45, z], olha: [x + (k ? -0.45 : 0.5), z], quando, com: falantes[i + 1 - k] }))
     }
 
@@ -117,6 +127,7 @@ export function criarGente({ semente, terra, povo, mato, diz: d }) {
       return { ...l, ali: paraFora(t, u, w), olha, toca: [olha[0] - v.x, chao.altura(...olha) + alto, olha[1] - v.z] }
     }
     function viagem(p, lugarDe, dur, g, ida, la, volta, leva, traz) {
+      if (!lugarDe) return null
       if (lugarDe.campo && LAVRA[g]) lugarDe = entreFileiras(lugarDe, g)
       const casa = porta(p.casa), meio = lugarDe.via ?? null, a = meio ? chao.caminho(casa, meio) : chao.caminho(casa, lugarDe.ali)
       if (!a) return null
@@ -130,32 +141,92 @@ export function criarGente({ semente, terra, povo, mato, diz: d }) {
       return [seg(trilha, true, anda, { f: d(`${ida.slice(0, -1)}, a ${longe} de casa.`, `${ida.slice(0, -1)}, ${longe} from home.`), c: leva }), seg(parado, !!lugarDe.roda, dur, { g, f: la, olha: lugarDe.roda ? null : olho, t: lugarDe.toca, c: leva && !traz ? leva : null }), seg(volta1, true, anda, { f: volta ?? d('Volta para casa.', 'Heads home.'), c: traz ?? null })]
     }
 
+    // --- the night: who is up, and why ---
+    // Each segment out in the dark says its reason (`motivo`) and carries a light (`luz`).
+    const soma = (b) => b.reduce((a, q) => a + q.dur, 0), deNoite = (motivo, b) => b?.map((q) => ({ ...q, motivo, luz: true }))
+    // The round: from door to door around the village and back, looking at each.
+    function ronda(p, dura) {
+      const todos = [lotes.find((t) => t.tipo === 'igreja'), lotes.find((t) => t.tipo === 'poço'), ...[...casas].sort((a, b) => b.centro - a.centro).slice(0, 3), lotes.find((t) => t.tipo.startsWith('moinho'))].filter((t) => t && t !== p.casa)
+      // As many doors as fit in the time there is.
+      for (let n = todos.length; n; n--) { const r = rodear(p, todos.slice(0, n)); if (r && soma(r) <= dura) return r }
+      return null
+    }
+    function rodear(p, marcos) {
+      const volta = marcos.map((t) => [Math.atan2(t.z - v.z, t.x - v.x), t]).sort((a, b) => a[0] - b[0]).map((q) => q[1]), segs = []
+      let aqui = porta(p.casa)
+      const ir = (onde, f) => { const a = chao.caminho(aqui, onde); if (!a) return false; const l = pontos(chao, v, [aqui, ...a, onde]); segs.push(seg(l, true, comprimento(l) / andamento(p), { f, c: null })); aqui = onde; return true }
+      for (const t of volta) if (ir(porta(t), d('Faz a ronda com a lanterna: nesta noite a vila dorme e alguém vigia.', 'Makes the round with a lantern: the village sleeps and somebody keeps watch.'))) segs.push(seg(segs.at(-1).p.slice(-3), false, 5, { g: 'olhar', olha: [t.x - v.x, t.z - v.z], f: d('Para e escuta: quer ter certeza de que nenhum fogo ficou aceso.', 'Stops and listens, to be sure no fire was left burning.') }))
+      return segs.length && ir(porta(p.casa), d('Volta da ronda para se aquecer um pouco.', 'Comes back from the round to warm up a little.')) ? deNoite('ronda', segs) : null
+    }
+    // [from this hour, until this one, what fills it]
+    const NOITES = {
+      padeiro: (p, { levanta }) => [levanta + 0.4, levanta + 2.6, (dur) => deNoite('forno', viagem(p, oficina(p), dur, 'amassar', d('Sai para acender o forno antes do sol.', 'Goes out to light the oven before the sun.'), d('Acende o forno e amassa: o pão tem de estar pronto quando a vila acordar.', 'Lights the oven and kneads: the bread must be ready when the village wakes.'), d('O pão está no forno: entra um pouco.', 'The bread is in the oven: goes in for a while.')))],
+      taberneiro: (p, { deita }) => [19.8, deita - 0.5, (dur) => deNoite('taberna', viagem(p, oficina(p), dur, 'servir', d('Volta para receber quem chega de noite.', 'Goes back to receive whoever comes in at night.'), d('Espera com a luz acesa: ainda pode chegar alguém pela estrada.', 'Waits with the light on: somebody may still come in off the road.'), d('Fecha a taberna e vai dormir.', 'Closes the tavern and goes to bed.')))],
+      pescador: (p, { deita }) => (p.id % 3 ? [20.4, Math.max(23, deita), (dur) => deNoite('pesca', viagem(p, lugar(tipo(p, 'cais')) ?? beira(), dur, 'pescar', d('Vai pescar com a lanterna.', 'Goes fishing with a lantern.'), d('Pesca à noite: a luz da lanterna chama os peixes.', 'Fishes at night: the light of the lantern draws the fish.'), d('Volta com os peixes da noite.', 'Comes back with the night’s fish.'), 'vara', 'peixe'))] : null),
+    }
+    const vigia = quemVigia(gente)
+
     for (const [i, p] of gente.entries()) {
+      // What the hours of this person are is drawn apart, so that nothing else about the village changes.
+      const h = sorteioEm(semente, 71, p.id, v.i * 64 + v.j), crianca = p.idade === 'crianca', idoso = p.idade === 'idoso', guarda = p === vigia
+      const sono = sonoDaCasa(semente, p.casa), noite = guarda ? [22, 26.8, null] : NOITES[p.papel]?.(p, sono) ?? null
+      if (crianca) { sono.deita = Math.min(sono.deita, h.entre(20.2, 21)); sono.levanta = Math.max(sono.levanta, h.entre(6, 7)) }
+      if (guarda) { sono.deita = 27.2; sono.levanta = 8.3 + h.entre(0, 0.5) }
+      if (noite && p.papel === 'pescador') sono.deita = noite[1] + 0.7
+      let sai = segundoDe(Math.max(sono.levanta + 0.4, crianca ? h.entre(7.8, 9) : idoso ? h.entre(8, 9.6) : h.entre(6.2, 8.4))), volta = segundoDe(crianca ? h.entre(16.6, 18.4) : idoso ? h.entre(16, 18.2) : h.entre(17.2, 19.4))
       const soleira = pontos(chao, v, [porta(p.casa)]), rua = [p.casa.x - v.x, p.casa.z - v.z]
-      const descanso = (dur, fora) => seg(soleira, false, dur, fora ? { g: 'sentar', f: d('Descansa na porta de casa.', 'Rests by the door.'), olha: [soleira[0] * 2 - rua[0], soleira[2] * 2 - rua[1]] } : { some: true, f: d('Descansa dentro de casa.', 'Rests indoors.') })
-      const lista = (DIAS[p.papel] ?? DIAS.morador)(p), blocos = [], par = encontro.get(p)
-      let gasto = 0, antes = 0
+      const naPorta = (dur) => seg(soleira, false, dur, { g: 'sentar', f: d('Descansa na porta de casa.', 'Rests by the door.'), olha: [soleira[0] * 2 - rua[0], soleira[2] * 2 - rua[1]] })
+      const dentroDeCasa = (dur, f = d('Descansa dentro de casa.', 'Rests indoors.'), dorme = false) => seg(soleira, false, dur, { some: true, dorme, f })
+      const descanso = (dur, fora) => (fora ? naPorta(dur) : dentroDeCasa(dur))
+
+      // The day from its first second: what has an hour of its own first, then errands, rest and sleep in between.
+      p.dia = []; p.sono = [sono.deita, sono.levanta]
+      let t = 0
+      const por = ({ dur, ...q }) => { if (dur > 1e-6) p.dia.push({ ...q, t0: t, t1: (t += dur) }) }
+      const deita = segundoDe(sono.deita), levanta = segundoDe(sono.levanta), dorme = (q) => (deita > levanta ? q >= deita || q < levanta : q >= deita && q < levanta)
+      // At home until second `ate`: asleep, or up with the lamp lit.
+      const emCasa = (ate) => {
+        while (ate - t > 1e-6) {
+          const fim = Math.min(ate, ...[deita, levanta, segundoDe(12), segundoDe(19.4)].filter((q) => q > t + 1e-6)), sonha = dorme((t + fim) / 2)
+          por(dentroDeCasa(fim - t, sonha ? d('Dorme.', 'Is asleep.') : t < segundoDe(12) ? (p.papel === 'padeiro' ? d('Descansa enquanto o pão assa.', 'Rests while the bread bakes.') : d('Acordou agora e come antes de sair.', 'Has just got up and eats before going out.')) : t < segundoDe(19.4) - 1e-3 ? d('Descansa dentro de casa.', 'Rests indoors.') : d('Ceia com a família e conversa à luz da lamparina.', 'Has supper with the family and talks by lamplight.'), sonha))
+        }
+      }
+      const lista = (DIAS[p.papel] ?? DIAS.morador)(p), prontas = new Map(), passeio = (k) => { const n = k % lista.length; if (!prontas.has(n)) prontas.set(n, viagem(p, ...lista[n])); return prontas.get(n) }
+      let k = i, descansos = 0
+      // Errands until second `ate`, one after another, with a rest at the door or indoors after each.
+      const trabalhar = (ate) => {
+        const blocos = []
+        let livre = ate - t
+        for (let nada = 0; nada < lista.length; k++) { const b = passeio(k); if (b && soma(b) + 5 <= livre) { blocos.push(b); livre -= soma(b) + 5; nada = 0 } else nada++ }
+        const pausa = (livre + blocos.length * 5) / Math.max(1, blocos.length)
+        if (!blocos.length) por(descanso(ate - t, p.id % 3 === 0))
+        for (const b of blocos) { b.forEach(por); por(descanso(pausa, (p.id + descansos++) % 2 === 0)) }
+      }
+      const seguir = (ate) => { if (t < sai) emCasa(Math.min(ate, sai)); if (t < volta && t < ate) trabalhar(Math.min(ate, volta)); if (t < ate) emCasa(ate) }
+
+      const par = encontro.get(p), marcados = []
       if (par) {
         const b = viagem(p, par, 15, 'conversar', d('Vai à praça.', 'Goes to the square.'), d(`Conversa com ${par.com.nome.toLowerCase()} sobre a obra e o tempo.`, `Chats with the ${par.com.nome.toLowerCase()} about the building work and the weather.`), d('Volta da conversa.', 'Comes back from the chat.'))
-        if (b) { blocos.push(b); gasto = b.reduce((a, q) => a + q.dur, 0); antes = b[0].dur }
+        if (b) { const de = Math.max(par.quando - b[0].dur, levanta < segundoDe(12) ? levanta + 2 : 0); marcados.push([de, b]); sai = Math.min(sai, de); volta = Math.max(volta, de + soma(b)) }
       }
-      const giro = i % lista.length
-      for (let k = 0; k < lista.length; k++) {
-        const [onde, ...resto] = lista[(k + giro) % lista.length]
-        if (!onde) continue
-        const b = viagem(p, onde, ...resto)
-        if (!b) continue
-        const t = b.reduce((a, q) => a + q.dur, 0)
-        if (gasto + t > DIA - 12) continue
-        blocos.push(b); gasto += t
+      if (noite) {
+        // The hours of the night can run past the first second of the day: such work is cut in two, on the same spot.
+        const de = segundoDe(noite[0]), ate = segundoDe(noite[1]), dura = ((ate - de + DIA) % DIA)
+        let b = null
+        if (guarda) { const r = ronda(p, dura); if (r) { b = []; const volta1 = soma(r); while (soma(b) + volta1 + 6 <= dura || !b.length) b.push(...r, dentroDeCasa(6, d('Aquece as mãos em casa antes da próxima volta.', 'Warms their hands at home before the next round.'))) } }
+        else { const curta = noite[2](0); if (curta && dura > soma(curta) + 8) b = noite[2](dura - soma(curta)) }
+        if (b) { const dia = marcados.length ? marcados[0] : null; if (!dia || de > dia[0] + soma(dia[1]) || de + soma(b) - DIA < 0) marcados.push([de, b]); volta = Math.min(volta, Math.max(de - 6, dia ? dia[0] + soma(dia[1]) : 0)) }
       }
-      // The rest of the day is spent at the door or inside, in pieces between the errands.
-      const sobra = (DIA - gasto) / (blocos.length + 1), dia = [descanso(sobra, p.id % 3 === 0), ...blocos.flatMap((b, k) => [...b, descanso(sobra, (p.id + k) % 2 === 0)])]
-      // Meeting somebody sets the hour the day starts for this person.
-      p.inicio = par && antes ? par.quando - sobra - antes : s.entre(0, DIA)
-      if (p.desde) p.inicio = 0
-      let t = 0
-      p.dia = dia.map(({ dur, ...q }) => ({ ...q, t0: t, t1: (t += dur) }))
+      marcados.sort((a, b) => a[0] - b[0])
+      const ultimo = marcados.at(-1), sobra = ultimo ? ultimo[0] + soma(ultimo[1]) - DIA : 0
+      if (sobra > 1e-6) { // the end of it is the start of the day
+        let falta = soma(ultimo[1]) - sobra, antes = []
+        const depois = []
+        for (const q of ultimo[1]) { if (falta >= q.dur) { antes.push(q); falta -= q.dur } else if (falta > 1e-6) { if (q.anda) { const [a, b] = partir(q, falta / q.dur); antes.push(a); depois.push(b) } else { antes.push({ ...q, dur: falta }); depois.push({ ...q, dur: q.dur - falta }) } falta = 0 } else depois.push(q) }
+        ultimo[1] = antes; depois.forEach(por)
+      }
+      for (const [de, b] of marcados) { seguir(Math.max(t, de)); b.forEach(por) }
+      seguir(DIA)
     }
     return { chao, gente: gente.map(({ casa, ...p }) => ({ ...p, casa: casa.id })), moradia: gente }
   }
