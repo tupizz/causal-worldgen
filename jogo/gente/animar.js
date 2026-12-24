@@ -66,6 +66,9 @@ export function animar(e, b, tempo, altura, festa) {
     if (bengala) { const q = anda ? Math.sin((e.passo.fase ?? 0) * Math.PI * 2) * 0.07 : 0; mao(C, 1, m.lo + 0.075, m.H + 0.035, 0.1 + q, 0.02, -1, 0.12 + q, 0, 0, 0.12, 1) }
   }
   C[PEI] += r.curva * 0.7; C[CIN] += r.curva * 0.3
+  // A long skirt opens over a deeply bent knee: whoever wears one works more from the back than from the legs.
+  const longa = b.roupa.saia && (b.roupa.roupaTopo === 'vestido' || b.roupa.comprimento > 0.3)
+  if (longa && g && !g.senta && C[PEL + 1] < 0) { C[PEI] -= C[PEL + 1] * 1.6; C[PEL + 1] *= 0.3; C[PEL + 2] *= 0.5 }
   if (e.mix < 1) {
     e.mix = Math.min(1, e.mix + dt / MISTURA)
     const q = suave(e.mix)
@@ -163,7 +166,8 @@ function solver(e, ctx, g, obj, dt, anda, k, chao, tempo) {
       for (let l = 0; l < 2; l++) { const o = MAO[g.duas && !l ? 1 : l], desliza = g.duas && !l ? Math.min(0.03, Math.abs(g.duas)) * Math.sign(g.duas) : 0; ombro(e, l, S); const d = Math.hypot(C[o] + C[o + EIXO] * desliza - S[0], C[o + 1] + C[o + EIXO + 1] * desliza - S[1], C[o + 2] + C[o + EIXO + 2] * desliza - S[2]) - alcance; if (d > sobra) sobra = d }
       if (sobra < 0.004) break
       const antes = [C[CIN], C[PEL + 1], C[PEL + 2]], baixo = (C[MAO[1] + 1] + C[MAO[0] + 1]) / 2 < m.peito
-      C[CIN] = Math.min(1.0, C[CIN] + sobra * 2.4); if (!g.senta) { C[PEL + 1] = Math.max(-0.17, C[PEL + 1] - (baixo ? sobra * 0.85 : 0)); C[PEL + 2] -= sobra * 0.25 }
+      C[CIN] = Math.min(1.0, C[CIN] + sobra * 2.4); const longa = e.b.roupa.saia && (e.b.roupa.roupaTopo === 'vestido' || e.b.roupa.comprimento > 0.3)
+      if (!g.senta) { C[PEL + 1] = Math.max(longa ? -0.06 : -0.17, C[PEL + 1] - (baixo ? sobra * 0.85 : 0)); C[PEL + 2] -= sobra * (longa ? 0.1 : 0.25); if (longa) C[PEI] = Math.min(0.75, C[PEI] + sobra * 1.6) }
       tronco(e, desce)
       mais += C[CIN] - antes[0]
     }
