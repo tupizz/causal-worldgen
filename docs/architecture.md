@@ -42,7 +42,7 @@ sequenceDiagram
   P->>W: building (lot id)
   W-->>P: meshes of its pieces
   P->>W: touch (a line of sight)
-  W->>E: porque(x, z)
+  W->>E: porque(x, z, hora)
   E-->>P: name, reasons, outline
 ```
 

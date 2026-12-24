@@ -82,6 +82,35 @@ The ground is painted after whatever stands on it, so hidden pixels are never sh
 
 ![The world from high up: clouds, their shadows, forest, the shore and three villages](media/world-far.webp)
 
+## Mist and dust
+
+**Mist** has a rule before it has a picture.
+`engine/neblina.js` says where the cold air of the night gathers (over water, in hollows, among trees), how high it lies there and how much of it is left at each hour.
+It starts at half past ten in the evening, is whole before dawn and is gone by half past nine, so midday stays clear.
+Dry country and high ground have little of it.
+Touch a misty place in those hours and the answer ends with the cause.
+
+- Each square of land brings the top and the thickness of its mist, one point every eight metres (`mundo/nevoa.js`), and the page gathers them into one small map.
+- Every material already passed its colour through `comAr` in `mundo/ar.js`.
+  There the layer is added up from the point to its top along the line of sight.
+  A wall therefore comes out of the mist as it rises, and what stands behind a bank is seen through all of it.
+- Moving noise thins the layer between banks, which drift with the wind.
+- It takes the colour of the hour and shines a little when the sun stands behind it.
+  Lit windows are added over it, so their light comes through.
+
+No pass was added and no render target is switched: the mist is a few more lines in shaders that already ran, and with none in the air they are skipped.
+Pictures of plants and houses work out the height of each of their points, or a tree would fade as one flat card.
+
+**Dust** starts from what somebody does.
+`engine/poeira.js` says how dry and bare the ground is and which strokes raise dust: sawing, splitting wood, breaking stone, digging, hoeing and sweeping.
+Grass, paving, mud, the water's edge and the dew of a misty morning give none, so a village in damp country raises almost nothing.
+`cena/poeira.js` lets go a puff when a foot lands or a tool strikes.
+The puff rises, leans with the wind and settles in under three seconds, and the graphics card moves it from the moment it was raised.
+While the sun is low, a few specks hang near the camera and show only where the sun reaches them.
+They stay out when the system asks for reduced motion, and so does the dust.
+In the village builder dust comes from the same strokes and from the worn earth of the streets.
+No cart moves in this world; the ones in the villages are parked, so they raise nothing.
+
 ## Clouds
 
 `mundo/ar.js` decides where there is cloud, so the volume in the sky and the shadow on the ground are the same cloud.

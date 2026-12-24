@@ -10,7 +10,7 @@ It draws nothing and has no dependencies.
 | `criarEngine({ semente, ajustes, regras, lingua })` | A world. `ajustes` are `agua`, `serra`, `mata` and `gente` (water, mountains, forest, people), each from 0 to 1. `lingua` is `'pt'` (default) or `'en'` and changes only the words. |
 | `mundo.solo(x, z)` | Height of the ground in metres. Below 0 is sea. |
 | `mundo.ler(x, z)` | Height, water, road, lot, climate and rock at a point. |
-| `mundo.porque(x, z)` | `{ nome, onde, razoes, forma }`: what is there, in which village, why, and its outline. |
+| `mundo.porque(x, z, hora)` | `{ nome, onde, razoes, forma }`: what is there, in which village, why, and its outline. With an hour, also the mist lying there at that hour. |
 | `mundo.vilas(x, z, radius)` | Villages around a point. |
 | `mundo.planta(village)` | Its plan: `lotes` (what stands), `futuros` (houses still to be built), paths and roads. |
 | `mundo.mato.arvores(x, z, side)` | Trees and boulders of a square. |

@@ -28,7 +28,7 @@ It runs these five, which also work on their own:
 | `node ferramentas/conferir.mjs` | 306 towers: nothing floats or appears before its support, and the same seed gives the same tower. |
 | `node ferramentas/conferir-vila.mjs 32` | Village geometry from the pieces alone, without the planner's own rules. |
 | `node ferramentas/conferir-jogo.mjs 32` | Whole games played by a robot: every site reachable, nobody through walls, coins add up, a saved game comes back the same. |
-| `node ferramentas/conferir-mundo.mjs 12 500` | 12 worlds from seed 500, and five where a resident once walked on water or through a wall: rivers, bridges, roads, houses, residents over whole days and nights, and the numbers quoted in explanations. |
+| `node ferramentas/conferir-mundo.mjs 12 500` | 12 worlds from seed 500, and five where a resident once walked on water or through a wall: rivers, bridges, roads, houses, residents over whole days and nights, where and when there is mist, what gives dust, and the numbers quoted in explanations. |
 | `node ferramentas/conferir-lingua.mjs` | The engine in Portuguese and English: the same world from the same seed, and no Portuguese in the English sentences. |
 
 ## In the browser
@@ -46,7 +46,7 @@ npm run test:browser
 | `node ferramentas/testar-vila.mjs` | Uses the village page. |
 | `node ferramentas/testar-pagina.mjs` | Uses the tower page. |
 | `node ferramentas/testar-sombra.mjs` | Reads the edges of shadows on the picture, at 1, 2 and 3 points per pixel: ropes without gaps, no grain under trees, no flicker when the view moves. The world is read at dawn, at eleven and in the late afternoon. |
-| `node ferramentas/testar-materia.mjs` | Checks that contact shade darkens without touching the light of the sun. Give it an older page and it also compares how much each one sparkles as the view slides. |
+| `node ferramentas/testar-materia.mjs` | Checks that contact shade darkens without touching the light of the sun. Give it an older page and it also compares how much each one sparkles as the view slides. Then it moves the clock: clear air at midday, mist at half past six that does not hide the village, the answer that explains it, and dust that shows and settles. |
 | `node ferramentas/testar-gente.mjs` | Measures the residents where the page puts them: variety, faces, feet, hands, tools. |
 | `node ferramentas/testar-lingua.mjs` | Uses the website in English and looks for Portuguese on screen, then checks that Portuguese is there where it should be. Run `npm run build` and `npm run build:site` first. |
 

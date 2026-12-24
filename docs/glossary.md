@@ -14,6 +14,8 @@ These are the names you will meet.
 | `engine/hora.js` | hour |
 | `engine/noite.js` | night |
 | `engine/obra.js` | building work |
+| `engine/neblina.js` | mist |
+| `engine/poeira.js`, `cena/poeira.js` | dust |
 | `engine/crescer.js` | to grow |
 | `engine/andar.js` | to walk |
 | `engine/porque.js` | why |
@@ -29,6 +31,8 @@ These are the names you will meet.
 | `cena/pele.js` | skin, the relief of a material |
 | `cena/contato.js` | contact |
 | `cena/luz-que-entra.js` | light that goes in |
+| `mundo/ar.js` | air |
+| `mundo/nevoa.js` | fog, the mist of one square of land |
 | `mundo/rente.js` | close to, the shade at the foot of a house |
 
 ## Engine
@@ -86,6 +90,11 @@ These are the names you will meet.
 | `rodapé` | foot of a wall |
 | `contraluz` | light from behind |
 | `carne` | flesh, how much light goes into skin |
+| `topo`, `forca` | top and thickness of the mist |
+| `terraSeca`, `secura` | dry earth, dryness |
+| `orvalho` | dew |
+| `golpe` | stroke of a tool |
+| `tufos`, `graos` | puffs, specks |
 
 ## Verbs that start many names
 

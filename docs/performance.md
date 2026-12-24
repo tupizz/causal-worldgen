@@ -77,6 +77,8 @@ Wait for `mundo.apurando` to reach zero before counting triangles, as the shorte
 - Do not jitter shadow readings from one point of the screen to the next to save some of them. Nothing here averages frames, so ropes turn into dots, shade under trees into grain, and all of it flickers behind somebody walking. Photos made smaller hide it: judge shadows on crops at full size.
 - Write shader readings out one by one, with `textureLod`. The same readings in a loop whose length was chosen in the shader made the frame by the village a third slower.
 - Relief from a normal map needs no extra value passed from the corners of each triangle. Under this camera the change of the texture position from one point to the next is the same over a whole triangle, so the slope is turned into the view with that alone (`relevarReta`). Passing the position as well made the phone view 8 to 10% dearer.
+- The mist costs nothing while there is none. In the morning the phone view with everything of the section on matter and with mist took 107 to 108% of the version before them, and 105 to 106% without the mist. A phone reads its noise once, a larger screen twice.
+- Dust sends the card one line of numbers for each puff and is not drawn at all when nothing is in the air.
 - Shade where things meet the ground is a small map of the view, repainted when something moves. It cost a fifteenth of the least that a screen pass could.
 - The page draws fewer pixels on a slow machine, so two pages compared on a busy one may not be drawing the same picture. Hold `mundo.escala` while comparing.
 - Order the faces of buildings in the workers (`mundo/montar.js`), where it does not hold up the page.
