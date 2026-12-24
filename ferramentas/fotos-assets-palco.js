@@ -11,6 +11,9 @@ import { criarMundoDePecas } from '../cena/materia.js'
 import { iluminar, iluminarDia, SOL } from '../cena/luz.js'
 import { texturaDeRuido } from '../cena/texturas.js'
 import { criarPlantas, materiaisDePlanta } from '../cena/plantas-vivas.js'
+import { texturaDosSolos, MATERIAS, SOLO } from '../cena/solo.js'
+import { RUIDO } from '../cena/glsl.js'
+import { materialDoTerreno } from '../mundo/terreno.js'
 import { ESPECIES, modelo, espiado, folha, novoMolde } from '../gerador/flora.js'
 
 const PAPEL = '#ebe8df', TINTA = '#23261f', VERMELHO = '#c0392b', LARGURA = 1600
@@ -187,7 +190,156 @@ const VISTA_DA_PLANTA = { giro: 0.5, eleva: 0.22, folga: 1.06 }
 const linhas = (pontos, cor) => new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pontos.flat(2), 3)), new THREE.LineBasicMaterial({ color: cor }))
 const bolas = (pontos, cor, tamanho) => new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pontos.flat(), 3)), new THREE.PointsMaterial({ color: cor, size: tamanho, sizeAttenuation: false }))
 
+// --- the ground ---
+const NOMES_DOS_SOLOS = { grama: 'grass', trevo: 'clover', terra: 'earth', areia: 'sand', lama: 'mud', pedra: 'stone', folhas: 'leaves' }
+let solos = null
+const texturaDoSolo = () => (solos ??= texturaDosSolos(512))
+// One channel of one layer as a grey square: 2 is the tone, 3 the height.
+function camadaEmCinza(camada, canal, n = 512) {
+  const dados = texturaDoSolo().image.data, [c, g] = folhaEmBranco(n, n), img = g.createImageData(n, n)
+  for (let i = 0; i < n * n; i++) { const v = dados[(camada * n * n + i) * 4 + canal]; img.data.set([v, v, v, 255], i * 4) }
+  g.putImageData(img, 0, 0)
+  return c
+}
+// A flat strip of land, `L` by `D` metres, drawn by the terrain shader of the endless world. `causa(t)` says what the engine
+// would know at the fraction `t` of the way from left to right.
+function faixaDeTerra(L, D, causa) {
+  const uni = { ...uniformes(), uSolos: { value: texturaDoSolo() }, uRelevo: { value: 0 }, uClima: { value: 0 }, uAguas: { value: 0 }, uVias: { value: 0 }, uCampos: { value: 1 }, uMata: { value: 1 }, uAr: { value: new THREE.Vector4() }, uMira: { value: new THREE.Vector4() }, uClaro: { value: 0 } }
+  const geo = new THREE.PlaneGeometry(L, D, 160, 30).rotateX(-Math.PI / 2), pos = geo.getAttribute('position'), n = pos.count
+  const a = { altura: new Float32Array(n), nor: new Float32Array(n * 4), dist: new Float32Array(n * 4), clima: new Float32Array(n * 4), lavra: new Float32Array(n * 4) }
+  // Distances travel as 0..1 for -3..7 metres; 1 is far from any road, water, lot or field.
+  const perto = (m) => (m + 3) / 10
+  for (let i = 0; i < n; i++) {
+    const c = { umido: 0.5, serra: 0, geo: 0, mata: 0, altura: 4, ladeira: 0, agua: 7, ...causa(pos.getX(i) / L + 0.5) }
+    a.altura[i] = c.altura
+    a.nor.set([Math.sqrt(1 - (1 - c.ladeira) ** 2), 1 - c.ladeira, 0, 0], i * 4) // `ladeira` is 0 for flat ground
+    a.dist.set([1, perto(c.agua), 1, 1], i * 4)
+    a.clima.set([c.umido, c.serra, (c.geo + 1) / 2, c.mata], i * 4)
+    a.lavra[i * 4 + 3] = 1 // no worn path to any door
+  }
+  for (const [nome, v] of Object.entries(a)) geo.setAttribute(nome, new THREE.BufferAttribute(v, nome === 'altura' ? 1 : 4))
+  const cena = new THREE.Scene()
+  iluminarDia(cena, L)
+  const malha = new THREE.Mesh(geo, materialDoTerreno(uni))
+  malha.receiveShadow = true
+  cena.add(malha)
+  const camera = (w, h) => { const c = new THREE.OrthographicCamera(-L / 2, L / 2, (L * h) / w / 2, (-L * h) / w / 2, 0.1, 200); c.position.set(0, 100, 0); c.up.set(0, 0, -1); c.lookAt(0, 0, 0); uni.uPixel.value = L / w; return c }
+  return { cena, camera }
+}
+const rampa = (t, de, ate) => Math.min(1, Math.max(0, (t - de) / (ate - de)))
+
 window.cenas = {
+  // The seven tiles the program draws when the page opens: their tone above, their height below.
+  'ground-layers'() {
+    const nomes = Object.keys(SOLO), lado = Math.floor(LARGURA / nomes.length), [c, g] = folhaEmBranco(LARGURA, lado * 2 + 120)
+    nomes.forEach((nome, i) => {
+      g.drawImage(camadaEmCinza(SOLO[nome], 2), i * lado + 4, 4, lado - 8, lado - 8)
+      g.drawImage(camadaEmCinza(SOLO[nome], 3), i * lado + 4, lado + 48, lado - 8, lado - 8)
+      escrever(g, NOMES_DOS_SOLOS[nome], i * lado + lado / 2, lado + 30, { corpo: 28, centro: true })
+    })
+    escrever(g, 'above: the tone of each tile.  below: its height, white is high', LARGURA / 2, lado * 2 + 100, { corpo: 28, centro: true })
+    return { foto: c.toDataURL('image/png') }
+  },
+
+  // Stone over earth, fading like paint and then by height, with the sum the terrain shader does.
+  'ground-meeting'() {
+    const dados = texturaDoSolo().image.data, n = 512, w = 1600, h = 220, [c, g] = folhaEmBranco(w, h * 2 + 110)
+    const ler = (camada, x, y) => { const o = (camada * n * n + (y % n) * n + (x % n)) * 4; return [dados[o + 2] / 255, dados[o + 3] / 255] }
+    const TERRA = [150, 108, 66], PEDRA = [186, 180, 166]
+    for (const [linha, porAltura, rotulo] of [[0, false, 'faded like paint: two ghosts on top of each other'], [1, true, 'met by height: the stones stick out and the earth fills between them']]) {
+      const img = g.createImageData(w, h)
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const t = rampa(x / w, 0.15, 0.85), [tomA, altA] = ler(SOLO.terra, x, y), [tomB, altB] = ler(SOLO.pedra, x, y)
+        let a = 1 - t, b = t
+        if (porAltura) { const pa = 1 - t + (altA - 0.5) * 0.5, pb = t + (altB - 0.5) * 0.5, m = Math.max(pa, pb) - 0.25; a = Math.max(pa - m, 0); b = Math.max(pb - m, 0); const s = a + b; a /= s; b /= s }
+        img.data.set([0, 1, 2].map((k) => TERRA[k] * (0.5 + 1.05 * tomA) * a + PEDRA[k] * (0.58 + 0.8 * tomB) * b).concat(255), (y * w + x) * 4)
+      }
+      g.putImageData(img, 0, linha * (h + 55))
+      escrever(g, rotulo, w / 2, linha * (h + 55) + h + 38, { corpo: 28, centro: true })
+    }
+    return { foto: c.toDataURL('image/png') }
+  },
+
+  // One tile laid over 14 metres, as it is and then read the way the shader reads it.
+  'ground-repeat'() {
+    const uni = uniformes(), L = 14, D = 3.2, w = LARGURA, h = Math.round((w * D) / L), [c, g] = folhaEmBranco(w, h * 2 + 110)
+    const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1)
+    for (const [linha, variado, rotulo] of [[0, false, 'one tile of fallen leaves repeated: the eye finds the grid'], [1, true, 'shifted copies picked by slow noise, the higher grain first']]) {
+      const mat = new THREE.ShaderMaterial({
+        uniforms: { uRuido: uni.uRuido, uSolos: { value: texturaDoSolo() } },
+        vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+        fragmentShader: RUIDO + MATERIAS + `varying vec2 vUv; void main() {
+          vec2 p = vUv * vec2(${L.toFixed(1)}, ${D.toFixed(1)}), dx = dFdx(p), dy = dFdy(p); float s = 1.0 / METROS[${SOLO.folhas}];
+          vec4 t = ${variado ? `materia(${SOLO.folhas}, p, dx, dy, ru(vec3(p * 0.23, 3.0)))` : `textureGrad(uSolos, vec3(p * s, ${SOLO.folhas}.0), dx * s, dy * s)`};
+          gl_FragColor = vec4(vec3(0.62, 0.48, 0.24) * (0.25 + 1.25 * t.b) * (0.6 + 0.6 * t.a), 1.0); }`,
+      })
+      const cena = new THREE.Scene()
+      cena.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat))
+      desenhar(g, cena, cam, 0, linha * (h + 55), w, h)
+      escrever(g, rotulo, w / 2, linha * (h + 55) + h + 38, { corpo: 28, centro: true })
+    }
+    return { foto: c.toDataURL('image/png') }
+  },
+
+  // The terrain shader of the endless world, with one cause changing from left to right.
+  'ground-causes'() {
+    const L = 16, D = 2.6
+    return cartaz([
+      ['dry to wet: earth, grass, clover', (t) => ({ umido: rampa(t, 0.05, 0.95) })],
+      ['down to the shore: grass, then sand under and by the water', (t) => ({ altura: 2.4 - 2.8 * t, agua: 3 - 4 * t })],
+      ['open ground into woodland: shade, broad low leaves, litter', (t) => ({ mata: rampa(t, 0.15, 0.85), umido: 0.55 })],
+      ['a slope getting steeper in the mountains: stone breaks through', (t) => ({ serra: 0.45, ladeira: 0.27 * rampa(t, 0.1, 0.9) })],
+    ].map(([rotulo, causa]) => ({ rotulo, ...faixaDeTerra(L, D, causa) })), { colunas: 1, alto: Math.round((LARGURA * D) / L), rotulo: 28 })
+  },
+
+  // Close views of real houses: every surface is a formula in `cena/materia.js`.
+  surfaces() {
+    const vista = (nome, rotulo, semente, centro, lado, opcoes = {}) => {
+      const pecas = casaDe(nome, semente), m = vestir(pecas)
+      m.tudo()
+      const pontos = [-1, 1].flatMap((i) => [-1, 1].map((j) => [centro[0] + (i * lado) / 2, centro[1] + (j * lado) / 2, centro[2]]))
+      return { rotulo, cena: m.cena, camera: (w, h) => m.olhar(pontos, w, h, { giro: 0.3, eleva: 0.22, folga: 1, chao: null, ...opcoes }) }
+    }
+    return cartaz([
+      vista('padeiro', 'stone: joints, chisel marks, damp', 12, [-1.7, 0.8, 1.8], 1.5),
+      vista('padeiro', 'plaster, brick behind it, timber', 12, [-1.5, 3.1, 2], 1.5),
+      vista('padeiro', 'clay tiles: each one its own shade', 12, [-1.4, 4.9, 1.2], 1.5, { eleva: 0.6 }),
+      vista('ferreiro', 'slate', 31, [-1.4, 4.9, 1.2], 1.5, { eleva: 0.6 }),
+      vista('lavrador', 'thatch', 58, [-1.4, 4.9, 1.2], 1.5, { eleva: 0.6 }),
+      vista('padeiro', 'leaded glass, shutters, nails', 12, [-1.95, 1.35, 1.8], 0.9, { giro: 0.12, eleva: 0.15 }),
+    ], { colunas: 3, alto: 440, rotulo: 28 })
+  },
+
+  // The same house without and with the coarse map of what is built, which darkens whatever is closed in.
+  'contact-shade'() {
+    const pecas = casaDe('padeiro'), vista = { giro: 0.62, eleva: 0.3 }
+    const painel = (rotulo, com) => {
+      const m = vestir(pecas)
+      pecas.forEach((_, i) => m.mundo.nascer(i, -10))
+      if (com) m.mundo.ocupa.enviar(1, true)
+      const perto = [[-2.8, 0, 2.2], [1, 0, 2.2], [-2.8, 3.6, 2.2], [1, 3.6, 2.2]]
+      return { rotulo, cena: m.cena, camera: (w, h) => m.olhar(perto, w, h, { ...vista, folga: 1, chao: null }) }
+    }
+    const paineis = [painel('sun and sky only', false), painel('with contact shade', true)]
+    const w = Math.floor(LARGURA / 3), h = 560, [c, g] = folhaEmBranco(LARGURA, h + 60)
+    const vistas = paineis.map((p, i) => {
+      const [parte, pg] = folhaEmBranco(w, h)
+      desenhar(pg, p.cena, p.camera(w, h), 0, 0, w, h)
+      g.drawImage(parte, i * w, 0)
+      escrever(g, p.rotulo, i * w + w / 2, h + 40, { corpo: 28, centro: true })
+      return pg.getImageData(0, 0, w, h).data
+    })
+    // The third view is the other two subtracted, made stronger: all that the map changes.
+    const diferenca = g.createImageData(w, h)
+    for (let i = 0; i < w * h * 4; i += 4) {
+      const d = vistas[0][i] + vistas[0][i + 1] + vistas[0][i + 2] - vistas[1][i] - vistas[1][i + 1] - vistas[1][i + 2], v = Math.max(0, 250 - d * 2.5)
+      diferenca.data.set([v, v, v, 255], i)
+    }
+    g.putImageData(diferenca, 2 * w, 0)
+    escrever(g, 'what the map darkens', 2 * w + w / 2, h + 40, { corpo: 28, centro: true })
+    return { foto: c.toDataURL('image/png') }
+  },
+
   // The oak of the village, stopped along the way: the points, the skeleton, the wood, the leaves.
   'tree-steps'() {
     modelo('carvalho', 0)
