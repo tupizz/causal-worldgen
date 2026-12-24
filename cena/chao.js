@@ -115,11 +115,14 @@ export function criarChao(uni, { leve = false } = {}) {
 
   let mudou = false, antes = -9
   const pintar = (x, z, r, canal, forca, mole = 0.6) => {
-    const u = (x / LADO + 0.5) * N, v = (z / LADO + 0.5) * N, k = (r / LADO) * N
+    const u = (x / LADO + 0.5) * N, v = (z / LADO + 0.5) * N, k = (r / LADO) * N, teto = Math.round(255 * forca)
     for (let j = Math.max(0, Math.floor(v - k)); j <= Math.min(N - 1, v + k); j++) for (let i = Math.max(0, Math.floor(u - k)); i <= Math.min(N - 1, u + k); i++) {
-      const d = Math.hypot(i + 0.5 - u, j + 0.5 - v) / k
+      // Cells already as strong as this brush can make them are left at once: trodden ground is painted over and over.
+      const o = (i + j * N) * 4 + canal
+      if (terra[o] >= teto) continue
+      const a = i + 0.5 - u, b = j + 0.5 - v, d = Math.sqrt(a * a + b * b) / k
       if (d >= 1) continue
-      const o = (i + j * N) * 4 + canal, n = Math.round(255 * forca * Math.min(1, (1 - d) / mole))
+      const n = Math.round(255 * forca * Math.min(1, (1 - d) / mole))
       if (n > terra[o]) { terra[o] = n; mudou = true }
     }
   }
