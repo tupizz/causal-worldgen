@@ -1,5 +1,5 @@
 // The people, measured where the page puts them. The scenarios and limits come from FALHAS-GENTE.md.
-//   node ferramentas/testar-gente.mjs [variedade] [caras] [piso] [olhar] [pano] [andar] [gestos] [ladeira]
+//   node ferramentas/testar-gente.mjs [variedade] [caras] [piso] [olhar] [obra] [pano] [andar] [gestos] [ladeira]
 // Writes fotos/testar-gente.json with the commit, every scenario, what was expected and what came out.
 import { writeFileSync, mkdirSync } from 'node:fs'
 import { execSync } from 'node:child_process'
@@ -7,6 +7,8 @@ import { criarEngine } from '../engine/engine.js'
 import { vidaDaVila } from '../engine/crescer.js'
 import { criarMoradores } from '../mundo/moradores.js'
 import { abrirPalco, PRONTOS } from './palco.mjs'
+import { medidas, ESCALA } from '../jogo/gente/corpo.js'
+import { novoEstado, animar, sondar } from '../jogo/gente/animar.js'
 import { raiz, abrir } from './navegador.mjs'
 
 const linhas = []
@@ -122,6 +124,37 @@ if (quer('piso')) {
 }
 
 // Who talks looks at whoever they talk to, and the page's own people are told who that is.
+if (quer('obra')) {
+  // Every builder at work on the first house of three villages, four seconds of the gesture each. No page: world, residents and bodies only.
+  const moradores = criarMoradores(), por = {}
+  for (let semente = 1, vilas = 0; vilas < 3; semente++) {
+    const m = criarEngine({ semente })
+    let v = null
+    for (let i = 0; i < 5 && !v; i++) for (let j = 0; j < 5 && !v; j++) v = m.povo.sitios.em(i, j)
+    if (!v) continue
+    const r = vidaDaVila(m, v)
+    if (!r.obras.length) continue
+    moradores.limpar(); moradores.receber(vilas++, r)
+    for (let t = 0, n = 0; t < r.obras[0].t1 && n < 150; t += 1.3) for (const b of moradores.andar(t, 0.1, { naTela: () => true, centro: { x: v.x, z: v.z }, max: 200 })) {
+      if (b.obra == null || !b.alvo || b.andando || !['cavar', 'assentar', 'martelar', 'pintar'].includes(b.gesto) || n >= 150) continue
+      n++
+      const e = novoEstado(b.roupa, medidas(b.roupa)), parado = { ...b }
+      e.k = ESCALA * b.roupa.alto
+      let perto = Infinity
+      for (let f = 0; f < 240; f++) {
+        animar(e, parado, 10 + f / 60, () => b.y, false)
+        const s = sondar(e)
+        if (f >= 60 && s.ferramenta?.contato) perto = Math.min(perto, Math.hypot(...s.ferramenta.ponta.map((q, k) => q - b.alvo[k])))
+      }
+      ;(por[b.gesto] ??= []).push(perto)
+    }
+  }
+  for (const g of ['cavar', 'assentar', 'martelar', 'pintar']) {
+    const l = (por[g] ?? []).sort((a, b) => a - b), meio = l[l.length >> 1] ?? Infinity
+    conferir(`obra, ${g}: ferramenta até a peça no golpe (mediana dos trabalhos)`, 'até 6 cm', `${cm(meio)}; ${l.filter((d) => d <= 0.08).length} de ${l.length} trabalhos chegam a 8 cm ou menos`, meio <= 0.06)
+  }
+}
+
 if (quer('olhar')) {
   const moradores = criarMoradores()
   let conversas = 0, semPar = 0, ladeiras = 0, vilas = 0
