@@ -9,7 +9,7 @@ import { vidaDaVila, estadoDe } from '../engine/crescer.js'
 import { planoDeObra, ETAPAS } from '../engine/obra.js'
 import { construir } from '../engine/construir.js'
 import { paraDentro } from '../engine/povo.js'
-import { DIA } from '../engine/gente.js'
+import { DIA, horaDe, segundoDe } from '../engine/hora.js'
 import { limites } from '../gerador/base.js'
 
 const VILA = 230, longe = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
@@ -150,6 +150,8 @@ function conferirVida(m, v, exigir, conta, pontes) {
     exigir(!salto, 'ninguém salta de um lugar a outro', `${quem(p)}: ${salto} saltos ${onde}`)
   }
 
+  conferirNoite(r, lotes, futuros, exigir, quem)
+
   for (const [k, o] of r.obras.entries()) {
     const t = futuros[k], pecas = construir(t, m), plano = planoDeObra(t, pecas), de = `${v.nome} casa ${k}`
     const ordem = o.etapas.map((e) => ETAPAS.findIndex((x) => x[0] === e.id))
@@ -200,6 +202,52 @@ function conferirVida(m, v, exigir, conta, pontes) {
 
   return r
 }
+// One day for all: at night most are asleep at home, and whoever is not can say why. Looked at from the moment the page first opens
+// to the end of the first whole day after the last house is finished, a few seconds apart.
+const ABRE = segundoDe(11)
+const MOTIVOS = { forno: ['padeiro'], taberna: ['taberneiro'], pesca: ['pescador'], ronda: null } // who may give each reason; anybody may take the round
+function conferirNoite(r, lotes, futuros, exigir, quem) {
+  const PASSO = 3, ate = (Math.ceil(r.fim / DIA) + 1) * DIA, casas = new Map([...lotes, ...futuros].map((t) => [t.id, t])), v = r.v
+  const lista = r.gente.map((p) => ({ p, dorme: 0, saiu: null, voltou: null, dia: new Set(), noite: [], escuro: '', porta: '', antes: undefined }))
+  let pior = 0, quando = '', demais = 0, vazia = 0, madrugadas = 0
+  for (let t = ABRE; t < ate; t += PASSO) {
+    const h = horaDe(t), funda = h >= 23.5 || h < 2.8, noite = h >= 21.8 || h < 4
+    let fora = 0, todos = 0
+    for (const q of lista) {
+      const e = estadoDe(q.p, t); if (!e) continue
+      todos++
+      const rua = !e.s.some
+      if (rua) {
+        fora++
+        if (noite) { q.noite.push([h, e.s]); if (e.s.anda && !e.s.luz) q.escuro = `${h.toFixed(1)}h ${e.s.f}` } else if (h > 7 && h < 19) q.dia.add(e.s.f)
+        // Whoever was indoors comes out of the door of their own house.
+        const casa = casas.get(q.p.casa)
+        if (q.antes === false && casa && Math.hypot(v.x + e.x - casa.x, v.z + e.z - casa.z) > Math.hypot(casa.L, casa.D) / 2 + 1.6 + PASSO * 3) q.porta = `t=${t.toFixed(0)} ${e.s.f}`
+      }
+      q.antes = rua
+      // The last whole day: how long each one sleeps, and when they first go out and last come home.
+      if (t >= ate - DIA) { if (e.s.dorme && !rua) q.dorme += PASSO; if (rua && h > 4.25 && h < 21) { q.saiu ??= t; q.voltou = t } }
+    }
+    if (!funda) continue
+    madrugadas++
+    if (fora / todos > pior) { pior = fora / todos; quando = `${fora} de ${todos} fora às ${h.toFixed(1)}h` }
+    if (fora > Math.max(2, todos * 0.25)) demais++
+  }
+  exigir(!demais, 'de madrugada quase todos estão em casa', `${v.nome}: ${quando}, em ${demais} de ${madrugadas} momentos`)
+  for (const q of lista) {
+    const sem = q.noite.find(([, s]) => !(s.motivo in MOTIVOS) || (MOTIVOS[s.motivo] && !MOTIVOS[s.motivo].includes(q.p.papel)) || !s.f || q.dia.has(s.f))
+    exigir(!sem, 'quem está fora à noite tem um motivo da noite', `${quem(q.p)}: ${sem?.[0].toFixed(1)}h ${sem?.[1].f}`)
+    exigir(!q.escuro, 'quem anda no escuro leva uma luz', `${quem(q.p)}: ${q.escuro}`)
+    exigir(!q.porta, 'quem estava em casa sai pela porta de casa', `${quem(q.p)}: ${q.porta}`)
+    exigir(q.dorme >= 75, 'todo mundo dorme', `${quem(q.p)}: ${q.dorme} s de ${DIA}`)
+  }
+  // Out in the morning and home in the evening, but not all at the same moment.
+  const ativos = lista.filter((q) => q.saiu !== null)
+  for (const [nome, k] of [['saem', 'saiu'], ['voltam', 'voltou']]) { const l = ativos.map((q) => q[k]).sort((a, b) => a - b), juntos = Math.max(0, ...l.map((a) => l.filter((b) => b >= a && b < a + 8).length)); if (l.length >= 6) exigir(juntos <= l.length * 0.45, `de manhã saem e de tarde voltam aos poucos`, `${v.nome}: ${juntos} de ${l.length} ${nome} nos mesmos 8 s`) }
+  const cedo = ativos.filter((q) => horaDe(q.saiu) < 11).length
+  exigir(cedo >= ativos.length * 0.8, 'de manhã quase todos já saíram', `${v.nome}: ${cedo} de ${ativos.length} antes das 11h`)
+}
+
 // A village with no lot to spare: nobody builds, everybody still has a day.
 function semLote(semente, v, exigir) {
   const m = criarEngine({ semente, regras: REGRAS.map((q) => (q.nome === 'casa' ? { ...q, destinar: undefined } : q)) }), w = m.povo.sitios.em(v.i, v.j), r = vidaDaVila(m, w)
