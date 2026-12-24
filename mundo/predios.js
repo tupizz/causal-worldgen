@@ -2,6 +2,7 @@
 import * as THREE from 'three'
 import { MATERIA } from '../cena/materia.js'
 import { RUIDO } from '../cena/glsl.js'
+import { EM_VOLTA } from '../cena/dia.js'
 import { ESC, ESC_FIO, PASSO, JANELA, volta, onde } from './montar.js'
 import { AR } from './ar.js'
 
@@ -31,7 +32,7 @@ export function materiaisDePredio(uni) {
       s.vertexShader = 'attribute vec4 cor, dentro, meia; attribute float aberto; varying float vAberto; varying vec3 vN; varying vec3 vCor, vFio, vRep, vMundo, vQ; varying float vMat, vMusgo; varying vec3 vNoMundo; flat varying vec3 vMeia; flat varying vec2 vSorte;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvNoMundo = (modelMatrix * vec4(transformed, 1.0)).xyz;').replace('#include <color_vertex>', `
         float etiqueta = floor(cor.a * 255.0 + 0.5); vMat = mod(etiqueta, 16.0); vMusgo = floor(etiqueta / 16.0) / 15.0; vAberto = aberto; vN = normal;
         vQ = dentro.xyz; vMeia = meia.xyz * 1.275; vSorte = vec2(dentro.w * 0.5 + 0.5, meia.w); vCor = pow(cor.rgb, vec3(2.2)); vFio = fio.xyz * ${(32767 / ESC_FIO).toFixed(5)}; vRep = position ${esboco ? '' : `/ ${ESC.toFixed(1)}`}; vMundo = ${esboco ? 'vec3(vRep.x, 3.0, vRep.z)' : 'vRep'};`)
-      s.fragmentShader = 'varying float vAberto; varying vec3 vN, vNoMundo;\n' + RUIDO + AR + MATERIA + s.fragmentShader
+      s.fragmentShader = 'varying float vAberto; varying vec3 vN, vNoMundo;\n' + RUIDO + AR + EM_VOLTA + MATERIA + s.fragmentShader
         .replace('#include <color_fragment>', '')
         .replace('#include <normal_fragment_maps>', `
           float alt, brilho, verniz; diffuseColor.rgb = materia(normalize(vN), alt, brilho, verniz);${esboco ? ' diffuseColor.rgb *= vMat > 1.5 && vMat < 4.5 ? vec3(0.62, 0.52, 0.50) : vec3(0.82);' : ''} // a flat roof is brighter than one of tiles, each with its own shade
@@ -39,7 +40,7 @@ export function materiaisDePredio(uni) {
             vec3 g = sign(det) * (dFdx(alt) * r1 + dFdy(alt) * r2); normal = normalize(abs(det) * normal + g * 0.8); }`)
         .replace('#include <emissivemap_fragment>', '')
         .replace('#include <aomap_fragment>', `
-          reflectedLight.indirectDiffuse *= vAberto * mix(0.8, 1.0, smoothstep(0.0, 0.7, vMundo.y)); reflectedLight.directDiffuse *= mix(1.0, vAberto, 0.3) * nuvem(vNoMundo.xz);
+          reflectedLight.indirectDiffuse *= emVolta(vAberto, vMundo.y); reflectedLight.directDiffuse *= mix(1.0, vAberto, 0.3) * nuvem(vNoMundo.xz);
           totalEmissiveRadiance += diffuseColor.rgb * brilho;
           if (verniz > 0.0) { vec3 meioDia = normalize((viewMatrix * vec4(uSol, 0.0)).xyz + vec3(0.0, 0.0, 1.0)); float claro = dot(reflectedLight.directDiffuse, vec3(0.33)) / max(0.02, dot(diffuseColor.rgb, vec3(0.33))); totalEmissiveRadiance += vec3(1.0, 0.95, 0.86) * claro * verniz * pow(max(dot(normal, meioDia), 0.0), 26.0) * 0.55; }`)
         .replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.rgb = comAr(gl_FragColor.rgb, vNoMundo);')

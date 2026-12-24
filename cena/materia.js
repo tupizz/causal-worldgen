@@ -4,6 +4,7 @@ import { pintar } from '../gerador/materiais.js'
 import { criarPlantas, materiaisDePlanta } from './plantas-vivas.js'
 import { ESPECIES } from '../gerador/flora.js'
 import { RUIDO, OCUPA } from './glsl.js'
+import { EM_VOLTA } from './dia.js'
 import { gravar, espalhar } from './gravar.js'
 import { criarMalhaEmPe } from './empe.js'
 
@@ -70,7 +71,7 @@ export const MATERIA = /* glsl */ `
       // Soot and rain gather at the lower lip and in the valleys between the tiles.
       c *= 1.0 - 0.30 * smoothstep(0.55, 1.0, abs(vQ.y) * step(vMeia.y, 0.2)) * (0.6 + 0.6 * a);
       float beico = 1.0 - smoothstep(0.004, 0.02, quina + (a - 0.5) * 0.02); c = mix(c, c * 1.22 + 0.012, beico * 0.5 * nit(18.0));
-      float liquen = smoothstep(0.62, 0.78, ru(vRep * 3.6 + 3.0) * 0.62 + fino(vRep * 17.0, 17.0) * 0.40) * vMusgo; c = mix(c, vec3(0.52, 0.49, 0.33), liquen * 0.55); alt = a * 0.006 + b * 0.002 + liquen * 0.004;
+      float liquen = smoothstep(0.62, 0.78, ru(vRep * 3.6 + 3.0) * 0.62 + fino(vRep * 17.0, 17.0) * 0.40) * vMusgo; c = mix(c, vec3(0.52, 0.49, 0.33), liquen * 0.55); alt = a * 0.006 + b * 0.002 + liquen * 0.004; verniz = 0.13 * (1.0 - liquen);
     } else if (m == 4) {
       float a = fino(vec3(vFio.x * 3.0, vFio.y * 42.0, vFio.z * 42.0), 38.0), b = fino(vec3(vFio.x * 7.0, vFio.y * 95.0, vFio.z * 95.0), 90.0);
       c *= (0.52 + 0.62 * a + 0.34 * b) * (0.80 + 0.36 * r1); c = mix(c, vec3(dot(c, vec3(0.34, 0.5, 0.16))) * vec3(1.02, 0.98, 0.88), 0.25 + 0.5 * grande * r2);
@@ -125,7 +126,7 @@ export const MATERIA = /* glsl */ `
     // Damp foot of the walls, then moss: it likes shade, flat tops and wet ground.
     if (m <= 6 || m == 10 || m == 13) {
       float molhado = clamp(exp(-chao * 2.3) * (0.55 + 0.8 * ru(vRep * 1.9 + 2.0)), 0.0, 1.0);
-      if (m != 1) c *= mix(vec3(1.0), vec3(0.62, 0.61, 0.56), molhado * 0.75);
+      if (m != 1) c *= mix(vec3(1.0), vec3(0.62, 0.61, 0.56), molhado * 0.75); verniz = max(verniz, molhado * pedra * 0.22);
       float musgo = vMusgo * smoothstep(0.62, 0.9, ru(vRep * 1.5 + 11.0) * 0.55 + ru(vRep * 7.0) * 0.28 + max(N.y, 0.0) * 0.26 + molhado * 0.3 - max(dot(N, uSol), 0.0) * 0.1);
       musgo *= m == 5 || m == 6 ? 0.35 : m == 4 ? 0.5 : 1.0;
       c = mix(c, vec3(0.235, 0.29, 0.10) * (0.7 + 0.8 * fino(vRep * 26.0, 26.0)), musgo * 0.8); alt += musgo * 0.012;
@@ -145,7 +146,7 @@ function materiais(uni) {
     s.vertexShader = 'attribute vec4 cor; attribute vec3 fio; attribute vec4 dentro, meia; varying vec3 vCor, vFio, vRep, vMundo, vQ; varying float vMat, vMusgo; flat varying vec3 vMeia; flat varying vec2 vSorte;\n' + s.vertexShader.replace('#include <color_vertex>', `
       float etiqueta = floor(cor.a * 255.0 + 0.5); vMat = mod(etiqueta, 16.0); vMusgo = floor(etiqueta / 16.0) / 15.0;
       vQ = dentro.xyz; vMeia = meia.xyz * 1.275; vSorte = vec2(dentro.w * 0.5 + 0.5, meia.w); vCor = pow(cor.rgb, vec3(2.2)); vFio = fio; vRep = position; vMundo = (modelMatrix * vec4(nascer(position), 1.0)).xyz;`)
-    s.fragmentShader = RUIDO + OCUPA + MATERIA + s.fragmentShader
+    s.fragmentShader = RUIDO + OCUPA + EM_VOLTA + MATERIA + s.fragmentShader
       .replace('#include <color_fragment>', '')
       .replace('#include <normal_fragment_maps>', `
         vec3 nMundo = inverseTransformDirection(normal, viewMatrix); float alt, brilho, verniz;
@@ -154,7 +155,7 @@ function materiais(uni) {
           vec3 g = sign(det) * (dFdx(alt) * r1 + dFdy(alt) * r2); normal = normalize(abs(det) * normal + g * 0.8); }`)
       .replace('#include <emissivemap_fragment>', '')
       .replace('#include <aomap_fragment>', `
-        float ab = aberto(vMundo, nMundo); reflectedLight.indirectDiffuse *= ab * mix(0.8, 1.0, smoothstep(0.0, 0.7, vMundo.y)); reflectedLight.directDiffuse *= mix(1.0, ab, 0.3);
+        float ab = aberto(vMundo, nMundo); reflectedLight.indirectDiffuse *= emVolta(ab, vMundo.y); reflectedLight.directDiffuse *= mix(1.0, ab, 0.3);
         totalEmissiveRadiance += diffuseColor.rgb * brilho;
         if (verniz > 0.0) { vec3 meioDia = normalize((viewMatrix * vec4(uSol, 0.0)).xyz + vec3(0.0, 0.0, 1.0)); float claro = dot(reflectedLight.directDiffuse, vec3(0.33)) / max(0.02, dot(diffuseColor.rgb, vec3(0.33))); totalEmissiveRadiance += vec3(1.0, 0.95, 0.86) * claro * verniz * pow(max(dot(normal, meioDia), 0.0), 26.0) * 0.55 * (1.0 - uCinza); }`)
   }
