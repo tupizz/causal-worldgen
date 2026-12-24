@@ -27,11 +27,19 @@ export async function testarToque(navegador, conferir, limpos) {
       async arrasta(id, x, y, n = 6) { const [a, b] = dedos.get(id); for (let i = 1; i <= n; i++) await this.mexe(id, a + ((x - a) * i) / n, b + ((y - b) * i) / n) },
       solta: (id) => { const de = dedos.get(id); dedos.delete(id); return manda('touchEnd', [[id, de]]) },
       cancela: async () => { if (!dedos.size) return; dedos.clear(); await manda('touchCancel', []) },
-      async toca(x, y, id = 9) { await this.baixo(id, x, y); await this.solta(id) },
+      // A tap lasts what a finger takes, not what the page takes to draw: waiting for frames held it for seconds on a busy machine.
+      async toca(x, y, { id = 9, treme = [0, 0] } = {}) {
+        const envia = (type, q) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: q }), idas = [envia('touchStart', [...dedos, [id, [x, y]]].map(([id, [x, y]]) => ({ id, x, y })))]
+        await espera(45)
+        if (treme[0] || treme[1]) idas.push(envia('touchMove', [...dedos, [id, [x + treme[0], y + treme[1]]]].map(([id, [x, y]]) => ({ id, x, y }))))
+        await espera(45)
+        idas.push(envia('touchEnd', [{ id, x: x + treme[0], y: y + treme[1] }])); await Promise.all(idas); await quadros(p, 2)
+      },
     }
     await quadros(p, 3)
     return p
   }
+  const espera = (ms) => new Promise((ok) => setTimeout(ok, ms))
   const quadros = (p, n) => p.evaluate((n) => new Promise((ok) => { const f = () => (n-- ? requestAnimationFrame(f) : ok()); f() }), n)
   // Waits for game time, not wall time: a loaded machine draws fewer frames.
   const passar = (p, seg) => p.evaluate(() => jogo.tempo.value).then((t) => p.waitForFunction((t) => jogo.tempo.value >= t, t + seg, { timeout: 90000 }))
@@ -146,7 +154,7 @@ export async function testarToque(navegador, conferir, limpos) {
       }
     })
     conferir(`${nome} há chão livre para tocar`, true, !!chao)
-    await p.toque.baixo(1, chao.tx, chao.ty); await p.toque.mexe(1, chao.tx + 4, chao.ty + 3); await p.toque.solta(1); await passar(p, 2.5)
+    await p.toque.toca(chao.tx, chao.ty, { treme: [4, 3] }); await passar(p, 2.5)
     b = await ler(p)
     conferir(`${nome} toque trêmulo num lugar anda até lá`, '< 0.8 do lugar', dist(b, chao).toFixed(1), dist(b, chao) < 0.8)
 
