@@ -15,6 +15,7 @@ import { soltar } from './soltar.js'
 import { criarEngine } from '../engine/engine.js'
 import { criarBonecos, vestir } from '../jogo/bonecos.js'
 import { criarMoradores, criarRelogio } from './moradores.js'
+import { LINGUA, diz } from '../cena/idioma.js'
 import { criarCanteiros, comNevoa } from './canteiros.js'
 import { estadoDe } from '../engine/crescer.js'
 import { criarFumaca } from '../cena/fumaca.js'
@@ -54,7 +55,7 @@ for (const m of new Set(bonecos.grupo.children.map((o) => o.material))) comNevoa
 // --- which world ---
 const numero = (v) => (Number.isFinite(+v) && v !== null && v !== '' ? Math.abs(Math.floor(+v)) % 100000 : null)
 const inicio = new URLSearchParams(location.hash.slice(1)), DIAIS = ['agua', 'serra', 'mata', 'gente']
-const mundo = { semente: numero(inicio.get('m')) ?? numero(url.get('m')) ?? 1, ajustes: Object.fromEntries(DIAIS.map((k) => [k, limitar(+(inicio.get(k) ?? url.get(k) ?? 50) || 0, 0, 100) / 100])) }
+const mundo = { lingua: LINGUA, semente: numero(inicio.get('m')) ?? numero(url.get('m')) ?? 1, ajustes: Object.fromEntries(DIAIS.map((k) => [k, limitar(+(inicio.get(k) ?? url.get(k) ?? 50) || 0, 0, 100) / 100])) }
 const relogio = criarRelogio(mundo)
 let sombraViva = false, semSombraHa = 0
 let versao = 0, bruto = null // `bruto` only knows the big shapes; good enough to guess which squares are in sight
@@ -269,17 +270,17 @@ const sobreAlguem = (b) => ({ nome: b.cargo ? `${b.cargo}` : b.nome, onde: b.vil
 // Where a building site stands: its stage, what is left, who is on it and what lies in the heaps.
 function sobreAObra(chave) {
   const s = canteiros.sitios.get(chave), o = s.obra, l = o.lote, t = relogio.agora, k = canteiros.etapaEm(o, t), [id] = chave.split('/'), r = moradores.vilas.get(id), razoes = []
-  if (t >= o.t1) razoes.push('Obra terminada: já tem morador.', ...l.porque)
+  if (t >= o.t1) razoes.push(diz('Obra terminada: já tem morador.', 'The work is done: somebody lives here now.'), ...l.porque)
   else {
-    razoes.push(`Agora: ${o.etapas[k].nome.toLowerCase()} (etapa ${k + 1} de ${o.etapas.length}).`)
-    if (k + 1 < o.etapas.length) razoes.push(`Falta: ${o.etapas.slice(k + 1).map((e) => e.nome.toLowerCase()).join('; ')}.`)
+    razoes.push(diz(`Agora: ${o.etapas[k].nome.toLowerCase()} (etapa ${k + 1} de ${o.etapas.length}).`, `Now: ${o.etapas[k].nome.toLowerCase()} (stage ${k + 1} of ${o.etapas.length}).`))
+    if (k + 1 < o.etapas.length) razoes.push(diz('Falta: ', 'Still to come: ') + `${o.etapas.slice(k + 1).map((e) => e.nome.toLowerCase()).join('; ')}.`)
     const quem = r.gente.filter((p) => p.obra && estadoDe(p, t)?.s.obra === o.k).map((p) => p.cargo.toLowerCase())
-    if (quem.length) razoes.push(`Trabalham aqui: ${quem.join(', ')}.`)
+    if (quem.length) razoes.push(diz('Trabalham aqui: ', 'Working here: ') + `${quem.join(', ')}.`)
     const tem = s.montes.filter((m) => m.tem > 0).map((m) => `${m.nome.toLowerCase()} ${m.tem}`)
-    razoes.push(tem.length ? `No canteiro: ${tem.join(', ')}.` : 'Sem material no canteiro agora.')
+    razoes.push(tem.length ? diz('No canteiro: ', 'On the site: ') + `${tem.join(', ')}.` : diz('Sem material no canteiro agora.', 'No material on the site right now.'))
   }
   const c = Math.cos(l.giro), q = Math.sin(l.giro), volta = [[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, -1]].flatMap(([a, b]) => { const u = a * (l.L / 2 + 0.3), w = b * (l.D / 2 + 0.3); return [l.x + u * c + w * q, l.y + 0.08, l.z - u * q + w * c] })
-  return { nome: t >= o.t1 ? l.nome : `Obra: ${l.nome.toLowerCase()}`, onde: r.v.nome, razoes, ponto: [l.x, l.y, l.z], volta: Float32Array.from(volta) }
+  return { nome: t >= o.t1 ? l.nome : diz('Obra: ', 'Building site: ') + l.nome.toLowerCase(), onde: r.v.nome, razoes, ponto: [l.x, l.y, l.z], volta: Float32Array.from(volta) }
 }
 let resposta = null
 function responder(r) {

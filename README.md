@@ -13,7 +13,8 @@ A from-scratch procedural world where every river, road, house and person is the
 | [Village][village] | A whole village assembling itself from thousands of pieces and plants. |
 | [Plant bench][plants] | Each of the 29 plant species up close. |
 
-For now the pages and the engine's explanations are in Portuguese.
+The pages and the engine's explanations speak English and Portuguese.
+The website opens in English and `?lang=pt` gives Portuguese; the built files open in Portuguese and `?lang=en` gives English.
 
 ## The idea
 
@@ -37,14 +38,15 @@ Rain runs down the relief and makes rivers, villages look for water and flat gro
 
 ```js
 import { criarEngine } from './engine/engine.js'
-const mundo = criarEngine({ semente: 7 })
+const mundo = criarEngine({ semente: 7, lingua: 'en' })
 mundo.porque(-529, 56)
-// { nome: 'Moinho d’água',
-//   razoes: ['A roda precisa de correnteza, e aqui o Rio do Salgueiro junta a chuva de 3 hectares.',
-//            'Fica a 53 m da praça, o trecho bom mais perto das casas.'], ... }
+// { nome: 'Water mill',
+//   razoes: ['A wheel needs a current, and here the Rio do Salgueiro carries the rain of 3 hectares.',
+//            'It is 53 m from the square, the nearest good stretch of river to the houses.'], ... }
 ```
 
-That reads: the wheel needs a current, here the Willow River gathers the rain of 3 hectares, and this is the good stretch closest to the houses, 53 m from the square.
+Without `lingua: 'en'` the engine answers in Portuguese.
+The world is the same in both, and village and river names stay Portuguese.
 
 ## How the assets are made
 
@@ -102,7 +104,7 @@ See [testing](docs/testing.md) for what each one covers.
 - Phones are tested only as Chrome emulations of their size and touch, never on a real device.
 - Safari and Firefox are not tested.
 - The browser tests use Chrome with the Metal graphics backend, so they were run on macOS only.
-- The pages, buttons and explanations are in Portuguese.
+- Village and river names stay Portuguese in English too.
 - The world is seen from above at a fixed angle: there is no first-person view and nothing underground.
 - What the builder game saves and how far a village has grown stay in your browser's storage.
 

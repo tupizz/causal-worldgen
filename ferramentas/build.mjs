@@ -6,11 +6,11 @@ import { resolve } from 'node:path'
 import { gzipSync } from 'node:zlib'
 const raiz = new URL('..', import.meta.url).pathname
 const paginas = [
-  { entrada: 'cena/torres.js', molde: 'cena/pagina.html', saida: 'torres-em-ruinas.html', titulo: 'Torres em ruínas', botoes: [['pausa', 'Pausar'], ['nova', 'Nova torre'], ['ritmo', 'Ritmo do vídeo']] },
-  { entrada: 'cena/vila.js', molde: 'cena/pagina.html', saida: 'vila.html', titulo: 'Vila', botoes: [['pausa', 'Pausar'], ['repetir', 'Montar de novo'], ['nova', 'Nova vila'], ['cor', 'Cinza']] },
-  { entrada: 'jogo/jogo.js', molde: 'jogo/pagina.html', saida: 'construtor.html', titulo: 'Construtor de vilas', botoes: [], comprimir: true },
-  { entrada: 'cena/bancada.js', molde: 'cena/bancada.html', saida: 'bancada.html', titulo: 'Bancada da vila', botoes: [] },
-  { entrada: 'mundo/mundo.js', molde: 'mundo/pagina.html', saida: 'mundo.html', titulo: 'Mundo sem fim', botoes: [], oficina: 'mundo/oficina-worker.js' },
+  { entrada: 'cena/torres.js', molde: 'cena/pagina.html', saida: 'torres-em-ruinas.html', titulo: ['Torres em ruínas', 'Towers in ruins'], botoes: [['pausa', 'Pausar', 'Pause'], ['nova', 'Nova torre', 'New tower'], ['ritmo', 'Ritmo do vídeo', 'Video pace']] },
+  { entrada: 'cena/vila.js', molde: 'cena/pagina.html', saida: 'vila.html', titulo: ['Vila', 'Village'], botoes: [['pausa', 'Pausar', 'Pause'], ['repetir', 'Montar de novo', 'Build again'], ['nova', 'Nova vila', 'New village'], ['cor', 'Cinza', 'Grey']] },
+  { entrada: 'jogo/jogo.js', molde: 'jogo/pagina.html', saida: 'construtor.html', titulo: ['Construtor de vilas', 'Village builder'], botoes: [], comprimir: true },
+  { entrada: 'cena/bancada.js', molde: 'cena/bancada.html', saida: 'bancada.html', titulo: ['Bancada da vila', 'Village plant bench'], botoes: [] },
+  { entrada: 'mundo/mundo.js', molde: 'mundo/pagina.html', saida: 'mundo.html', titulo: ['Mundo sem fim', 'Endless world'], botoes: [], oficina: 'mundo/oficina-worker.js' },
 ]
 // The page and its workers need many of the same modules. They go into one script that both run, so nothing travels twice.
 async function separar(oficina, entrada, comum) {
@@ -27,6 +27,7 @@ async function empacotar(scripts, comum) {
   const abrir = (await build({ ...comum, entryPoints: [raiz + 'ferramentas/abrir-pacote.js'], format: 'iife' })).outputFiles[0].text
   return { pacote, abrir: abrir.replaceAll('</script', '<\\/script') }
 }
+// Titles and buttons are [Portuguese, English]: the page shows the first and cena/idioma.js swaps in the second.
 // node ferramentas/build.mjs [page.html ...] builds only those pages
 const so = process.argv.slice(2)
 await Promise.all(paginas.filter((p) => !so.length || so.includes(p.saida)).map(async ({ entrada, molde, saida, titulo, botoes, oficina, comprimir }) => {
@@ -35,7 +36,7 @@ await Promise.all(paginas.filter((p) => !so.length || so.includes(p.saida)).map(
   const r = await build({ ...comum, entryPoints: [raiz + entrada], format: 'esm', plugins }), codigo = seguro(r.outputFiles[0].text)
   // A published page must not carry where it was built.
   if ((motor + codigo).includes(homedir())) throw new Error(`${saida} carrega o caminho desta máquina`)
-  let pagina = readFileSync(raiz + molde, 'utf8').replace('/*TITULO*/', titulo).replace('/*BOTOES*/', botoes.map(([id, t]) => `<button id="${id}">${t}</button>`).join(''))
+  let pagina = readFileSync(raiz + molde, 'utf8').replace('<title>/*TITULO*/', `<title data-en="${titulo[1]}">${titulo[0]}`).replace('/*BOTOES*/', botoes.map(([id, pt, en]) => `<button id="${id}" data-en="${en}">${pt}</button>`).join(''))
   if (oficina || comprimir) {
     const { pacote, abrir } = await empacotar([...(oficina ? [['motor', 'text/javascript', seguro(motor)]] : []), ['codigo', 'module', codigo]], comum)
     // A template either marks where the package goes or has the usual code tag, which the package replaces.

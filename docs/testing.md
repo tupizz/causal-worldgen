@@ -21,7 +21,7 @@ flowchart LR
 npm run check
 ```
 
-It runs these four, which also work on their own:
+It runs these five, which also work on their own:
 
 | Command | What it checks |
 | --- | --- |
@@ -29,6 +29,7 @@ It runs these four, which also work on their own:
 | `node ferramentas/conferir-vila.mjs 32` | Village geometry from the pieces alone, without the planner's own rules. |
 | `node ferramentas/conferir-jogo.mjs 32` | Whole games played by a robot: every site reachable, nobody through walls, coins add up, a saved game comes back the same. |
 | `node ferramentas/conferir-mundo.mjs 12 500` | 12 worlds from seed 500: rivers, bridges, roads, houses, residents and the numbers quoted in explanations. |
+| `node ferramentas/conferir-lingua.mjs` | The engine in Portuguese and English: the same world from the same seed, and no Portuguese in the English sentences. |
 
 ## In the browser
 
@@ -45,6 +46,7 @@ npm run test:browser
 | `node ferramentas/testar-vila.mjs` | Uses the village page. |
 | `node ferramentas/testar-pagina.mjs` | Uses the tower page. |
 | `node ferramentas/testar-gente.mjs` | Measures the residents where the page puts them: variety, faces, feet, hands, tools. |
+| `node ferramentas/testar-lingua.mjs` | Uses the website in English and looks for Portuguese on screen, then checks that Portuguese is there where it should be. Run `npm run build` and `npm run build:site` first. |
 
 Scenarios that have a list of ways to fail are written from it: [people](../ferramentas/FALHAS-GENTE.md), [building sites](../ferramentas/FALHAS-OBRA.md) and [touch](../ferramentas/FALHAS-TOQUE.md).
 
@@ -54,6 +56,19 @@ Run at most two groups of browser tests at a time.
 The world test also takes `obra` (watches a whole house go up), `semGuardar` (storage refused), `construtor` (cloud shadows in the game), `desempenho` (budgets) and `fluidez` (frame rate).
 `testar-gente.mjs` takes one group by name: `variedade`, `caras`, `piso`, `olhar`, `obra`, `pano`, `andar`, `gestos` or `ladeira`.
 The game and village tests take `uso` and `fluidez`, the game test also `toque`, and `PAGINA=/path/old.html node ferramentas/testar-jogo.mjs` runs the same steps against another version.
+
+## Known failures
+
+`npm run test:browser` ends in an error today, because three cloth checks in `testar-gente.mjs` fail.
+They concern how residents are drawn, and nobody is working on them for now.
+
+| Check | Measured | Limit | Worst pose |
+| --- | --- | --- | --- |
+| How much an edge of cloth stretches, far from the origin | 12.3 cm | 8 cm | mason sitting |
+| Corners of the apron that end up inside the skirt | 10% | 2% | mason sitting |
+| Covered corners of leg, knee or boot that show outside the skirt | 3% | 2% | farmer carrying stone |
+
+`testar-gente.mjs` runs last, so the other browser suites have already run by then.
 
 ## Pictures and videos
 

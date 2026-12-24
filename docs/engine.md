@@ -7,7 +7,7 @@ It draws nothing and has no dependencies.
 
 | Call | Answer |
 | --- | --- |
-| `criarEngine({ semente, ajustes, regras })` | A world. `ajustes` are `agua`, `serra`, `mata` and `gente` (water, mountains, forest, people), each from 0 to 1. |
+| `criarEngine({ semente, ajustes, regras, lingua })` | A world. `ajustes` are `agua`, `serra`, `mata` and `gente` (water, mountains, forest, people), each from 0 to 1. `lingua` is `'pt'` (default) or `'en'` and changes only the words. |
 | `mundo.solo(x, z)` | Height of the ground in metres. Below 0 is sea. |
 | `mundo.ler(x, z)` | Height, water, road, lot, climate and rock at a point. |
 | `mundo.porque(x, z)` | `{ nome, onde, razoes, forma }`: what is there, in which village, why, and its outline. |
@@ -89,6 +89,7 @@ Here the engine learns that a village with an orchard keeps beehives beside it.
 
 Add it at the end of `REGRAS`, so the orchard already exists when the hives look for a place.
 `perto` and `metros` are helpers already available in that file.
+The rules of the engine write each sentence in both languages with `c.diz(portuguese, english)`; this example writes only Portuguese.
 
 To draw it, give the same name a shape in `engine/construir.js` (an entry in `PERTO`) and a height in `ALTURA`:
 

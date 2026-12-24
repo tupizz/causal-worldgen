@@ -7,30 +7,31 @@ import { planoDeObra, ETAPAS, CAMADAS } from './obra.js'
 import { porta } from './andar.js'
 import { pontos, comprimento, andamento, amostra, DIA } from './gente.js'
 
-export const MATERIAIS = { pedra: ['Pedra', 'pedra', 'quebrar', 'marreta'], madeira: ['Madeira', 'tora', 'rachar', 'machado'], cobertura: ['Telhas', 'telhas', 'colher', null], barro: ['Barro e cal', 'barro', 'cavar', 'balde'] }
-const EQUIPE = [['mestre', 'Mestre pedreiro'], ['carpinteiro', 'Carpinteiro'], ['servente', 'Servente'], ['ajudante', 'Ajudante']]
+// [name, what is carried, gesture, tool, name in English]
+export const MATERIAIS = { pedra: ['Pedra', 'pedra', 'quebrar', 'marreta', 'Stone'], madeira: ['Madeira', 'tora', 'rachar', 'machado', 'Timber'], cobertura: ['Telhas', 'telhas', 'colher', null, 'Roofing'], barro: ['Barro e cal', 'barro', 'cavar', 'balde', 'Clay and lime'] }
+const EQUIPE = [['mestre', 'Mestre pedreiro', 'Master mason'], ['carpinteiro', 'Carpinteiro', 'Carpenter'], ['servente', 'Servente', 'Labourer'], ['ajudante', 'Ajudante', 'Helper']]
 const FRASE = {
-  marcar: 'Finca as estacas e estica a corda: é o desenho da casa no chão.', cavar: 'Limpa o mato e abre a vala onde as pedras de baixo vão assentar.', fundacao: 'Assenta as pedras grandes da fundação, para a umidade não subir.', paredes: 'Levanta a parede fiada por fiada, travando cada pedra na de baixo.',
-  vigas: 'Atravessa as vigas que vão segurar o piso de cima.', esqueleto: 'Monta o esqueleto de madeira: esteios, frechais e travas.', enchimento: 'Enche com barro os vãos do esqueleto.', caibros: 'Levanta os caibros do telhado, apoiados nas paredes.', ripas: 'Prega as ripas onde a cobertura vai se apoiar.',
-  cobertura: 'Cobre o telhado de baixo para cima, para a chuva correr por fora.', esquadrias: 'Põe a porta, as janelas e as venezianas.', reboco: 'Reboca e pinta, para a chuva não entrar.', desmontar: 'Desmonta o andaime de cima para baixo.', acabamento: 'Faz os últimos acabamentos antes de a família entrar.', limpar: 'Recolhe a terra e as sobras do canteiro.',
+  marcar: ['Finca as estacas e estica a corda: é o desenho da casa no chão.', 'Drives in the stakes and stretches the cord: the drawing of the house on the ground.'], cavar: ['Limpa o mato e abre a vala onde as pedras de baixo vão assentar.', 'Clears the growth and opens the trench where the lowest stones will sit.'], fundacao: ['Assenta as pedras grandes da fundação, para a umidade não subir.', 'Lays the big foundation stones, so the damp cannot rise.'], paredes: ['Levanta a parede fiada por fiada, travando cada pedra na de baixo.', 'Raises the wall course by course, locking each stone into the one below.'],
+  vigas: ['Atravessa as vigas que vão segurar o piso de cima.', 'Lays the joists that will carry the upper floor.'], esqueleto: ['Monta o esqueleto de madeira: esteios, frechais e travas.', 'Puts up the timber frame: posts, wall plates and braces.'], enchimento: ['Enche com barro os vãos do esqueleto.', 'Fills the gaps of the frame with clay.'], caibros: ['Levanta os caibros do telhado, apoiados nas paredes.', 'Raises the rafters, resting on the walls.'], ripas: ['Prega as ripas onde a cobertura vai se apoiar.', 'Nails the battens the roof covering will rest on.'],
+  cobertura: ['Cobre o telhado de baixo para cima, para a chuva correr por fora.', 'Covers the roof from the bottom up, so the rain runs off the outside.'], esquadrias: ['Põe a porta, as janelas e as venezianas.', 'Hangs the door, the windows and the shutters.'], reboco: ['Reboca e pinta, para a chuva não entrar.', 'Plasters and paints, to keep the rain out.'], desmontar: ['Desmonta o andaime de cima para baixo.', 'Takes down the scaffold from the top.'], acabamento: ['Faz os últimos acabamentos antes de a família entrar.', 'Does the last finishing before the family moves in.'], limpar: ['Recolhe a terra e as sobras do canteiro.', 'Gathers up the earth and leftovers from the site.'],
 }
 const GESTO = { marcar: ['medir', 'martelo'], cavar: ['cavar', 'pa'], fundacao: ['assentar', 'colher'], paredes: ['assentar', 'colher'], vigas: ['martelar', 'martelo'], esqueleto: ['martelar', 'martelo'], enchimento: ['pintar', 'colher'], caibros: ['martelar', 'martelo'], ripas: ['martelar', 'martelo'], cobertura: ['assentar', 'martelo'], esquadrias: ['martelar', 'martelo'], reboco: ['pintar', 'colher'], desmontar: ['martelar', 'martelo'], acabamento: ['martelar', 'martelo'], limpar: ['cavar', 'pa'] }
 const SOLTOS = new Set(['andaime', 'marca', 'vala', 'mato'])
 const CARPINTARIA = new Set(['vigas', 'esqueleto', 'caibros', 'ripas', 'esquadrias', 'desmontar', 'marcar'])
 
 // The four who build: whoever in the village knows the trade, else whoever is free.
-export function equipe(gente, moradia) {
+export function equipe(gente, moradia, diz) {
   const livres = moradia.filter((p) => p.idade === 'adulto' && !p.desde), quer = [['pedreiro', 'morador'], ['carpinteiro', 'lenhador'], ['morador', 'lavrador'], ['lenhador', 'morador']]
-  return quer.map((q, k) => { let i = -1; for (const papel of q) { i = livres.findIndex((p) => p.papel === papel); if (i >= 0) break } const p = livres.splice(Math.max(0, i), 1)[0]; return p && { p: gente[moradia.indexOf(p)], casa: p.casa, papel: EQUIPE[k][0], nome: EQUIPE[k][1] } }).filter(Boolean)
+  return quer.map((q, k) => { let i = -1; for (const papel of q) { i = livres.findIndex((p) => p.papel === papel); if (i >= 0) break } const p = livres.splice(Math.max(0, i), 1)[0]; return p && { p: gente[moradia.indexOf(p)], casa: p.casa, papel: EQUIPE[k][0], nome: diz(EQUIPE[k][1], EQUIPE[k][2]) } }).filter(Boolean)
 }
 
 export function criarObras({ mundo, chao, v, gente, moradia }) {
-  const { terra } = mundo, plano = chao.plano, turma = equipe(gente, moradia)
+  const { terra, diz: d } = mundo, plano = chao.plano, turma = equipe(gente, moradia, d)
   if (!turma.length || !plano.futuros.length) return { obras: [], turma: [], fim: 0 }
   const rel = (x, y, z) => [x - v.x, y, z - v.z]
   const trilha = new Map(turma.map((q) => [q, { segs: [], t: 0, onde: porta(q.casa), alto: null }]))
   // Who is idle stands where they are until the next order.
-  const esperar = (q, ate, f = 'Espera o material chegar.') => { const e = trilha.get(q); if (ate <= e.t + 1e-6) return; const u = e.segs.at(-1), p = u ? u.p.slice(-3) : pontos(chao, v, [e.onde]); e.segs.push({ t0: e.t, t1: ate, p, f, olha: u?.olha ?? null }); e.t = ate }
+  const esperar = (q, ate, f = d('Espera o material chegar.', 'Waits for the material to arrive.')) => { const e = trilha.get(q); if (ate <= e.t + 1e-6) return; const u = e.segs.at(-1), p = u ? u.p.slice(-3) : pontos(chao, v, [e.onde]); e.segs.push({ t0: e.t, t1: ate, p, f, olha: u?.olha ?? null }); e.t = ate }
   const fazer = (q, dur, extra) => { const e = trilha.get(q); e.segs.push({ t0: e.t, t1: e.t + dur, ...extra }); e.t += dur }
   const paraMundo = (p) => [p[p.length - 3] + v.x, p[p.length - 1] + v.z]
   const passos = (p) => comprimento(p) / 2
@@ -62,19 +63,19 @@ export function criarObras({ mundo, chao, v, gente, moradia }) {
     const terreiro = () => { for (let d = 9; d < 30; d += 1.5) for (let g = 0; g < 6.2; g += 0.7) { const x = t.x + Math.cos(g) * d, z = t.z + Math.sin(g) * d; if (chao.pesar(x, z) && chao.caminho(base, [x, z])) return { ali: [x, z], olha: [x + 1, z] } } return { ali: base, olha: [t.x, t.z] } }
     const arvore = (q) => q && noTronco(chao, v, q, q.sp === 'rochedo', 1)
     const fonte = {
-      madeira: () => ({ ...(arvore(junto(false)) ?? terreiro()), que: 'Corta madeira', onde: 'na mata' }),
-      pedra: () => { const r = arvore(junto(true)); return r ? { ...r, que: 'Parte pedra', onde: 'num rochedo' } : { ...terreiro(), que: 'Desenterra pedra', onde: 'num afloramento' } },
-      barro: () => { const r = margem(); return r ? { ...r, que: 'Cava barro', onde: `na margem (${r.nome})` } : { ...terreiro(), que: 'Cava barro', onde: 'num barreiro' } },
+      madeira: () => ({ ...(arvore(junto(false)) ?? terreiro()), que: d('Corta madeira', 'Cuts timber'), onde: d('na mata', 'in the forest') }),
+      pedra: () => { const r = arvore(junto(true)); return r ? { ...r, que: d('Parte pedra', 'Splits stone'), onde: d('num rochedo', 'at a boulder') } : { ...terreiro(), que: d('Desenterra pedra', 'Digs out stone'), onde: d('num afloramento', 'at an outcrop') } },
+      barro: () => { const r = margem(); return r ? { ...r, que: d('Cava barro', 'Digs clay'), onde: d(`na margem (${r.nome})`, `on the bank of the ${r.nome}`) } : { ...terreiro(), que: d('Cava barro', 'Digs clay'), onde: d('num barreiro', 'at a clay pit') } },
       cobertura: () => {
-        if (t.telhado === 'palha') { const c = plano.lotes.filter((o) => o.cultura === 'trigo').sort((a, b) => Math.hypot(a.x - t.x, a.z - t.z) - Math.hypot(b.x - t.x, b.z - t.z)).find((o) => chao.caminho(base, porta(o))); if (c) return { ali: porta(c), olha: [c.x, c.z], que: 'Junta palha', onde: 'no campo de trigo' } }
-        if (t.telhado === 'telha') { const c = plano.lotes.find((o) => o.oficio === 'oleiro' && chao.caminho(base, porta(o))); if (c) return { ali: porta(c), olha: [c.x, c.z], que: 'Busca telhas', onde: 'na olaria' }; const r = margem(); if (r) return { ...r, que: 'Cava barro e queima telhas', onde: 'na margem' } }
-        const r = arvore(junto(true)); return r ? { ...r, que: 'Lasca ardósia', onde: 'num rochedo' } : { ...terreiro(), que: 'Lasca ardósia', onde: 'num afloramento' }
+        if (t.telhado === 'palha') { const c = plano.lotes.filter((o) => o.cultura === 'trigo').sort((a, b) => Math.hypot(a.x - t.x, a.z - t.z) - Math.hypot(b.x - t.x, b.z - t.z)).find((o) => chao.caminho(base, porta(o))); if (c) return { ali: porta(c), olha: [c.x, c.z], que: d('Junta palha', 'Gathers straw'), onde: d('no campo de trigo', 'in the wheat field') } }
+        if (t.telhado === 'telha') { const c = plano.lotes.find((o) => o.oficio === 'oleiro' && chao.caminho(base, porta(o))); if (c) return { ali: porta(c), olha: [c.x, c.z], que: d('Busca telhas', 'Fetches roof tiles'), onde: d('na olaria', 'at the pottery') }; const r = margem(); if (r) return { ...r, que: d('Cava barro e queima telhas', 'Digs clay and fires tiles'), onde: d('na margem', 'on the bank') } }
+        const r = arvore(junto(true)); return r ? { ...r, que: d('Lasca ardósia', 'Splits slate'), onde: d('num rochedo', 'at a boulder') } : { ...terreiro(), que: d('Lasca ardósia', 'Splits slate'), onde: d('num afloramento', 'at an outcrop') }
       },
     }
     const fontes = Object.fromEntries(Object.keys(precisa).map((m) => [m, fonte[m]()]))
 
     // --- everyone walks to the site ---
-    for (const q of turma) { const e = trilha.get(q); esperar(q, inicio, 'Descansa antes da próxima casa.'); const de = e.segs.length ? paraMundo(e.segs.at(-1).p) : e.onde; andar(q, via(de, base), { f: 'Vai para o canteiro da casa nova.' }); e.alto = null }
+    for (const q of turma) { const e = trilha.get(q); esperar(q, inicio, d('Descansa antes da próxima casa.', 'Rests before the next house.')); const de = e.segs.length ? paraMundo(e.segs.at(-1).p) : e.onde; andar(q, via(de, base), { f: d('Vai para o canteiro da casa nova.', 'Walks to the site of the new house.') }); e.alto = null }
 
     // --- the loads: enough trips that nobody waits long ---
     const carga = Object.fromEntries(Object.entries(precisa).map(([m, u]) => [m, Math.ceil(u / Math.min(8, Math.max(2, Math.ceil(u / 50))))]))
@@ -83,17 +84,17 @@ export function criarObras({ mundo, chao, v, gente, moradia }) {
     const [mestre, carpinteiro, servente, ajudante] = [0, 1, 2, 3].map((i) => turma[i] ?? turma[i % turma.length])
     const carregadores = [...new Set([servente, ajudante])], chegou = {}
     const comecam = Math.max(...turma.map((q) => trilha.get(q).t))
-    for (const q of carregadores) esperar(q, comecam, 'Separa as ferramentas.')
+    for (const q of carregadores) esperar(q, comecam, d('Separa as ferramentas.', 'Lays out the tools.'))
     for (const viagem of viagens) {
-      const q = carregadores.reduce((a, b) => (trilha.get(b).t < trilha.get(a).t ? b : a)), e = trilha.get(q), f = fontes[viagem.m], [rotulo, carregado, gesto, ferramenta] = MATERIAIS[viagem.m], pilha = montes[viagem.m]
+      const q = carregadores.reduce((a, b) => (trilha.get(b).t < trilha.get(a).t ? b : a)), e = trilha.get(q), f = fontes[viagem.m], [pt, carregado, gesto, ferramenta, en] = MATERIAIS[viagem.m], rotulo = d(pt, en), pilha = montes[viagem.m]
       const ida = via(e.segs.length ? paraMundo(e.segs.at(-1).p) : e.onde, f.ali), longe = metros(Math.hypot(f.ali[0] - t.x, f.ali[1] - t.z))
-      andar(q, ida, { c: ferramenta, f: `${f.que} ${f.onde}, a ${longe} da obra: falta ${rotulo.toLowerCase()} no canteiro.`, obra: k })
-      fazer(q, 7, { p: ida.slice(-3), g: gesto, t: f.toca, c: ferramenta, olha: [f.olha[0] - v.x, f.olha[1] - v.z], f: `${f.que} ${f.onde} para a casa nova.`, obra: k })
-      andar(q, via(f.ali, pilha.pe), { c: carregado, f: `Leva ${rotulo.toLowerCase()} para o canteiro.`, obra: k })
+      andar(q, ida, { c: ferramenta, f: d(`${f.que} ${f.onde}, a ${longe} da obra: falta ${rotulo.toLowerCase()} no canteiro.`, `${f.que} ${f.onde}, ${longe} from the site, which is short of ${rotulo.toLowerCase()}.`), obra: k })
+      fazer(q, 7, { p: ida.slice(-3), g: gesto, t: f.toca, c: ferramenta, olha: [f.olha[0] - v.x, f.olha[1] - v.z], f: d(`${f.que} ${f.onde} para a casa nova.`, `${f.que} ${f.onde} for the new house.`), obra: k })
+      andar(q, via(f.ali, pilha.pe), { c: carregado, f: d(`Leva ${rotulo.toLowerCase()} para o canteiro.`, `Carries ${rotulo.toLowerCase()} to the site.`), obra: k })
       // Loads of one material arrive in the order they were asked for.
       const t1 = e.t
       pilha.eventos.push([t1, viagem.n, viagem.ate])
-      fazer(q, 1.2, { p: pontos(chao, v, [pilha.pe]), g: 'abaixar', olha: [pilha.x - v.x, pilha.z - v.z], f: `Descarrega ${rotulo.toLowerCase()} no monte.`, obra: k })
+      fazer(q, 1.2, { p: pontos(chao, v, [pilha.pe]), g: 'abaixar', olha: [pilha.x - v.x, pilha.z - v.z], f: d(`Descarrega ${rotulo.toLowerCase()} no monte.`, `Unloads ${rotulo.toLowerCase()} onto the heap.`), obra: k })
     }
     for (const [m, pilha] of Object.entries(montes)) { pilha.eventos.sort((a, b) => a[0] - b[0]); let soma = 0; chegou[m] = pilha.eventos.map(([quando, n]) => [(soma += n), quando]) }
     const quando = (m, u) => chegou[m].find(([s]) => s >= u)?.[1] ?? 0
@@ -163,25 +164,25 @@ export function criarObras({ mundo, chao, v, gente, moradia }) {
       const a = leva[0], m = leva.find((q) => q.material)?.material, unidades = leva.reduce((s, q) => s + q.unidades, 0), prefere = CARPINTARIA.has(a.etapa) || m === 'madeira' ? carpinteiro : mestre
       // Whoever can be there first; the one whose trade it is, when it makes little difference.
       const outro = construtores.find((q) => q !== prefere) ?? prefere, q = trilha.get(outro).t + 3 < trilha.get(prefere).t ? outro : prefere, e = trilha.get(q), [gesto, ferramenta] = GESTO[a.etapa]
-      const nome = ETAPAS.find((x) => x[0] === a.etapa)[1].toLowerCase()
-      const texto = `${FRASE[a.etapa]}`
+      const etapa = ETAPAS.find((x) => x[0] === a.etapa), nome = d(etapa[1], etapa[2]).toLowerCase()
+      const texto = d(...FRASE[a.etapa])
       let p = posto(a), levando = null
       const tem = bolso.get(q) ?? bolso.set(q, {}).get(q)
       if (m && (tem[m] ?? 0) < unidades) {
-        const pilha = montes[m], leva1 = Math.min(precisa[m] - (gasto[m] ?? 0), Math.max(unidades - (tem[m] ?? 0), 90))
+        const pilha = montes[m], oque = d(MATERIAIS[m][0], MATERIAIS[m][4]).toLowerCase(), leva1 = Math.min(precisa[m] - (gasto[m] ?? 0), Math.max(unidades - (tem[m] ?? 0), 90))
         gasto[m] = (gasto[m] ?? 0) + leva1
         tem[m] = (tem[m] ?? 0) + leva1
         // To the heap, and wait there until enough has arrived.
         const [hu, hw] = paraDentro(t, ...pilha.pe), r = rota(e, { u: hu, w: hw, y: 0 })
-        andar(q, r, { f: `Vai ao monte buscar ${MATERIAIS[m][0].toLowerCase()}.`, obra: k }); e.alto = { u: hu, w: hw, y: 0 }
-        esperar(q, quando(m, gasto[m]), `Espera ${MATERIAIS[m][0].toLowerCase()} chegar ao canteiro.`)
+        andar(q, r, { f: d(`Vai ao monte buscar ${oque}.`, `Goes to the heap for ${oque}.`), obra: k }); e.alto = { u: hu, w: hw, y: 0 }
+        esperar(q, quando(m, gasto[m]), d(`Espera ${oque} chegar ao canteiro.`, `Waits for ${oque} to reach the site.`))
         retiradas[m].push([e.t, -leva1])
-        fazer(q, 0.8, { p: rel(...mundoDe(hu, hw)), g: 'abaixar', olha: [pilha.x - v.x, pilha.z - v.z], c: null, f: `Pega ${MATERIAIS[m][0].toLowerCase()} no monte.`, obra: k })
+        fazer(q, 0.8, { p: rel(...mundoDe(hu, hw)), g: 'abaixar', olha: [pilha.x - v.x, pilha.z - v.z], c: null, f: d(`Pega ${oque} no monte.`, `Takes ${oque} from the heap.`), obra: k })
       }
       if (m) { tem[m] -= unidades; levando = MATERIAIS[m][1] }
       andar(q, rota(e, p), { c: levando ?? ferramenta, f: texto, obra: k }); e.alto = p
       // Pieces go up in order: nobody starts before the one below is laid.
-      esperar(q, livre, `Espera a vez para ${nome}.`)
+      esperar(q, livre, d(`Espera a vez para ${nome}.`, `Waits to start on the next part: ${nome}.`))
       const onde = leva.map((ato) => (ato === a ? p : posto(ato)))
       // Piece by piece, round the walls when the next one is out of reach: it shows up with its maker beside it.
       const t0 = e.t, cada = a.etapa === 'marcar' ? 0.7 : Math.min(2.8, 0.7 + leva.length * 0.1) / leva.length
@@ -202,28 +203,28 @@ export function criarObras({ mundo, chao, v, gente, moradia }) {
       if ((a.etapa === 'marcar' || a.etapa === 'cavar' || a.etapa === 'fundacao') && dentro(e.alto.u, e.alto.w)) { const [u, w] = noAnel(e.alto.u, e.alto.w), fora = { u, w, y: 0 }; andar(q, Float32Array.from([...rel(...mundoDe(e.alto.u, e.alto.w)), ...rel(...mundoDe(u, w))]), { f: texto, obra: k }); e.alto = fora }
       const u = etapas.at(-1)
       if (u?.id === a.etapa) u.t1 = livre
-      else etapas.push({ id: a.etapa, nome: ETAPAS.find((x) => x[0] === a.etapa)[1], t0: u?.t1 ?? inicio, t1: livre })
+      else etapas.push({ id: a.etapa, nome: d(...ETAPAS.find((x) => x[0] === a.etapa).slice(1)), t0: u?.t1 ?? inicio, t1: livre })
     }
     for (const [m, l] of Object.entries(retiradas)) { montes[m].eventos = [...montes[m].eventos.map(([q, n]) => [q, n]), ...l].sort((a, b) => a[0] - b[0]) }
     // Down from the roof and round to the front.
-    for (const q of construtores) { const e = trilha.get(q); if (e.alto) { const [u, w] = paraDentro(t, ...base); andar(q, rota(e, { u, w, y: 0 }), { f: 'Desce e olha a casa pronta.' }); e.alto = null } }
+    for (const q of construtores) { const e = trilha.get(q); if (e.alto) { const [u, w] = paraDentro(t, ...base); andar(q, rota(e, { u, w, y: 0 }), { f: d('Desce e olha a casa pronta.', 'Climbs down to look at the finished house.') }); e.alto = null } }
     const fim = Math.max(livre, ...turma.map((q) => trilha.get(q).t)) + 2
     // Whoever has carried everything stays by the heaps, mixing mortar, until the house is done.
     const pilhaDeMassa = montes.pedra ?? Object.values(montes)[0]
-    for (const [n, q] of carregadores.entries()) if (!construtores.includes(q) && pilhaDeMassa) { const [px, pz] = pilhaDeMassa.pe, lado = [[0, 0], [1.1, 0], [-1.1, 0], [0, 1.1], [0, -1.1]].slice(n).find(([a, b]) => chao.pesar(px + a, pz + b)) ?? [0, 0]; andar(q, via(paraMundo(trilha.get(q).segs.at(-1).p), [px + lado[0], pz + lado[1]]), { c: 'pa', f: 'Volta ao canteiro para amassar o barro.', obra: k }); const e = trilha.get(q); if (fim - 2 > e.t) fazer(q, fim - 2 - e.t, { p: e.segs.at(-1).p.slice(-3), g: 'misturar', c: 'pa', olha: [pilhaDeMassa.x - v.x, pilhaDeMassa.z - v.z], f: 'Amassa o barro no canteiro, para assentar as peças.', obra: k }) }
-    for (const q of turma) esperar(q, fim, 'Olha a casa pronta antes de começar a outra.')
+    for (const [n, q] of carregadores.entries()) if (!construtores.includes(q) && pilhaDeMassa) { const [px, pz] = pilhaDeMassa.pe, lado = [[0, 0], [1.1, 0], [-1.1, 0], [0, 1.1], [0, -1.1]].slice(n).find(([a, b]) => chao.pesar(px + a, pz + b)) ?? [0, 0]; andar(q, via(paraMundo(trilha.get(q).segs.at(-1).p), [px + lado[0], pz + lado[1]]), { c: 'pa', f: d('Volta ao canteiro para amassar o barro.', 'Goes back to the site to mix the mortar.'), obra: k }); const e = trilha.get(q); if (fim - 2 > e.t) fazer(q, fim - 2 - e.t, { p: e.segs.at(-1).p.slice(-3), g: 'misturar', c: 'pa', olha: [pilhaDeMassa.x - v.x, pilhaDeMassa.z - v.z], f: d('Amassa o barro no canteiro, para assentar as peças.', 'Mixes mortar at the site for bedding the pieces.'), obra: k }) }
+    for (const q of turma) esperar(q, fim, d('Olha a casa pronta antes de começar a outra.', 'Looks over the finished house before starting another.'))
     obras.push({
       id: t.id, k, t0: inicio, t1: fim, etapas, camadas,
       lote: { id: t.id, tipo: 'casa', x: t.x, y: t.y, z: t.z, giro: t.giro, L: t.L, D: t.D, raio: Math.hypot(t.L, t.D) / 2 + 1, alto: ALTURA.casa + (t.casa.andar ?? 0), futuro: k + 1, nome: t.nome, porque: t.porque },
-      montes: Object.entries(montes).map(([m, p]) => ({ m, nome: MATERIAIS[m][0], x: p.x, y: p.y, z: p.z, ang: p.ang, eventos: p.eventos, total: precisa[m] })),
+      montes: Object.entries(montes).map(([m, p]) => ({ m, nome: d(MATERIAIS[m][0], MATERIAIS[m][4]), x: p.x, y: p.y, z: p.z, ang: p.ang, eventos: p.eventos, total: precisa[m] })),
     })
     inicio = fim
   }
   // Home again.
-  for (const q of turma) { const e = trilha.get(q); andar(q, via(paraMundo(e.segs.at(-1).p), porta(q.casa)), { f: 'Volta para casa: a vila está completa.' }) }
+  for (const q of turma) { const e = trilha.get(q); andar(q, via(paraMundo(e.segs.at(-1).p), porta(q.casa)), { f: d('Volta para casa: a vila está completa.', 'Heads home: the village is complete.') }) }
   const fim = Math.max(...turma.map((q) => trilha.get(q).t))
-  for (const q of turma) esperar(q, fim, 'Descansa na porta de casa.')
-  return { obras, turma: turma.map((q) => ({ id: q.p.id, nome: q.nome, segs: trilha.get(q).segs })), fim }
+  for (const q of turma) esperar(q, fim, d('Descansa na porta de casa.', 'Rests by the door.'))
+  return { obras, turma: turma.map((q) => ({ id: q.p.id, nome: q.nome, papel: q.papel, segs: trilha.get(q).segs })), fim }
 }
 
 // The whole life of one village: what the page and the checks read.
@@ -233,7 +234,7 @@ export function vidaDaVila(mundo, v) {
   for (const p of gente) {
     const q = daTurma.get(p.id)
     // The builders start their own days only once the village is finished, at the start of one.
-    if (q) Object.assign(p, { obra: q.segs, cargo: q.nome, inicio: r.fim, fimDaObra: r.fim })
+    if (q) Object.assign(p, { obra: q.segs, cargo: q.nome, funcao: q.papel, inicio: r.fim, fimDaObra: r.fim })
   }
   // A new household moves in the moment its house is done.
   for (const p of gente) if (p.desde) { const o = r.obras[p.desde - 1]; p.nasce = o ? o.t1 : 1e9; p.inicio = p.nasce }
