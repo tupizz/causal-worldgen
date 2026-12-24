@@ -1,5 +1,5 @@
 // The people, measured where the page puts them. The scenarios and limits come from FALHAS-GENTE.md.
-//   node ferramentas/testar-gente.mjs [variedade] [caras] [piso] [pano] [andar] [gestos] [ladeira]
+//   node ferramentas/testar-gente.mjs [variedade] [caras] [piso] [olhar] [pano] [andar] [gestos] [ladeira]
 // Writes fotos/testar-gente.json with the commit, every scenario, what was expected and what came out.
 import { writeFileSync, mkdirSync } from 'node:fs'
 import { execSync } from 'node:child_process'
@@ -118,6 +118,45 @@ if (quer('piso')) {
   conferir('construtor, parado e andando na laje: quanto a sola afunda na pedra', 'até 2,5 cm', `${cm(r.afunda)} (${r.sobre} pés sobre pedra em ${r.quadros} quadros, ${r.andando} andando)`, r.sobre > 30 && r.andando > 10 && r.afunda <= 0.025)
   conferir('construtor, na laje: parado, quanto o pé mais baixo fica acima da pedra', 'até 4 cm', cm(r.voa), r.voa <= 0.04)
   conferir('sem erros no console do construtor', '0', `${pagina.erros.length}${pagina.erros.length ? ': ' + pagina.erros[0] : ''}`, !pagina.erros.length)
+  await navegador.close()
+}
+
+// Who talks looks at whoever they talk to, and the page's own people are told who that is.
+if (quer('olhar')) {
+  const moradores = criarMoradores()
+  let conversas = 0, semPar = 0, ladeiras = 0, vilas = 0
+  for (let semente = 1; vilas < 6; semente++) {
+    const m = criarEngine({ semente })
+    let v = null
+    for (let i = 0; i < 5 && !v; i++) for (let j = 0; j < 5 && !v; j++) v = m.povo.sitios.em(i, j)
+    if (!v) continue
+    moradores.limpar(); moradores.receber(vilas++, vidaDaVila(m, v))
+    for (let t = 0; t < 600; t += 2) {
+      const gente = moradores.andar(t, 0.1, { naTela: () => true, centro: { x: v.x, z: v.z }, max: 200 })
+      for (const b of gente) if (b.gesto === 'conversar' && gente.some((o) => o !== b && o.gesto === 'conversar' && Math.hypot(o.x - b.x, o.z - b.z) < 1.8)) { conversas++; if (!b.outro) semPar++ }
+      ladeiras += gente.filter((b) => b.andando && Math.abs(b.rampa) > 0.05).length
+    }
+  }
+  conferir('na vila, quem conversa sabe onde está a outra pessoa', 'todos', `${conversas - semPar} de ${conversas}`, conversas > 0 && semPar === 0)
+  conferir('na vila, quem anda em ladeira recebe a inclinação', 'algum', `${ladeiras} quadros`, ladeiras > 0)
+  const { navegador, pagina, erros } = await abrirPalco()
+  await pagina.evaluate(PRONTOS)
+  const graus = await pagina.evaluate(() => {
+    let pior = 0
+    for (const lado of [-1, 1]) {
+      const a = fazer({ id: 11, oficio: 'morador', x: 0, z: 0, ang: 0, gesto: 'conversar', trabalhando: true }), b = fazer({ id: 24, oficio: 'padeiro', x: lado * 0.87, z: 0.5, ang: 0, gesto: 'conversar', trabalhando: true })
+      palco.vestirGrupo([a, b]); palco.por([a, b]); palco.olhar({ alt: 3 })
+      a.outro = [b.x, 1.15, b.z]; b.outro = [a.x, 1.15, a.z]
+      rodar(10, 14)
+      const s = palco.bonecos.pele(a), J = palco.bonecos.sonda(a).juntas, v = s.partes.sobrancelha
+      const rosto = v.reduce((q, i) => [q[0] + s.depois[i][0] / v.length, q[1] + s.depois[i][2] / v.length], [0, 0])
+      const g = Math.abs(Math.atan2(rosto[0] - J.cabeca[0], rosto[1] - J.cabeca[2]) - Math.atan2(b.x - a.x, b.z - a.z)) * 180 / Math.PI
+      pior = Math.max(pior, Math.min(g, 360 - g))
+    }
+    return pior
+  })
+  conferir('conversando com alguém a 60 graus do corpo: quanto o rosto erra o outro', 'até 20 graus', `${graus.toFixed(0)} graus`, graus <= 20)
+  conferir('sem erros no console do palco (olhar)', '0', `${erros.length}${erros.length ? ': ' + erros[0] : ''}`, !erros.length)
   await navegador.close()
 }
 
