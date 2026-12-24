@@ -2,15 +2,6 @@
 // that put the faces of a building in order read it too, and a face they leave out for one sun is missing under another.
 export const ELEVACAO = Math.atan(Math.SQRT1_2) // true isometric
 
-// --- the length of a day ---
-// A whole day in seconds of the world's clock. From first to last light the hours pass slower than in the dark,
-// when there is less to see: dawn and dusk take over a minute each.
-export const DIA_INTEIRO = 720
-const NASCE = 4.25, PORSE = 21, CLARO = 570
-export const horaDe = (t) => { const s = ((t % DIA_INTEIRO) + DIA_INTEIRO) % DIA_INTEIRO; return s < CLARO ? NASCE + (s / CLARO) * (PORSE - NASCE) : (PORSE + ((s - CLARO) / (DIA_INTEIRO - CLARO)) * (24 - PORSE + NASCE)) % 24 }
-// The first moment of a day at which the clock shows hour `h`.
-export const segundoDe = (h) => { const q = (((h - NASCE) % 24) + 24) % 24; return q < PORSE - NASCE ? (q / (PORSE - NASCE)) * CLARO : CLARO + ((q - (PORSE - NASCE)) / (24 - PORSE + NASCE)) * (DIA_INTEIRO - CLARO) }
-
 // A value that follows the hour: `marcos` are [hour, value], and between two of them it moves smoothly. Numbers or lists of numbers.
 export function seguir(marcos, h) {
   let i = marcos.findIndex((m) => m[0] > h)
@@ -36,7 +27,3 @@ export const RUMO_DO_SOL = rumoDoSol(11)
 const MARCOS = [5.5, 7.6, 8.6, 11, 13, 13.9, 14.8, 15.7, 16.8, 18], DA_LUA = 3
 export const SOES = MARCOS.map(rumoDoSol)
 export const trechoDoSol = (h) => (h < 4.3 || h > 20.6 ? DA_LUA : Math.min(SOES.length - 2, Math.max(0, MARCOS.findLastIndex((m) => m <= h))))
-
-// --- lamps ---
-// How far into the night an hour is, from 0 at four in the afternoon to 1 at eight in the morning: what the lamps of a house go by.
-export const noiteEm = (h) => Math.min(1, ((((h - 16) % 24) + 24) % 24) / 16)

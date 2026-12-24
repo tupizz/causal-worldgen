@@ -157,7 +157,7 @@ export function criarOficina() {
       else { const c = Math.cos(f.giro), k = Math.sin(f.giro), q = [[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, -1]]; for (let e = 0; e < 4; e++) for (let w = 0; w < 10; w++) { const u = (q[e][0] + ((q[e + 1][0] - q[e][0]) * w) / 10) * (f.L / 2 + 0.12), v = (q[e][1] + ((q[e + 1][1] - q[e][1]) * w) / 10) * (f.D / 2 + 0.12); por(f.x + u * c + v * k, f.z - u * k + v * c) } pts.push(pts[0], pts[1], pts[2]) }
       volta = Float32Array.from(pts)
     }
-    return { nome: r.nome, onde: r.onde, razoes: r.razoes, ponto: p, volta }
+    return { nome: r.nome, onde: r.onde, razoes: r.razoes, ponto: p, volta, casa: f?.tipo === 'casa' ? f.id : null }
   }
 
   // A good place to start: the largest village near the centre of the world.

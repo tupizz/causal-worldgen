@@ -2,7 +2,8 @@
 // Whoever draws in colour takes its lamps from here, so nothing changes colour when a picture gives way to the model.
 import * as THREE from 'three'
 import { SOL } from './luz.js'
-import { rumoDoSol, forcaDaSombra, noiteEm, seguir } from './sol.js'
+import { rumoDoSol, forcaDaSombra, seguir } from './sol.js'
+import { noiteEm } from '../engine/hora.js'
 
 const APOIO = [1, 0.35, 0.6]
 // The lamps of each part of the day. `luz` and `sombra` are for what is drawn by formula: the light in the open, and what is left of it

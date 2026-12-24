@@ -17,7 +17,7 @@ import { criarBonecos, vestir } from '../jogo/bonecos.js'
 import { criarMoradores, criarRelogio } from './moradores.js'
 import { LINGUA, diz } from '../cena/idioma.js'
 import { criarCanteiros, comNevoa } from './canteiros.js'
-import { estadoDe } from '../engine/crescer.js'
+import { estadoDe, casaDeNoite } from '../engine/crescer.js'
 import { criarFumaca } from '../cena/fumaca.js'
 import { Line2 } from 'three/addons/lines/Line2.js'
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js'
@@ -25,8 +25,8 @@ import { LineMaterial } from 'three/addons/lines/LineMaterial.js'
 import { texturaDeRuido } from '../cena/texturas.js'
 import { texturaDosSolos } from '../cena/solo.js'
 import { SOL, ELEVACAO } from '../cena/luz.js'
-import { luzesDoDia, amaciar, revelar, revelada, porHora, agora as luz } from '../cena/dia.js'
-import { horaDe } from '../cena/sol.js'
+import { luzesDoDia, amaciar, revelar, revelada, porHora, agora as luz, LUZES } from '../cena/dia.js'
+import { horaDe } from '../engine/hora.js'
 import { criarLumes } from './lumes.js'
 
 const $ = (id) => document.getElementById(id), url = new URLSearchParams(location.search), captura = url.has('captura'), limitar = (v, a, b) => Math.min(b, Math.max(a, v)), pequeno = Math.min(innerWidth, innerHeight) < 600
@@ -60,7 +60,9 @@ for (const m of new Set(bonecos.grupo.children.map((o) => o.material))) comNevoa
 const numero = (v) => (Number.isFinite(+v) && v !== null && v !== '' ? Math.abs(Math.floor(+v)) % 100000 : null)
 const inicio = new URLSearchParams(location.hash.slice(1)), DIAIS = ['agua', 'serra', 'mata', 'gente']
 const mundo = { lingua: LINGUA, semente: numero(inicio.get('m')) ?? numero(url.get('m')) ?? 1, ajustes: Object.fromEntries(DIAIS.map((k) => [k, limitar(+(inicio.get(k) ?? url.get(k) ?? 50) || 0, 0, 100) / 100])) }
-const relogio = criarRelogio(mundo)
+// `?hora=18.5` holds the page at one hour, so a picture can be taken twice.
+const horaFixa = url.has('hora') ? ((+url.get('hora') % 24) + 24) % 24 : null
+const relogio = criarRelogio(mundo, horaFixa)
 let sombraViva = false, semSombraHa = 0
 let versao = 0, bruto = null // `bruto` only knows the big shapes; good enough to guess which squares are in sight
 const vista = { x: 0, z: 0, y: 0, alt: 40, giro: Math.PI / 4 }, alvo = { ...vista }
@@ -275,19 +277,24 @@ function perguntar(px, py) {
   seguido = null
   const obra = uni.uCasas.value > 0.9 ? canteiros.tocar(raio(px, py), relogio.agora) : null
   if (obra) { olhado = obra; responder(sobreAObra(obra)); return }
-  olhado = null; pergunta = { pedido: { faz: 'tocar', ...raio(px, py) }, pronto: responder }; oficiais.servir()
+  olhado = null; pergunta = { pedido: { faz: 'tocar', ...raio(px, py) }, pronto: (r) => { if (r.casa) olhado = r; responder(r.casa ? sobreACasa(r) : r) } }; oficiais.servir()
 }
+// Who is at home comes first in the dark; the reasons of the house are the same at any hour.
+const quemDorme = (gente, id) => casaDeNoite(gente, id, relogio.agora, horaDe(relogio.agora), diz) ?? []
+const sobreACasa = (r) => ({ ...r, razoes: [...quemDorme([...moradores.vilas.values()].flatMap((v) => v?.gente ?? []), r.casa), ...r.razoes] })
 // What somebody is doing now, and why.
 const sobreAlguem = (b) => ({ nome: b.cargo ? `${b.cargo}` : b.nome, onde: b.vila, razoes: [b.faz], ponto: [b.x, b.y, b.z], anel: true })
 // Where a building site stands: its stage, what is left, who is on it and what lies in the heaps.
 function sobreAObra(chave) {
+  if (chave.casa) return sobreACasa(chave)
   const s = canteiros.sitios.get(chave), o = s.obra, l = o.lote, t = relogio.agora, k = canteiros.etapaEm(o, t), [id] = chave.split('/'), r = moradores.vilas.get(id), razoes = []
-  if (t >= o.t1) razoes.push(diz('Obra terminada: já tem morador.', 'The work is done: somebody lives here now.'), ...l.porque)
+  if (t >= o.t1) razoes.push(diz('Obra terminada: já tem morador.', 'The work is done: somebody lives here now.'), ...quemDorme(r.gente, l.id), ...l.porque)
   else {
     razoes.push(diz(`Agora: ${o.etapas[k].nome.toLowerCase()} (etapa ${k + 1} de ${o.etapas.length}).`, `Now: ${o.etapas[k].nome.toLowerCase()} (stage ${k + 1} of ${o.etapas.length}).`))
     if (k + 1 < o.etapas.length) razoes.push(diz('Falta: ', 'Still to come: ') + `${o.etapas.slice(k + 1).map((e) => e.nome.toLowerCase()).join('; ')}.`)
     const quem = r.gente.filter((p) => p.obra && estadoDe(p, t)?.s.obra === o.k).map((p) => p.cargo.toLowerCase())
     if (quem.length) razoes.push(diz('Trabalham aqui: ', 'Working here: ') + `${quem.join(', ')}.`)
+    else if (r.gente.some((p) => p.obra && estadoDe(p, t)?.s.some)) razoes.push(diz('Ninguém trabalha aqui no escuro: a obra continua de manhã.', 'Nobody works here in the dark: the building goes on in the morning.'))
     const tem = s.montes.filter((m) => m.tem > 0).map((m) => `${m.nome.toLowerCase()} ${m.tem}`)
     razoes.push(tem.length ? diz('No canteiro: ', 'On the site: ') + `${tem.join(', ')}.` : diz('Sem material no canteiro agora.', 'No material on the site right now.'))
   }
@@ -374,8 +381,6 @@ function iluminar() {
   return true
 }
 // --- the hour: the sun, the lamps and the colours follow the world's clock ---
-// `?hora=18.5` holds the page at one hour, so a picture can be taken twice.
-const horaFixa = url.has('hora') ? ((+url.get('hora') % 24) + 24) % 24 : null
 // The sun moves in steps of about half a degree: between two of them the shadows stand still and need not be painted.
 const PASSOS_DO_SOL = 32
 let horaVista = null
@@ -437,7 +442,7 @@ function fumegar() {
 function alumiar() {
   const casas = uni.uCasas.value > 0.9 ? [...obras.values()].filter((o) => o.lampada && !o.roupa && (o.com || o.malha.grupo.visible)) : []
   if (uni.uCasas.value > 0.9 && nivel < 2) for (const [id, s] of canteiros.sitios) if (s.lampada && relogio.agora >= s.obra.t1) casas.push({ ...s.obra.lote, id, janelas: s.janelas, lampada: s.lampada })
-  lumes.por(casas, [], vista)
+  lumes.por(casas, LUZES.uLume.value.x > 0 && uni.uCasas.value > 0.9 ? moradores.lanternas(relogio.agora) : [], vista)
 }
 let antes = performance.now(), lento = 0, rapido = 0, contar = 0, giroVisto = null
 function quadro(agora) {
