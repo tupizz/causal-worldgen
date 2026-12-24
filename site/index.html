@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<!--meta-->
+<style>
+  :root { --fundo: #edf0ef; --placa: #f7f9f8; --tinta: #2c3131; --fraca: #5d6463; --fio: rgb(44 49 49 / .14); --ambar: #f2a81d }
+  @media (prefers-color-scheme: dark) { :root { --fundo: #151918; --placa: #1f2423; --tinta: #e7ecea; --fraca: #a3acaa; --fio: rgb(231 236 234 / .14) } }
+  * { box-sizing: border-box; margin: 0 }
+  body { background: var(--fundo); color: var(--tinta); font: 15px/1.6 Menlo, "DejaVu Sans Mono", Consolas, monospace; -webkit-font-smoothing: antialiased; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left) }
+  main, header, footer { max-width: 1200px; margin: 0 auto; padding-inline: clamp(16px, 4vw, 40px) }
+  a { color: inherit; text-underline-offset: 4px; text-decoration-color: var(--fio) }
+  a:hover { text-decoration-color: var(--ambar) }
+  :focus-visible { outline: 2px solid var(--ambar); outline-offset: 3px }
+  header { padding-block: clamp(32px, 7vw, 72px) clamp(24px, 4vw, 40px) }
+  h1 { font-size: clamp(26px, 5vw, 46px); font-weight: 400; line-height: 1.1; letter-spacing: -.03em }
+  header p { margin-top: 16px; max-width: 58ch; color: var(--fraca); text-wrap: pretty }
+  figure a, .outras a { display: block; text-decoration: none }
+  .quadro { display: block; overflow: hidden; border-radius: 12px; box-shadow: 0 0 0 1px var(--fio), 0 24px 48px -32px rgb(0 0 0 / .45); background: var(--placa) }
+  .quadro img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .4s cubic-bezier(.2, 0, 0, 1) }
+  a:hover .quadro img { transform: scale(1.015) }
+  a:active .quadro { transform: scale(.995) }
+  .nome { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 2px 0; font-size: 16px }
+  .nome::after { content: "→"; color: var(--fraca); transition: translate .15s }
+  a:hover .nome::after { translate: 3px 0; color: var(--ambar) }
+  .mundo .quadro { aspect-ratio: 16 / 9 }
+  .outras { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; margin-top: 40px }
+  .outras .quadro { aspect-ratio: 16 / 10 }
+  footer { display: flex; flex-wrap: wrap; gap: 8px 28px; padding-block: 56px 40px; color: var(--fraca); font-size: 13px }
+  footer a { padding-block: 8px }
+  @media (max-width: 760px) {
+    .mundo .quadro { aspect-ratio: 4 / 5 }
+    .outras { grid-template-columns: 1fr }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important } }
+</style>
+<header>
+  <h1>causal-worldgen</h1>
+  <p>A from-scratch procedural world where every river, road, house and person is there for a reason the engine can state.</p>
+</header>
+<main>
+  <figure class="mundo">
+    <a href="/world">
+      <span class="quadro"><picture>
+        <source media="(max-width: 760px)" srcset="/media/phone-world.webp">
+        <img src="/media/world-village.webp" width="1800" height="1125" alt="A village beside its river, with stone bridges, a water mill, a church on the square and fields around" fetchpriority="high">
+      </picture></span>
+      <span class="nome">Endless world</span>
+    </a>
+  </figure>
+  <div class="outras">
+    <a href="/builder"><span class="quadro"><img src="/media/builder.webp" width="1200" height="750" alt="A half-built stone house among finished ones, with villagers and a well" loading="lazy"></span><span class="nome">Builder game</span></a>
+    <a href="/village"><span class="quadro"><img src="/media/village.webp" width="1800" height="1125" alt="A whole village with a church, mills, a bridge and a ruined tower" loading="lazy"></span><span class="nome">Village</span></a>
+    <a href="/plants"><span class="quadro"><img src="/media/plants.webp" width="1800" height="1125" alt="One plant species shown up close" loading="lazy"></span><span class="nome">Plant bench</span></a>
+  </div>
+</main>
+<footer>
+  <a href="https://github.com/tupizz/causal-worldgen">Source</a>
+  <a href="https://github.com/tupizz/causal-worldgen/tree/main/docs">Documentation</a>
+</footer>
+</html>
