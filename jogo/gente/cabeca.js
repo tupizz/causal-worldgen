@@ -127,7 +127,7 @@ export function cabeca(F, r, m, nivel) {
   const aro = (y, rx, rz, cor, inclina = 0) => ({ p: [0, hc + y * k, inclina * k], rx: rx * k * largo, rz: rz * k, cor, dy: ergue })
   // Brims ride back on the head, so the face stays in sight from above.
   let ergue
-  const copa = (aneis, seg = [28, 13, 7][nivel], o = {}) => F.anel(aneis, seg, { peso: 'cabeca', ...o })
+  const copa = (aneis, seg = [40, 13, 7][nivel], o = {}) => F.anel(aneis, seg, { peso: 'cabeca', ...o })
   if (ch === 'palha' || ch === 'veu') {
     ergue = (g, c, s) => s * 0.032 * k
     const trama = (base) => (c, s, g) => sombrear(base, Math.floor(g * 7) & 1 && nivel < 2 ? 0.92 : 1.02)

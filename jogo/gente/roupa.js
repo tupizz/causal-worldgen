@@ -85,7 +85,7 @@ export function corpo(F, r, m, nivel) {
     if (longo && Math.abs(y - (joelho - 0.012)) < 0.008) { const q = 0.5 * Math.min(1, Math.abs(f - 0.5) * 3); return [f < 0.5 ? 'saiaT' : 'saiaF', 'joelho', 'joelhoT', q, (1 - q) * f] }; return longo && y < joelho ? ['joelho', 'joelhoT', f] : ['quadril', 'saiaF', 'saiaT', 1 - w, w * f] }
   // Where the cloth is at share `k` from the waist to the hem, `mais` outside it.
   const pano = (k, mais, cor, ate = yb, amp = 1) => { const y = lerp(yc, ate, k), e = Math.pow(k, saia ? 0.75 : 0.9), dobra = (g) => (pregas ? Math.cos(g * pregas + fase) * k * amp : 0); return { p: [0, y, wz * (1 - k)], rx: lerp(wX + 0.006, hX, e) + mais, rz: lerp(wZ + 0.006, hZ, e) + mais, r: (g) => 1 + (saia ? 0.075 : 0.05) * dobra(g), peso: doPano(k * Math.min(1, (yc - ate) / (yc - m.H + 0.09)), y), cor: typeof cor === 'function' ? cor : (c, s, g) => sombrear(cor, 1 + 0.2 * dobra(g)) } }
-  const filas = [saia ? (yb < joelho - 0.05 ? 6 : 10) : 4, 4, 2][nivel], seg = [pregas * 4 || 32, 14, 8][nivel]
+  const filas = [saia ? (yb < joelho - 0.05 ? 6 : 10) : 4, 4, 2][nivel], seg = [pregas * 6 || 44, 14, 8][nivel]
   // A long skirt has rows either side of the knee, where it breaks when its owner sits.
   const dobras = yb < joelho - 0.05 ? [joelho + 0.115, joelho + 0.06, joelho + 0.018, joelho - 0.012, joelho - 0.042].map((y) => (yc - y) / (yc - yb)) : []
   const corte = [...Array.from({ length: filas + 1 }, (_, i) => i / filas).filter((k) => dobras.every((q) => Math.abs(q - k) > 0.05)), ...dobras].sort((x, y) => x - y)
