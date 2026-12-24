@@ -87,6 +87,8 @@ function ordenar(g, idx, pos, giro) {
 function dirigir(m, giro) {
   const g = m.geometry, { inicio, onde, sol } = g.userData.faces
   m.onBeforeRender = (r, c, camera) => {
+    // Seen from below the water, other faces show: draw them all.
+    if (camera.userData.espelho) return g.setDrawRange(0, Infinity)
     const e = camera.matrixWorld.elements, az = Math.atan2(e[8], e[10]) - giro, a = Math.floor((az - JANELA) / PASSO), b = Math.floor((az + JANELA) / PASSO), s = volta(a), de = inicio[onde(s)]
     g.setDrawRange(de, inicio[onde(s + b - a) + 1] - de)
   }
