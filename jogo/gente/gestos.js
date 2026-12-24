@@ -60,7 +60,7 @@ export function parado(C, k) {
   const q = Math.floor(t / 9), u = t - q * 9, qual = Math.floor(frac(s1(q * 91.7 + j.fase) * 4375.85) * 6), w = u < 3.6 ? Math.min(suave(u / 0.55), suave((3.6 - u) / 0.55)) : 0
   if (!w) return
   const ir = (lado, x, y, z, abre = 0.3) => { const o = MAO[lado]; for (const [i, v] of [x, y, z].entries()) C[o + i] += (v - C[o + i]) * w; C[o + ABRE] = abre }
-  if (qual === 0 && !idoso) { ir(1, m.lo * 0.55, m.hc + 0.1 + s1(t * 17) * 0.008, 0.02 + c1(t * 17) * 0.012, 0.15); polo(C, 1, 1, 0.3, 0.2); C[CAB + 1] += 0.14 * w; C[CAB + 2] += 0.09 * w }
+  if (qual === 0 && !idoso) { ir(1, (m.hc - m.cabeca) * 0.9, m.hc + (m.hc - m.cabeca) * 1.15 + s1(t * 17) * 0.008, 0.02 + c1(t * 17) * 0.012, 0.15); polo(C, 1, 1, 0.3, 0.2); C[CAB + 1] += 0.14 * w; C[CAB + 2] += 0.09 * w }
   else if (qual === 1) for (const d of [0, 1]) { ir(d, (d ? 1 : -1) * (m.lo * 0.72), m.cintura - 0.01, 0.015, 0.2); polo(C, d, d ? 1 : -1, 0, -0.35) }
   else if (qual === 2) for (const d of [0, 1]) { ir(d, (d ? 1 : -1) * 0.035, m.H + 0.02, -0.12 * m.gr, 0); polo(C, d, d ? 1 : -1, 0.1, -0.5) }
 }

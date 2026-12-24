@@ -259,7 +259,7 @@ function solver(e, ctx, g, obj, dt, anda, k, chao, tempo) {
   // Blinks, and the eyes get there before the head does.
   e.pisca -= dt
   if (e.pisca < -0.13) e.pisca = 1.8 + frac(tempo * 7.31 + r.jeito.fase) * 4
-  filho(W, P, O.palpebras, O.cabeca, 0, 0, 0, 0, e.pisca < 0 ? -0.022 * r.cabecaT * CABECA * Math.sin((-e.pisca / 0.13) * Math.PI) : 0, 0)
+  filho(W, P, O.palpebras, O.cabeca, 0, 0, 0, 0, e.pisca < 0 ? -0.0215 * r.cabecaT * CABECA * Math.sin((-e.pisca / 0.13) * Math.PI) : 0, 0)
   filho(W, P, O.sobrancelhas, O.cabeca, 0, 0, 0, 0, C[CENHO] * 0.007, 0)
   filho(W, P, O.olhos, O.cabeca, 0, 0, 0, limitar((yaw - h[0]) * 0.012, -0.005, 0.005), limitar((h[1] - arfa) * 0.008, -0.003, 0.003), 0)
 
