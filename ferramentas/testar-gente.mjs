@@ -1,5 +1,5 @@
 // The people, measured where the page puts them. The scenarios and limits come from FALHAS-GENTE.md.
-//   node ferramentas/testar-gente.mjs [variedade] [pano] [andar] [gestos] [ladeira]
+//   node ferramentas/testar-gente.mjs [variedade] [caras] [pano] [andar] [gestos] [ladeira]
 // Writes fotos/testar-gente.json with the commit, every scenario, what was expected and what came out.
 import { writeFileSync, mkdirSync } from 'node:fs'
 import { execSync } from 'node:child_process'
@@ -48,6 +48,34 @@ if (quer('variedade')) {
   const faixa = (l) => Math.max(...l) - Math.min(...l)
   conferir('corpos adultos variam de altura e de largura', 'faixa de 0,15 e 0,35 ou mais', `${faixa(alturas).toFixed(2)} e ${faixa(larguras).toFixed(2)}`, faixa(alturas) >= 0.15 && faixa(larguras) >= 0.35)
   conferir('nenhuma criança de barba', '0', `${criancaBarba}`, criancaBarba === 0)
+}
+
+// At rest, seen as the game sees people (from above, at the isometric elevation), no brow rises towards its outer end.
+if (quer('caras')) {
+  const { navegador, pagina, erros } = await abrirPalco()
+  await pagina.evaluate(PRONTOS)
+  const r = await pagina.evaluate(() => {
+    const ce = Math.sqrt(2 / 3), se = Math.sqrt(1 / 3), nota = { pior: -9, quem: '', medidas: 0 }
+    for (let n = 0; n < 6; n++) {
+      const gente = Array.from({ length: 8 }, (_, i) => fazer({ id: 300 + n * 8 + i, oficio: 'morador', fem: i % 2 === 0, idade: i === 5 ? 'crianca' : i === 6 ? 'idoso' : undefined, x: i * 1.2, z: 0, ang: 0 }))
+      palco.vestirGrupo(gente); palco.por(gente); palco.olhar({ x: 4, z: 0, alt: 3 }); rodar(10 + n * 9, 13 + n * 9)
+      for (const b of gente) {
+        const s = palco.bonecos.pele(b)
+        for (const [v, lado] of ['sobrancelha', 'cilio'].flatMap((n) => [-1, 1].map((l) => [s.partes[n] ?? [], l]))) {
+          const meus = v.filter((i) => Math.sign(s.antes[i][0]) === lado).sort((a, c) => Math.abs(s.antes[a][0]) - Math.abs(s.antes[c][0]))
+          if (meus.length < 6) continue
+          // Height on the screen of a camera in front and above, with the head straight: where it looks must not decide.
+          const tela = (l) => l.reduce((q, i) => q + s.antes[i][1] * ce - s.antes[i][2] * se, 0) / l.length * s.escala, sobe = tela(meus.slice(-5)) - tela(meus.slice(0, 5))
+          nota.medidas++
+          if (sobe > nota.pior) { nota.pior = sobe; nota.quem = `${b.oficio} ${b.id ?? ''}` }
+        }
+      }
+    }
+    return nota
+  })
+  conferir('em repouso, vista de cima: quanto a ponta de fora da sobrancelha ou do cílio fica acima da de dentro', 'até 2 mm', `${(r.pior * 1000).toFixed(1)} mm (${r.quem}; ${r.medidas} linhas)`, r.medidas > 40 && r.pior <= 0.002)
+  conferir('sem erros no console do palco (caras)', '0', `${erros.length}${erros.length ? ': ' + erros[0] : ''}`, !erros.length)
+  await navegador.close()
 }
 
 if (quer('pano')) {
