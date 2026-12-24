@@ -123,6 +123,8 @@ The [glossary](docs/glossary.md) translates the ones you will meet.
 
 ## Documentation
 
+- [The idea](docs/idea.md)
+- [How the assets are made](docs/assets.md)
 - [Architecture](docs/architecture.md)
 - [The engine and its rules](docs/engine.md), with a worked example of teaching it something new
 - [Rendering](docs/rendering.md)
