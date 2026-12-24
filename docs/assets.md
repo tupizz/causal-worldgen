@@ -46,8 +46,8 @@ console.log(tower.total) // how many of each kind: blocks, dressed stones, beams
 | Plants and trees | branches grown towards points, folded leaves, bending blades | `gerador/flora.js`, `cena/plantas-vivas.js` | [Plants](assets/plants.md) |
 | Surfaces and ground | formulas in the shader, seven seamless ground layers | `cena/materia.js`, `cena/solo.js`, `mundo/terreno.js` | [Surfaces and ground](assets/materials.md) |
 | People | rings tied to bones, layered clothes, gestures as targets for the hands | `jogo/gente/` | [People](assets/people.md) |
-| Water, clouds, smoke, sound | depth and current, a cloud layer, puffs, oscillators | `mundo/aguas.js`, `mundo/nuvens.js`, `cena/fumaca.js`, `jogo/som.js` | not written yet |
-| Land and villages | noise, rain that runs downhill, rules that place lots | `engine/` | [The engine and its rules](engine.md) |
+| Water, clouds, smoke, sound | depth and current, a cloud layer, puffs, oscillators | `mundo/aguas.js`, `mundo/nuvens.js`, `cena/fumaca.js`, `jogo/som.js` | [Water, clouds, smoke and sound](assets/water-sky-sound.md) |
+| Land and villages | noise, rain that runs downhill, rules that place lots | `engine/` | [Land and villages](assets/land.md) |
 
 ## Taking the pictures again
 
