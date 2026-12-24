@@ -134,6 +134,8 @@ export function malhaDoTerreno(r, mat, lado) {
   const m = new THREE.Mesh(g, mat)
   m.scale.set(lado, 1, lado)
   m.receiveShadow = true
+  // Drawn after everything solid: what trees and houses cover is then never painted.
+  m.renderOrder = 1
   return m
 }
 export const gradeDaTerra = () => grade
