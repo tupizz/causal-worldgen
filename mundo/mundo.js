@@ -1,7 +1,7 @@
 // The page: an endless land under a camera that never tires. Decides what is worth having, asks the workers for it and draws it.
 import * as THREE from 'three'
 import { criarOficiais } from './oficiais.js'
-import { N, LADO } from './oficina.js'
+import { N, LADO, DIST } from './oficina.js'
 import { FICHAS } from './fichas.js'
 import { materialDoTerreno, malhaDoTerreno } from './terreno.js'
 import { materialDaAgua, malhaDaAgua } from './aguas.js'
@@ -19,6 +19,9 @@ import { LINGUA, diz } from '../cena/idioma.js'
 import { criarCanteiros, comNevoa } from './canteiros.js'
 import { estadoDe, casaDeNoite } from '../engine/crescer.js'
 import { criarFumaca } from '../cena/fumaca.js'
+import { criarPoeira } from '../cena/poeira.js'
+import { terraSeca } from '../engine/poeira.js'
+import { neblinaNaHora } from '../engine/neblina.js'
 import { Line2 } from 'three/addons/lines/Line2.js'
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js'
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js'
@@ -56,6 +59,7 @@ const bonecos = criarBonecos(uni), fumaca = criarFumaca(uni); cena.add(bonecos.g
 const retratos = criarRetratos(renderer, uni, { pequeno, semAr: ar.semAr }); cena.add(retratos.malha)
 const reflexo = criarReflexo(renderer, uni, { pequeno }), nuvens = criarNuvens(renderer, uni, { pequeno })
 cena.add(nuvens.manto)
+const poeira = criarPoeira(uni, { pequeno, calmo: matchMedia('(prefers-reduced-motion: reduce)').matches }); cena.add(poeira.malha)
 const lumes = criarLumes(uni); cena.add(lumes.malha)
 const moradores = criarMoradores(), canteiros = criarCanteiros({ cena, matPredio, uni })
 for (const m of new Set(bonecos.grupo.children.map((o) => o.material))) comNevoa(m, uni)
@@ -372,6 +376,16 @@ function medir() { const dpr = Math.min(devicePixelRatio || 1, pequeno ? 2 : 2) 
 let escala = 1
 addEventListener('resize', medir)
 const alturaEm = (x, z) => { for (const p of visiveis) { const L = LADO[p.n], u = x / L - p.i, v = z / L - p.j; if (u >= 0 && v >= 0 && u < 1 && v < 1) return p.r.altura[Math.round(u * N) + Math.round(v * N) * (N + 1)] } return null }
+// How dry and bare the ground is at a point in sight, from the same numbers that colour it; the dew of a misty morning holds it down.
+function secura(x, z) {
+  for (const p of visiveis) {
+    const L = LADO[p.n], u = x / L - p.i, v = z / L - p.j
+    if (u < 0 || v < 0 || u >= 1 || v >= 1) continue
+    const q = (Math.round(u * N) + Math.round(v * N) * (N + 1)) * 4, { dist, clima, lavra } = p.r, metros = (b) => DIST[0] + (b / 255) * (DIST[1] - DIST[0])
+    return terraSeca({ via: metros(dist[q]), agua: metros(dist[q + 1]), lote: metros(dist[q + 2]), acesso: (lavra[q + 3] / 255) * 4 - 1, calcado: lavra[q + 2] / 255, umido: clima[q] / 255, orvalho: neblinaNaHora(horaVista) * 0.85 })
+  }
+  return 0
+}
 function enquadrar() {
   const H = vista.alt, W = H * camera.aspecto, { fx, fz } = dir()
   camera.left = -W; camera.right = W; camera.top = H; camera.bottom = -H
@@ -509,6 +523,8 @@ function quadro(agora) {
   const novo = sombraVelha
   if (iluminar() || sombraVelha || (sombraViva && semSombraHa >= 2)) { renderer.shadowMap.needsUpdate = true; sombraVelha = sombraViva = false; semSombraHa = 0 }
   encostar(renderer.shadowMap.needsUpdate, novo)
+  if (vista.alt < 30) poeira.seguir(aVista, secura)
+  poeira.preparar(vista.x, vista.y, vista.z, uni.uCasas.value > 0.9 ? vista.alt : 99)
   nuvens.preparar(camera, vista)
   renderer.render(cena, camera)
   // After the picture, so it is taken with shadows already up to date; the water shows it from the next frame on.
@@ -524,6 +540,6 @@ medir()
 mostrar(+(url.get('camada') ?? 5))
 criar(true)
 if (url.has('alt')) { vista.alt = alvo.alt = +url.get('alt') }
-window.mundo = { luz, luzes: LUZES, contato, get hora() { return horaVista }, nuvens, bonecos, camera, vista, alvo, raio, elevacao: SE, gente: () => aVista, relogio, moradores, canteiros, mundo, uni, renderer, pedacos, obras, perguntar, mostrar, criar, figuras, cena, oficiais, get resposta() { return resposta }, get apurando() { return enxugando }, get nivel() { return nivel }, get visiveis() { return visiveis.length }, get escala() { return escala }, cheio: () => modelos === FICHAS.length && !!comeco && oficiais.ocupados <= vivendo + enxugando && !pedidos.length && nivel === quer && visiveis.length > 0 && !(nivel === 2 && semRetrato), retratos, get retratadas() { return retratadas.length }, troca: TROCA,
+window.mundo = { luz, poeira, secura, luzes: LUZES, contato, get hora() { return horaVista }, nuvens, bonecos, camera, vista, alvo, raio, elevacao: SE, gente: () => aVista, relogio, moradores, canteiros, mundo, uni, renderer, pedacos, obras, perguntar, mostrar, criar, figuras, cena, oficiais, get resposta() { return resposta }, get apurando() { return enxugando }, get nivel() { return nivel }, get visiveis() { return visiveis.length }, get escala() { return escala }, cheio: () => modelos === FICHAS.length && !!comeco && oficiais.ocupados <= vivendo + enxugando && !pedidos.length && nivel === quer && visiveis.length > 0 && !(nivel === 2 && semRetrato), retratos, get retratadas() { return retratadas.length }, troca: TROCA,
   ver(x, z, alt, giro) { Object.assign(alvo, { x, z }); if (alt) alvo.alt = alt; if (giro !== undefined) alvo.giro = giro; mudou = true } }
 if (captura) { const bate = () => { mudou = true; quadro(performance.now()); setTimeout(bate, 60) }; bate() } else requestAnimationFrame(quadro)

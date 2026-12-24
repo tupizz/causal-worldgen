@@ -9,6 +9,7 @@ import { criarMundoDePecas } from './materia.js'
 import { texturaDeRuido } from './texturas.js'
 import { texturaDaPele } from './pele.js'
 import { criarFumaca } from './fumaca.js'
+import { criarPoeira } from './poeira.js'
 import { criarSombraDeNuvem } from './nuvem.js'
 import { criarContato, pisadas, PE } from './contato.js'
 import { limites } from '../gerador/base.js'
@@ -35,9 +36,9 @@ export function criarMundo({ cena, renderer, tempo, relogio = tempo, cinza = fal
   const chao = criarChao(uni, { leve: pequeno }), agua = criarAgua(renderer, tempo, AZUL, uni)
   // Voxels of what is built shade the ground around it (`aberto`); plants and people, which are not in them, leave marks.
   const contato = criarContato(renderer, uni, { pequeno }), pes = new Float32Array(128 * 4)
-  const fumaca = criarFumaca(uni), recorte = criarRecorte(SOL)
+  const poeira = criarPoeira(uni, { pequeno, calmo: matchMedia('(prefers-reduced-motion: reduce)').matches }), fumaca = criarFumaca(uni), recorte = criarRecorte(SOL)
   chao.relva.renderOrder = 2
-  cena.add(chao.malha, chao.relva, agua.malha, fumaca.malha)
+  cena.add(chao.malha, chao.relva, agua.malha, fumaca.malha, poeira.malha)
   const sombraDeNuvem = nuvens ? criarSombraDeNuvem(uni) : null
   if (sombraDeNuvem) cena.add(sombraDeNuvem)
   // Three.js picks what a pass draws and then draws the shadows, so each is told which pass it is just before.
@@ -55,6 +56,10 @@ export function criarMundo({ cena, renderer, tempo, relogio = tempo, cinza = fal
     let n = 0
     for (const b of m.gente) if (b.boneco && Math.abs((b.boneco.y ?? 0) - m.vila.relevo(b.x, b.z)) < 0.3) n = pisadas(b, pes, n)
     contato.preparar(0, 0, 46, 1, pes, n)
+    // The square is paved; the worn earth of the streets and yards is what `chao` painted.
+    const { x, z, r } = m.vila.praca
+    poeira.seguir(m.gente, (a, b) => (Math.hypot(a - x, b - z) < r + 0.4 ? 0 : chao.seca(a, b)))
+    poeira.preparar(0, 0, 0, 99)
   }
   const m = {
     uni, chao, agua, contato, sombraDeNuvem, pecas: null, vila: null, gente: [],
@@ -97,7 +102,7 @@ export function criarMundo({ cena, renderer, tempo, relogio = tempo, cinza = fal
       uni.uFolhas.value = m.pecas.folhagem(parte, px)
       recorte.apontar(camera, agua.mirar(camera))
       m.pecas.recortar(recorte)
-      agua.refletir(cena, camera, [chao.malha, chao.relva, fumaca.malha, ...(sombraDeNuvem ? [sombraDeNuvem] : []), ...esconder])
+      agua.refletir(cena, camera, [chao.malha, chao.relva, fumaca.malha, poeira.malha, ...(sombraDeNuvem ? [sombraDeNuvem] : []), ...esconder])
       renderer.render(cena, camera)
     },
   }

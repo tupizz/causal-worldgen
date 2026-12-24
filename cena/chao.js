@@ -181,6 +181,8 @@ export function criarChao(uni, { leve = false } = {}) {
       tex.needsUpdate = true
       mudou = false
     },
+    // How bare and dry the ground is at a point: worn earth away from the water.
+    seca: (x, z) => Math.max(0, ler(x, z, 0) * 1.6 - 0.6) * (1 - ler(x, z, 2)),
     // Where somebody has walked, the grass comes alive.
     pisar(x, z, r = 3.4) { pintar(x, z, r, 1, 1, 0.5) },
     enviar(agora) { if (mudou && (agora - antes > 0.12 || agora < antes)) { tex.needsUpdate = true; mudou = false; antes = agora } },
