@@ -1,7 +1,9 @@
 // Uses the endless world the way a person does and prints expected vs. actual for each step.
-//   node ferramentas/testar-mundo.mjs [obra] [semGuardar] [uso] [passeio] [telefone] [deitado] [faixa] [longe] [sozinho] [fluidez]
+//   node ferramentas/testar-mundo.mjs [obra] [semGuardar] [uso] [passeio] [telefone] [deitado] [faixa] [longe] [sozinho] [fluidez] [desempenho]
 import { mkdirSync } from 'node:fs'
 import { abrir, raiz } from './navegador.mjs'
+import { CENAS as VISTAS, abrirMedida, quantil } from './medidor.mjs'
+import { ORCAMENTO, TETO_GPU } from './orcamento.mjs'
 mkdirSync(raiz + 'fotos', { recursive: true })
 const { navegador } = await abrir({ arquivo: 'mundo.html' })
 let falhas = 0
@@ -215,6 +217,23 @@ const CENAS = {
     const { p, conferir, buracos, ler, fim, abriu } = await abrirPagina('sozinho', '?sozinho&m=5')
     conferir('sem ajudantes, a página faz tudo sozinha', 'menos de 40 s', `${(abriu / 1000).toFixed(1)} s, local ${await p.evaluate(() => mundo.oficiais.local)}`, abriu < 40000 && await p.evaluate(() => mundo.oficiais.local))
     await p.mouse.click(640, 420); await p.waitForFunction(() => !cartao.hidden, null, { timeout: 15000 }).catch(() => {}); conferir('e responde', 'nome e motivos', JSON.stringify((await ler()).cartao), (await ler()).cartao?.length > 1); conferir('tela cheia', 'menos de 0,1% vazio', await buracos(), (await buracos()) < 0.001); await fim()
+  },
+  // Each part of the world keeps within its share (see orcamento.mjs); going past it fails here.
+  async desempenho() {
+    const linhas = (feitas.desempenho = []), conferir = (o, esperado, obtido, ok) => { if (!ok) falhas++; linhas.push(`${ok ? 'ok   ' : 'FALHA'} desempenho: ${o} | esperado: ${esperado} | obtido: ${obtido}`) }
+    const m = await abrirMedida(navegador, raiz + 'mundo.html')
+    for (const [cena, partes] of Object.entries(ORCAMENTO)) {
+      await m.ir(VISTAS[cena])
+      const c = await m.contar()
+      for (const [parte, [tri, chamadas]] of Object.entries(partes)) {
+        const q = parte === 'total' ? c : c.partes[parte], mil = Math.round(q.tri / 1000)
+        conferir(`${VISTAS[cena].nome}, ${parte}`, `até ${tri} mil triângulos e ${chamadas} chamadas`, `${mil} mil e ${q.chamadas}`, mil <= tri && q.chamadas <= chamadas)
+      }
+      const t = await m.medir({ quadros: 90, partes: [] }), gpu = quantil(t.tempos[0].map((x) => x[0]), 0.1)
+      conferir(`${VISTAS[cena].nome}, tempo da placa`, `até ${TETO_GPU[cena]} ms`, `${gpu.toFixed(2)} ms`, gpu <= TETO_GPU[cena])
+    }
+    conferir('sem erros no console', 0, m.erros.length, !m.erros.length)
+    await m.fechar(); console.log(linhas.join('\n'))
   },
   async fluidez() {
     const { p, conferir, pronta, fim } = await abrirPagina('fluidez', '#m=2', { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 })

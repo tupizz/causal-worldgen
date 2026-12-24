@@ -126,8 +126,9 @@ export function criarFiguras(renderer, uni, elevacao, { reduz = 1 } = {}) {
     alvo, alvoSol, vivos, malhas, receber,
     // The outline of the crowns as the sun sees them never changes.
     prontas() { tabela.needsUpdate = true; fotografar(alvoSol, ELEV_SOL, GIRO_SOL, (i) => [dados[i * 12 + 4], dados[i * 12 + 8], dados[i * 12 + 9]], 2); girado = null },
-    virar(giro) {
-      if (girado !== null && Math.abs(giro - girado) < 0.004) return
+    // While the camera is still turning, a picture a couple of degrees old passes for the right one; taking them all is dear.
+    virar(giro, parado) {
+      if (girado !== null && Math.abs(giro - girado) < (parado ? 1e-4 : 0.05)) return
       girado = giro
       proprios.uDireita.value.set(Math.cos(giro), 0, -Math.sin(giro)); proprios.uFrente.value.set(Math.sin(giro), 0, Math.cos(giro))
       fotografar(alvo, elevacao, giro, (i) => [dados[i * 12 + 4], dados[i * 12 + 5], dados[i * 12 + 6]], 1)
