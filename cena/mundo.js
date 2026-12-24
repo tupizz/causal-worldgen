@@ -1,7 +1,7 @@
 // Everything the village page and the game share: light, ground, river, pieces and plants, drawn together.
 import * as THREE from 'three'
 import { iluminarDia, SOL, FUNDO } from './luz.js'
-import { criarRecorte } from './recorte.js'
+import { criarRecorte, QUADRO, SOMBRA, REFLEXO } from './recorte.js'
 import { criarAgua, AZUL } from './agua.js'
 import { criarChao } from './chao.js'
 import { criarMundoDePecas } from './materia.js'
@@ -34,6 +34,12 @@ export function criarMundo({ cena, renderer, tempo, relogio = tempo, cinza = fal
   cena.add(chao.malha, chao.relva, agua.malha, fumaca.malha)
   const sombraDeNuvem = nuvens ? criarSombraDeNuvem(uni) : null
   if (sombraDeNuvem) cena.add(sombraDeNuvem)
+  // Three.js picks what a pass draws and then draws the shadows, so each is told which pass it is just before.
+  const sombras = renderer.shadowMap, desenharSombras = sombras.render
+  cena.onBeforeRender = (r, c, camera) => m.pecas?.passar(camera.userData.espelho ? REFLEXO : QUADRO)
+  sombras.render = (luzes, c, camera) => { if (c === cena && sombras.needsUpdate) m.pecas?.passar(SOMBRA); desenharSombras.call(sombras, luzes, c, camera) }
+  // Everything is placed once for the two or three passes of a frame.
+  cena.matrixWorldAutoUpdate = false
   const m = {
     uni, chao, agua, sombraDeNuvem, pecas: null, vila: null,
     carregar(vila) {
@@ -67,6 +73,7 @@ export function criarMundo({ cena, renderer, tempo, relogio = tempo, cinza = fal
       // One shadow map serves both the reflection and the picture.
       renderer.shadowMap.autoUpdate = false
       renderer.shadowMap.needsUpdate = true
+      cena.updateMatrixWorld()
       uni.uFolhas.value = m.pecas.folhagem(parte, px)
       recorte.apontar(camera, agua.mirar(camera))
       m.pecas.recortar(recorte)

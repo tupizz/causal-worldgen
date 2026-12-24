@@ -283,6 +283,8 @@ export function criarMundoDePecas(pecas, uni) {
       floresta.recortar(recorte)
       emPe?.recortar(recorte)
     },
+    // Told before each pass of a frame picks what it draws.
+    passar: floresta.passar,
     // Wheels and sails only start once every part of them is up.
     girar(dt, completa) {
       for (const r of rodas) {
