@@ -5,7 +5,7 @@ import { RUIDO } from './glsl.js'
 import { SOMBRA, REFLEXO } from './recorte.js'
 
 // Lambert light that wraps around leaves, because leaves let light through.
-export const LUZ_FOLHA = THREE.ShaderChunk.lights_lambert_pars_fragment.replace('float dotNL = saturate( dot( geometryNormal, directLight.direction ) );', 'float dNL = dot( geometryNormal, directLight.direction ), dotNL = mix( saturate( dNL ), saturate( ( dNL + 0.4 ) / 1.4 ), vFolha );')
+export const LUZ_FOLHA = THREE.ShaderChunk.lights_lambert_pars_fragment.replace('float dotNL = saturate( dot( geometryNormal, directLight.direction ) );', 'float dNL = dot( geometryNormal, directLight.direction ), bate = saturate( dNL ); vec3 dotNL = mix( vec3( bate ), bate + ( saturate( ( dNL + 0.5 ) / 1.5 ) - bate ) * vec3( 1.25, 1.45, 0.45 ), vFolha );')
 // Leaves are lit by the shape of the crown, whichever side of them is seen.
 const NORMAL_COPA = 'float faceDirection = 1.0; vec3 normal = normalize( vNormal ); vec3 nonPerturbedNormal = normal;'
 
