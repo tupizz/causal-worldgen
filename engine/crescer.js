@@ -249,7 +249,10 @@ export function criarObras({ mundo, chao, v, gente, moradia }) {
     for (const [m, l] of Object.entries(retiradas)) { montes[m].eventos = [...montes[m].eventos.map(([q, n]) => [q, n]), ...l].sort((a, b) => a[0] - b[0]) }
     // Down from the roof and round to the front.
     for (const q of construtores) { const e = trilha.get(q); if (e.alto) { const [u, w] = paraDentro(t, ...base); andar(q, rota(e, { u, w, y: 0 }), { f: d('Desce e olha a casa pronta.', 'Climbs down to look at the finished house.') }); e.alto = null } }
-    const fim = Math.max(livre, ...turma.map((q) => trilha.get(q).t)) + 2
+    const acaba = () => Math.max(livre, ...turma.map((q) => trilha.get(q).t)) + 2
+    // Whoever is done a night before the last one sleeps at home and comes back to see the house.
+    for (const q of construtores) if (acaba() > fecha(q) + 30) dormir(q, base)
+    const fim = acaba()
     // Whoever has carried everything stays by the heaps, mixing mortar, until the house is done.
     const pilhaDeMassa = montes.pedra ?? Object.values(montes)[0]
     for (const [n, q] of carregadores.entries()) if (!construtores.includes(q) && pilhaDeMassa) { const [px, pz] = pilhaDeMassa.pe, lado = [[0, 0], [1.1, 0], [-1.1, 0], [0, 1.1], [0, -1.1]].slice(n).find(([a, b]) => chao.pesar(px + a, pz + b)) ?? [0, 0]; const onde = [px + lado[0], pz + lado[1]], e = trilha.get(q)
