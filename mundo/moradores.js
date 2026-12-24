@@ -2,9 +2,13 @@
 // Where each one is follows from the clock alone; only the clock is remembered, on the person's own device.
 import { estadoDe } from '../engine/crescer.js'
 import { vestirGrupo } from '../jogo/gente/aparencia.js'
+import { DIA_INTEIRO, horaDe, segundoDe } from '../cena/sol.js'
 
 // A visitor arrives with the first walls already going up.
 const INICIO = 230, FOLGA = 0.55
+// The page always opens by day. A clock left in the dark goes on to the next morning, and never back, or a wall would come down again.
+const MANHA = 8, TARDE = 17
+const deDia = (t) => { const h = horaDe(t), s = segundoDe(MANHA); return h >= MANHA && h <= TARDE ? t : t + (((s - t) % DIA_INTEIRO) + DIA_INTEIRO) % DIA_INTEIRO }
 
 export function criarRelogio(mundo) {
   const chave = () => `mundo-relogio:${mundo.semente}:${Object.values(mundo.ajustes).join(',')}`
@@ -12,7 +16,7 @@ export function criarRelogio(mundo) {
   const gravar = () => { try { localStorage.setItem(de, t.toFixed(1)) } catch { /* private windows may refuse */ } gravado = t }
   return {
     get agora() { return t },
-    abrir() { de = chave(); let v = NaN; try { v = +localStorage.getItem(de) } catch { /* as above */ } t = v > 0 ? v : INICIO; gravado = t },
+    abrir() { de = chave(); let v = NaN; try { v = +localStorage.getItem(de) } catch { /* as above */ } t = deDia(v > 0 ? v : INICIO); gravado = t },
     andar(dt) { t += dt; if (Math.abs(t - gravado) > 3) gravar() },
     por(v) { t = v; gravar() },
     gravar,
