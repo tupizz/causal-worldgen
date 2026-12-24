@@ -63,6 +63,7 @@ export function criarMoradores() {
       if (!naTela(b.bx, b.y, b.bz)) { b.fora = true; continue }
       if (b.fora) { b.ox = b.oz = 0; b.fora = false }
       b.dono = r; b.ang = s.ang; b.andando = !!s.s.anda; b.andou = s.andou || b.andou; b.gesto = s.s.g ?? null; b.carga = s.s.c ?? null; b.trabalhando = !!s.s.g; b.faz = s.s.f ?? ''; b.obra = s.s.obra ?? null
+      b.alvo = s.s.t ? [r.v.x + s.s.t[0], s.s.t[1], r.v.z + s.s.t[2]] : null
       b.d = Math.hypot(b.bx - centro.x, b.bz - centro.z); aVista.push(b)
     }
     if (aVista.length > max) aVista = aVista.sort((a, b) => a.d - b.d).slice(0, max)

@@ -189,7 +189,10 @@ export function criarObras({ mundo, chao, v, gente, moradia }) {
         const o = onde[i], caminho = rota({ alto: aqui, segs: [] }, o), longe = comprimento(caminho) > 1.2, [ox, oz] = paraFora(t, o.no ? o.cu : o.cu * 0.9, o.no ? o.cw + 0.01 : o.cw * 0.9)
         if (longe) andar(q, caminho, { c: levando ?? ferramenta, f: texto, obra: k })
         const dura = longe ? cada : Math.max(cada, passos(caminho))
-        fazer(q, dura, { p: longe ? caminho.slice(-3) : caminho, g: gesto, c: ferramenta, olha: [ox - v.x, oz - v.z], f: texto, obra: k, poe: [[ato.camada, ato.i, ato.modo]] })
+        // The spot of the piece the tool works: the nearest of it to where the hands of somebody standing there are.
+        const cx = ato.caixa, du = o.cu - o.u, dw = o.cw - o.w, passo = Math.min(1, 0.55 / (Math.hypot(du, dw) || 1)), dentroDe = (q, e) => Math.min(cx.max[e], Math.max(cx.min[e], q))
+        const toca = gesto === 'medir' ? undefined : rel(...mundoDe(dentroDe(o.u + du * passo, 0), dentroDe(o.w + dw * passo, 2), dentroDe(o.y + 0.7, 1)))
+        fazer(q, dura, { p: longe ? caminho.slice(-3) : caminho, g: gesto, t: toca, c: ferramenta, olha: [ox - v.x, oz - v.z], f: texto, obra: k, poe: [[ato.camada, ato.i, ato.modo]] })
         const c = camadas[ato.camada]; (ato.modo === 'poe' ? c.poe : c.tira)[ato.i] = e.t - dura * 0.05
         aqui = o
       })
@@ -206,7 +209,7 @@ export function criarObras({ mundo, chao, v, gente, moradia }) {
     const fim = Math.max(livre, ...turma.map((q) => trilha.get(q).t)) + 2
     // Whoever has carried everything stays by the heaps, mixing mortar, until the house is done.
     const pilhaDeMassa = montes.pedra ?? Object.values(montes)[0]
-    for (const [n, q] of carregadores.entries()) if (!construtores.includes(q) && pilhaDeMassa) { const [px, pz] = pilhaDeMassa.pe, lado = [[0, 0], [1.1, 0], [-1.1, 0], [0, 1.1], [0, -1.1]].slice(n).find(([a, b]) => chao.pesar(px + a, pz + b)) ?? [0, 0]; andar(q, via(paraMundo(trilha.get(q).segs.at(-1).p), [px + lado[0], pz + lado[1]]), { c: 'pa', f: 'Volta ao canteiro para amassar o barro.', obra: k }); const e = trilha.get(q); if (fim - 2 > e.t) fazer(q, fim - 2 - e.t, { p: e.segs.at(-1).p.slice(-3), g: 'cavar', c: 'pa', olha: [pilhaDeMassa.x - v.x, pilhaDeMassa.z - v.z], f: 'Amassa o barro no canteiro, para assentar as peças.', obra: k }) }
+    for (const [n, q] of carregadores.entries()) if (!construtores.includes(q) && pilhaDeMassa) { const [px, pz] = pilhaDeMassa.pe, lado = [[0, 0], [1.1, 0], [-1.1, 0], [0, 1.1], [0, -1.1]].slice(n).find(([a, b]) => chao.pesar(px + a, pz + b)) ?? [0, 0]; andar(q, via(paraMundo(trilha.get(q).segs.at(-1).p), [px + lado[0], pz + lado[1]]), { c: 'pa', f: 'Volta ao canteiro para amassar o barro.', obra: k }); const e = trilha.get(q); if (fim - 2 > e.t) fazer(q, fim - 2 - e.t, { p: e.segs.at(-1).p.slice(-3), g: 'misturar', c: 'pa', olha: [pilhaDeMassa.x - v.x, pilhaDeMassa.z - v.z], f: 'Amassa o barro no canteiro, para assentar as peças.', obra: k }) }
     for (const q of turma) esperar(q, fim, 'Olha a casa pronta antes de começar a outra.')
     obras.push({
       id: t.id, k, t0: inicio, t1: fim, etapas, camadas,
