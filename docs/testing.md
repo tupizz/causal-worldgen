@@ -45,6 +45,7 @@ npm run test:browser
 | `node ferramentas/testar-jogo.mjs` | Plays with keyboard, mouse and real touch events at phone and tablet sizes. |
 | `node ferramentas/testar-vila.mjs` | Uses the village page. |
 | `node ferramentas/testar-pagina.mjs` | Uses the tower page. |
+| `node ferramentas/testar-sombra.mjs` | Reads the edges of shadows on the picture, at 1, 2 and 3 points per pixel: ropes without gaps, no grain under trees, no flicker when the view moves. |
 | `node ferramentas/testar-gente.mjs` | Measures the residents where the page puts them: variety, faces, feet, hands, tools. |
 | `node ferramentas/testar-lingua.mjs` | Uses the website in English and looks for Portuguese on screen, then checks that Portuguese is there where it should be. Run `npm run build` and `npm run build:site` first. |
 
