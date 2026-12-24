@@ -234,7 +234,7 @@ function solver(e, ctx, g, obj, dt, anda, k, chao, tempo) {
     const dx = olha[0] - s[0], dy = olha[1] - s[1], dz = olha[2] - s[2]
     yaw = limitar(Math.atan2(dx, dz) - C[PEI + 1] - C[CIN + 1] - C[PEL + 4], -1.15, 1.15) + C[CAB] * 0.15
     arfa = limitar(Math.atan2(-dy, Math.hypot(dx, dz)), -0.5, 0.75) + C[CAB + 1] * 0.3
-  } else arfa -= (C[CIN] + C[PEI]) * 0.6 + 0.15
+  } else arfa -= (C[CIN] + C[PEI]) * 0.6 + 0.05
   if (olha) arfa -= (C[CIN] + C[PEI]) * 0.75
   const q = Math.min(1, dt * 6.5), h = e.cabeca
   const hy = limitar((yaw - h[0]) * q, -3.2 * dt, 3.2 * dt), hp = limitar((arfa - h[1]) * q, -2.6 * dt, 2.6 * dt)
