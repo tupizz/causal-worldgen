@@ -19,6 +19,8 @@ Fold what is useful into those pages and delete this one.
 - Three.js read the shadow map 17 times for each point.
   Now six readings tell whether the point is all in the sun or all in the shade, and eight more run only on the edges.
   Two of the six stay next to the point: with all of them further out, the shadow of a rope came out broken.
+- The readings are written out one by one, with their numbers worked out when the page opens.
+  The same readings in a loop whose length was chosen in the shader made the whole frame a third slower by the village.
 - `light.shadow.radius` carries two numbers: the depth of the map in metres in the whole part, and the widest edge, as a share of the map, in the rest.
   Call `amaciar(sun)` after changing the shadow camera, or the edges get the wrong width.
 
@@ -39,8 +41,14 @@ Fold what is useful into those pages and delete this one.
 - Turning through 24 angles, 9 to 158 points in a million change, always alone, in cracks between stones.
 - Before counting what the world costs, wait for `mundo.apurando` to reach zero; `ferramentas/medidor.mjs` does.
 
+## Clouds
+
+- With the camera still, the small picture of the clouds is painted every other frame: they drift less than half a point between two frames.
+
 ## Measuring
 
 - A graphics card that was idle runs its first second or two much faster than the rest.
   The first page measured looks up to 70% cheaper than an identical copy of itself.
   Discard the first round, change the order of the pages, and measure one page against its own copy to learn the size of the error.
+- `emCargas` waits for the whole frame, so it also counts the processor handing it over.
+  To compare two pages by the graphics card alone, read its own timer and divide round by round; the error falls to about 2%.
