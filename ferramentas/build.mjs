@@ -8,7 +8,7 @@ const raiz = new URL('..', import.meta.url).pathname
 const paginas = [
   { entrada: 'cena/torres.js', molde: 'cena/pagina.html', saida: 'torres-em-ruinas.html', titulo: 'Torres em ruínas', botoes: [['pausa', 'Pausar'], ['nova', 'Nova torre'], ['ritmo', 'Ritmo do vídeo']] },
   { entrada: 'cena/vila.js', molde: 'cena/pagina.html', saida: 'vila.html', titulo: 'Vila', botoes: [['pausa', 'Pausar'], ['repetir', 'Montar de novo'], ['nova', 'Nova vila'], ['cor', 'Cinza']] },
-  { entrada: 'jogo/jogo.js', molde: 'jogo/pagina.html', saida: 'construtor.html', titulo: 'Construtor de vilas', botoes: [] },
+  { entrada: 'jogo/jogo.js', molde: 'jogo/pagina.html', saida: 'construtor.html', titulo: 'Construtor de vilas', botoes: [], comprimir: true },
   { entrada: 'cena/bancada.js', molde: 'cena/bancada.html', saida: 'bancada.html', titulo: 'Bancada da vila', botoes: [] },
   { entrada: 'mundo/mundo.js', molde: 'mundo/pagina.html', saida: 'mundo.html', titulo: 'Mundo sem fim', botoes: [], oficina: 'mundo/oficina-worker.js' },
 ]
@@ -21,20 +21,25 @@ async function separar(oficina, entrada, comum) {
   const plugins = [{ name: 'motor', setup(b) { b.onLoad({ filter: /\.js$/ }, ({ path }) => { const i = dos2.indexOf(path); return i < 0 ? null : { contents: `export const { ${nomes[i].join(', ')} } = globalThis.MOTOR[${i}]` } }) } }]
   return { motor, plugins }
 }
+// A page too big for the publisher takes its code compressed and unpacks itself. `scripts` are [id, type, code], run in order.
+async function empacotar(scripts, comum) {
+  const pacote = gzipSync(JSON.stringify(scripts), { level: 9 }).toString('base64')
+  const abrir = (await build({ ...comum, entryPoints: [raiz + 'ferramentas/abrir-pacote.js'], format: 'iife' })).outputFiles[0].text
+  return { pacote, abrir: abrir.replaceAll('</script', '<\\/script') }
+}
 // node ferramentas/build.mjs [page.html ...] builds only those pages
 const so = process.argv.slice(2)
-await Promise.all(paginas.filter((p) => !so.length || so.includes(p.saida)).map(async ({ entrada, molde, saida, titulo, botoes, oficina }) => {
+await Promise.all(paginas.filter((p) => !so.length || so.includes(p.saida)).map(async ({ entrada, molde, saida, titulo, botoes, oficina, comprimir }) => {
   const comum = { bundle: true, minify: true, charset: 'utf8', target: 'es2022', write: false }, seguro = (t) => t.replaceAll('</script', '<\\/script').replace(/\n\s+/g, '\n') // the only line breaks left are inside shader strings
   const { motor, plugins } = oficina ? await separar(raiz + oficina, raiz + entrada, comum) : { motor: '', plugins: [] }
   const r = await build({ ...comum, entryPoints: [raiz + entrada], format: 'esm', plugins }), codigo = seguro(r.outputFiles[0].text)
   // A published page must not carry where it was built.
   if ((motor + codigo).includes(homedir())) throw new Error(`${saida} carrega o caminho desta máquina`)
   let pagina = readFileSync(raiz + molde, 'utf8').replace('/*TITULO*/', titulo).replace('/*BOTOES*/', botoes.map(([id, t]) => `<button id="${id}">${t}</button>`).join(''))
-  if (oficina) {
-    // The endless world outgrew what the publisher takes, so its code travels compressed and the page unpacks itself.
-    const pacote = gzipSync(JSON.stringify([['motor', 'text/javascript', seguro(motor)], ['codigo', 'module', codigo]]), { level: 9 }).toString('base64')
-    const abrir = (await build({ ...comum, entryPoints: [raiz + 'ferramentas/abrir-pacote.js'], format: 'iife' })).outputFiles[0].text
-    pagina = pagina.replace('/*PACOTE*/', pacote).replace('/*ABRIR*/', () => seguro(abrir))
+  if (oficina || comprimir) {
+    const { pacote, abrir } = await empacotar([...(oficina ? [['motor', 'text/javascript', seguro(motor)]] : []), ['codigo', 'module', codigo]], comum)
+    // A template either marks where the package goes or has the usual code tag, which the package replaces.
+    pagina = pagina.replace('<script type="module">/*CODIGO*/</script>', '<script type="text/plain" id="pacote">/*PACOTE*/</script>\n<script>/*ABRIR*/</script>').replace('/*PACOTE*/', pacote).replace('/*ABRIR*/', () => abrir)
   } else pagina = pagina.replace('/*CODIGO*/', () => codigo)
   writeFileSync(raiz + saida, pagina)
   console.log(saida, Math.round(Buffer.byteLength(pagina) / 1024) + ' KB')

@@ -2,7 +2,7 @@
 // Simulated: `jogo.avancar` runs the same rules faster than the clock to reach late moments of the game.
 import { mkdirSync } from 'node:fs'
 import { abrir, raiz } from './navegador.mjs'
-import { testarToque } from './testar-toque.mjs'
+import { testarToque, fluidezNoCelular } from './testar-toque.mjs'
 mkdirSync(raiz + 'fotos', { recursive: true })
 const { navegador, novaPagina } = await abrir({ largura: 1440, altura: 900, escala: 2, arquivo: 'construtor.html' })
 let falhas = 0
@@ -77,5 +77,7 @@ const p = await novaPagina('vila=1')
 await jogarAte(p, 100, true)
 const fps = await p.evaluate(() => new Promise((ok) => { let n = 0; const t0 = performance.now(); const passo = () => { n++; performance.now() - t0 < 3000 ? requestAnimationFrame(passo) : ok(Math.round(n / ((performance.now() - t0) / 1000))) }; requestAnimationFrame(passo) }))
 conferir('fluidez em 2880x1800 com a vila cheia', '>= 50 fps', `${fps} (${(await ler(p)).gente} bonecos)`, fps >= 50)
+for (const c of navegador.contexts()) await c.close()
+await fluidezNoCelular(navegador, conferir)
 await navegador.close()
 process.exitCode = falhas ? 1 : 0

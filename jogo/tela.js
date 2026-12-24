@@ -39,7 +39,7 @@ export function criarOndas(cena) {
 
 // The button that points to the next site: above it when it is on screen, on the edge of the free area when it is not.
 export function porRumo(el, [ax, ay], eu, livre) {
-  const w = el.offsetWidth, h = el.offsetHeight, x0 = livre.esq + w / 2, x1 = livre.dir - w / 2, y0 = livre.topo + h / 2, y1 = livre.base - h / 2
+  const { w, h } = livre, x0 = livre.esq + w / 2, x1 = livre.dir - w / 2, y0 = livre.topo + h / 2, y1 = livre.base - h / 2
   let x = ax, y = ay - h / 2 - 8, ang = 90
   if (x < x0 || x > x1 || y < y0 || y > y1) {
     const dx = ax - eu[0], dy = ay - eu[1], k = Math.min(1, dx > 0 ? (x1 - eu[0]) / dx : dx < 0 ? (x0 - eu[0]) / dx : 1, dy > 0 ? (y1 - eu[1]) / dy : dy < 0 ? (y0 - eu[1]) / dy : 1)

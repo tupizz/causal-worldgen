@@ -62,7 +62,8 @@ Nada disso usa imagem pronta: toda textura é calculada.
 `bancada.html` mostra cada planta de perto.
 
 - `node ferramentas/build.mjs` refaz as páginas. Com nomes no fim (`vila.html construtor.html`), refaz só essas.
-  O código de `mundo.html` vai comprimido dentro da página, que se abre sozinha (`ferramentas/abrir-pacote.js`): sem isso ela passa do tamanho que o `orca artifacts` aceita.
+  O código de `mundo.html` e de `construtor.html` vai comprimido dentro da página, que se abre sozinha (`ferramentas/abrir-pacote.js`): sem isso elas passam do tamanho que o `orca artifacts` aceita.
+  Para comprimir outra página, ponha `comprimir: true` nela em `ferramentas/build.mjs`.
   O build para se alguma página levar o caminho da pasta pessoal desta máquina.
 - `node ferramentas/fotos-vila.mjs` tira as fotos.
 - `node ferramentas/testar-vila.mjs` usa a página como uma pessoa usaria.
@@ -73,8 +74,23 @@ Nada disso usa imagem pronta: toda textura é calculada.
 `construtor.html` abre com dois cliques.
 Você anda pelo mapa, as obras sobem quando você chega perto, os vizinhos ajudam por 20 segundos e os contratados ficam para sempre.
 
+### No celular
+
+- Arraste o polegar em qualquer ponto para andar: o direcional nasce onde o dedo pousa, então serve para as duas mãos, em pé e deitado.
+  Toque num lugar ou numa obra para ir até lá, e use dois dedos para aproximar.
+- A seta com o nome da obra mostra onde está a próxima; toque nela para ir.
+- Cinza, Som e Outra vila ficam no botão de menu, e trocar uma vila começada pede um segundo toque.
+- A partida fica guardada no aparelho (no computador também).
+  Se o navegador não deixar, como no visualizador do link publicado, o jogo segue só na memória.
+- Como o toque pode falhar está em `ferramentas/FALHAS-TOQUE.md`.
+
+### Peças
+
 - `jogo/simulacao.js` e `jogo/mapa.js` são as regras (ritmo, moedas, caminhos) e não dependem do Three.js. Os números para calibrar estão em `REGRAS`.
+- `jogo/toque.js` é o que os dedos fazem, e `jogo/tela.js` é o marcador, as moedas que voam, o aro e a vibração.
 - `jogo/jogo.js` desenha, `jogo/bonecos.js` são os moradores e construtores (corpo articulado, com roupa, rosto, cabelo, ferramenta e carga de cada ofício, em adultos, idosos e crianças) e `jogo/canteiro.js` são as pilhas de material, que diminuem conforme a obra sobe.
 - `node ferramentas/conferir-jogo.mjs 32` joga partidas inteiras sem tela e confere as regras a cada passo.
-- `node ferramentas/testar-jogo.mjs` joga a página com teclado, mouse e toque. Com `uso` roda só os passos e com `fluidez` só a medida de quadros por segundo; `testar-vila.mjs` aceita o mesmo.
+- `node ferramentas/testar-jogo.mjs` joga a página com teclado, mouse e toque de verdade, em tamanhos de celular e tablet (`testar-toque.mjs`).
+  Com `uso` roda só os passos, com `toque` só os do celular e com `fluidez` só a medida de quadros por segundo; `testar-vila.mjs` aceita `uso` e `fluidez`.
+  `PAGINA=/caminho/antiga.html` mede outra versão com os mesmos passos.
 - `node ferramentas/video-jogo.mjs 3` grava uma partida.
