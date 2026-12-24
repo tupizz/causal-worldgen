@@ -43,7 +43,7 @@ console.log(tower.total) // how many of each kind: blocks, dressed stones, beams
 | Stones | a box cut by planes | `gerador/base.js` | [Stones, timber and buildings](assets/buildings.md) |
 | Timber, tiles, straw, jars | stretched, nudged, swept and turned shapes | `gerador/base.js` | [Stones, timber and buildings](assets/buildings.md) |
 | Walls, roofs, houses, mills, bridges, ruins | courses around openings, then roof timbers and rows | `gerador/torre.js`, `gerador/obras.js`, `gerador/oficios.js` | [Stones, timber and buildings](assets/buildings.md) |
-| Plants and trees | branches grown towards points, folded leaves, bending blades | `gerador/flora.js`, `cena/plantas-vivas.js` | not written yet |
+| Plants and trees | branches grown towards points, folded leaves, bending blades | `gerador/flora.js`, `cena/plantas-vivas.js` | [Plants](assets/plants.md) |
 | Surfaces and ground | formulas in the shader, seven seamless ground layers | `cena/materia.js`, `cena/solo.js`, `mundo/terreno.js` | not written yet |
 | People | rings tied to bones, layered clothes, gestures as targets for the hands | `jogo/gente/` | not written yet |
 | Water, clouds, smoke, sound | depth and current, a cloud layer, puffs, oscillators | `mundo/aguas.js`, `mundo/nuvens.js`, `cena/fumaca.js`, `jogo/som.js` | not written yet |
