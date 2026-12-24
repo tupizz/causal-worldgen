@@ -7,7 +7,7 @@ import { FERRAMENTA, NOS_BRACOS, NO_OMBRO, PEGA } from './objetos.js'
 
 const limitar = (v, a, b) => Math.min(b, Math.max(a, v)), suave = (t) => { t = limitar(t, 0, 1); return t * t * (3 - 2 * t) }, frac = (v) => v - Math.floor(v)
 const SOLTA = new Set(['martelo', 'machado', 'colher', 'balde', 'vara', 'enxada', 'pa', 'vassoura'])
-const MISTURA = 0.45 // seconds to pass from one thing to another
+const MISTURA = 0.55 // seconds to pass from one thing to another
 
 export function novoEstado(r, m) {
   return {
@@ -43,17 +43,18 @@ export function animar(e, b, tempo, altura, festa) {
   const obj = g ? g.obj ?? null : leva && SOLTA.has(leva) ? leva : bengala ? 'bengala' : null
   const carga = !g && leva && !SOLTA.has(leva) ? leva : null
   // Workbenches belong to work at home; on a building site the work is the house itself.
-  const banca = g?.banca && !b.andando && (g.sempre || (b.gesto && b.obra == null && !b.alvo)) ? g.banca : null
+  // Whoever builds in the game has no piece within reach, so they hammer on a block of their own.
+  const banca = g?.banca && !b.andando && (g.sempre || (b.gesto && !b.alvo)) ? g.banca : gesto === 'martelar' && !b.gesto && !b.alvo && !b.andando ? 'cepo' : null
 
   // --- the pose asked for, then eased from the one before ---
   const C = e.novo
   C.fill(0)
   for (const l of [0, 1]) mao(C, l, l ? 0.2 : -0.2, m.cintura, 0)
   const ctx = e.ctx ?? (e.ctx = {})
-  Object.assign(ctx, { m, r, j, e: e.passo, t: tempo * j.ritmo + j.fase, desde: tempo - e.desde, alvo: null, livre: !!banca, olha: null, contato: false, u: 0, outro: null })
+  Object.assign(ctx, { m, r, j, e: e.passo, t: tempo * j.ritmo + j.fase, desde: tempo - e.desde, alvo: null, livre: !!banca, olha: null, contato: false, u: 0, outro: null, toca: null })
   if (b.outro) ctx.outro = paraDentro(e, b.outro, k, [])
   if (g) {
-    ctx.alvo = b.alvo ? paraDentro(e, b.alvo, k, []) : BANCADA[g.banca]?.alvo ?? [0, 0.45, 0.35]
+    ctx.alvo = b.alvo ? aoAlcance(paraDentro(e, b.alvo, k, [])) : BANCADA[banca ?? g.banca]?.alvo ?? [0, 0.45, 0.35]
     if (g.senta) { C[PEL + 1] = 0.262 - m.H; C[PEL + 2] = -0.15 }
     g.fn(C, ctx)
     if (!b.alvo && !g.senta && b.andando) parado(C, ctx)
@@ -62,7 +63,7 @@ export function animar(e, b, tempo, altura, festa) {
     else parado(C, ctx)
     if (b.andando && b.gesto === 'brincar') GESTO.brincar.fn(C, ctx)
     if (leva) carregar(C, ctx, leva, anda)
-    if (bengala) { const q = anda ? Math.sin((e.passo.fase ?? 0) * Math.PI * 2) * 0.07 : 0; mao(C, 1, m.lo + 0.085, m.H + 0.02, 0.11 + q, 0.02, -1, 0.12 + q, 0, 0, 0.12, 1) }
+    if (bengala) { const q = anda ? Math.sin((e.passo.fase ?? 0) * Math.PI * 2) * 0.07 : 0; mao(C, 1, m.lo + 0.075, m.H + 0.035, 0.1 + q, 0.02, -1, 0.12 + q, 0, 0, 0.12, 1) }
   }
   C[PEI] += r.curva * 0.7; C[CIN] += r.curva * 0.3
   if (e.mix < 1) {
@@ -73,7 +74,7 @@ export function animar(e, b, tempo, altura, festa) {
 
   solver(e, ctx, g, obj, dt, anda, k, chao, tempo)
   e.pulo = festa ? Math.abs(Math.sin(ctx.t * 5)) * 0.4 : 0
-  e.gesto = gesto; e.obj = obj; e.banca = banca; e.info.contato = !!g && ctx.contato && e.mix >= 1; e.info.alvo = g ? ctx.alvo : null; e.info.u = ctx.u
+  e.gesto = gesto; e.obj = obj; e.banca = banca; e.info.contato = !!g && ctx.contato && e.mix >= 1; e.info.alvo = g ? ctx.alvo : null; e.info.u = ctx.u; e.info.toca = g ? ctx.toca : null
   // The workbench stays where the work began.
   if (banca) {
     e.ancora ??= { x: b.x, y, z: b.z, ang: b.ang }
@@ -83,6 +84,8 @@ export function animar(e, b, tempo, altura, festa) {
   return { obj, leva: carga, banca, chave: `${obj}|${carga}|${banca}` }
 }
 
+// A piece the arms cannot get to is worked towards as far as they go.
+const aoAlcance = (p) => { p[0] = limitar(p[0], -0.3, 0.3); p[1] = limitar(p[1], 0.02, 1.15); p[2] = limitar(p[2], 0.2, 0.62); return p }
 // A point of the world seen from the person, in model units.
 function paraDentro(e, p, k, sai) {
   const b = e.b, co = Math.cos(e.passo.giro), se = Math.sin(e.passo.giro), dx = (p[0] - b.x) / k, dz = (p[2] - b.z) / k
@@ -153,16 +156,19 @@ function solver(e, ctx, g, obj, dt, anda, k, chao, tempo) {
   // --- work out of reach: bend and crouch until the hands get there ---
   let mais = 0
   if (g) {
-    const alcance = (m.braco + m.ante) * 0.99 + 0.02
+    const alcance = (m.braco + m.ante) * 0.99 + 0.006, parti = [C[CIN], C[PEL + 1], C[PEL + 2]]
     for (let volta = 0; volta < 3; volta++) {
       let sobra = 0
-      for (let l = 0; l < 2; l++) { const o = MAO[l]; ombro(e, l, S); const d = Math.hypot(C[o] - S[0], C[o + 1] - S[1], C[o + 2] - S[2]) - alcance; if (d > sobra && !(l === 0 && g.duas)) sobra = d }
+      // The second hand only asks for what it needs at the nearest spot of the handle it may slide to.
+      for (let l = 0; l < 2; l++) { const o = MAO[g.duas && !l ? 1 : l], desliza = g.duas && !l ? Math.min(0.03, Math.abs(g.duas)) * Math.sign(g.duas) : 0; ombro(e, l, S); const d = Math.hypot(C[o] + C[o + EIXO] * desliza - S[0], C[o + 1] + C[o + EIXO + 1] * desliza - S[1], C[o + 2] + C[o + EIXO + 2] * desliza - S[2]) - alcance; if (d > sobra) sobra = d }
       if (sobra < 0.004) break
       const antes = [C[CIN], C[PEL + 1], C[PEL + 2]], baixo = (C[MAO[1] + 1] + C[MAO[0] + 1]) / 2 < m.peito
       C[CIN] = Math.min(1.0, C[CIN] + sobra * 2.4); if (!g.senta) { C[PEL + 1] = Math.max(-0.17, C[PEL + 1] - (baixo ? sobra * 0.85 : 0)); C[PEL + 2] -= sobra * 0.25 }
       tronco(e, desce)
       mais += C[CIN] - antes[0]
     }
+    // Coming into a gesture the hands are still on their way: the back bends for them only as they get there.
+    if (e.mix < 1) { const q = suave(e.mix) ** 2; [CIN, PEL + 1, PEL + 2].forEach((c, i) => (C[c] = parti[i] + (C[c] - parti[i]) * q)); mais *= q; tronco(e, desce) }
   }
 
   // --- legs ---
@@ -198,14 +204,18 @@ function solver(e, ctx, g, obj, dt, anda, k, chao, tempo) {
     G[0] = C[o + POS]; G[1] = C[o + POS + 1]; G[2] = C[o + POS + 2]
     eixo[0] = C[o + EIXO]; eixo[1] = C[o + EIXO + 1]; eixo[2] = C[o + EIXO + 2]
     polo[0] = C[o + POLO]; polo[1] = C[o + POLO + 1]; polo[2] = C[o + POLO + 2]
+    // A wider body holds its elbows further out.
+    if (g) polo[0] += (l ? 1 : -1) * Math.max(0, m.g - 0.95) * 1.6
     // The second hand follows the handle where the first one really holds it, sliding along it when it cannot reach.
     if (l === 0 && g?.duas && e.mix > 0.35) {
-      const a = norm([C[MAO[1] + EIXO], C[MAO[1] + EIXO + 1], C[MAO[1] + EIXO + 2]]), h = maos[1], alcance = (m.braco + m.ante) * 0.98 + 0.035
+      const a = norm([C[MAO[1] + EIXO], C[MAO[1] + EIXO + 1], C[MAO[1] + EIXO + 2]]), h = maos[1], alcance = (m.braco + m.ante) * 0.98 + 0.03
       ombro(e, 0, S)
       let d = g.duas
-      for (let q = 0; q < 10 && Math.hypot(h[0] + a[0] * d - S[0], h[1] + a[1] * d - S[1], h[2] + a[2] * d - S[2]) > alcance; q++) { const perto = limitar((S[0] - h[0]) * a[0] + (S[1] - h[1]) * a[1] + (S[2] - h[2]) * a[2], Math.min(0.045, g.duas), Math.max(-0.045, g.duas)); d += (perto - d) * 0.35 }
+      for (let q = 0; q < 14 && Math.hypot(h[0] + a[0] * d - S[0], h[1] + a[1] * d - S[1], h[2] + a[2] * d - S[2]) > alcance; q++) { const perto = limitar((S[0] - h[0]) * a[0] + (S[1] - h[1]) * a[1] + (S[2] - h[2]) * a[2], Math.min(0.03, g.duas), Math.max(-0.03, g.duas)); d += (perto - d) * 0.35 }
       const q = suave((e.mix - 0.35) / 0.65)
       for (let v = 0; v < 3; v++) { G[v] += (h[v] + a[v] * d - G[v]) * q }
+      // Kept as the pose's own, so the next gesture starts from where this hand really was.
+      for (let v = 0; v < 3; v++) C[o + v] = G[v]
       e.info.pega = d
     } else if (l === 0) e.info.pega = null
         // Arms full: each fist on its own edge of what they carry, wherever the chest has taken it.
@@ -285,10 +295,12 @@ export function sondar(e) {
     return { apoio: p.apoio && p.s < 0, onde: p.arfa < -0.001 ? 'calcanhar' : p.arfa > 0.001 ? 'ponta' : 'sola', calcanhar: ponto(n, 0, -m.tornozelo, CALCANHAR), ponta: ponto(n, 0, -m.tornozelo, PLANTA), meio: ponto(n, 0, -m.tornozelo, 0), pivo: ponto(n, 0, -m.tornozelo, pz), arfa: p.arfa }
   })
   const maos = [0, 1].map((l) => mundo(e.info.maos[l]))
+  // With bare hands the palm is the tool: the one that presses, or the middle of the two that hold.
+  const palma = e.obj || e.info.toca == null || !e.info.alvo ? null : e.info.toca === 2 ? maos[0].map((v, k) => (v + maos[1][k]) / 2) : maos[e.info.toca]
   return {
     k, medidas: m, gordo: m.g, juntas: Object.fromEntries(['quadril', 'cintura', 'peito', 'cabeca', 'bracoE', 'anteE', 'maoE', 'bracoD', 'anteD', 'maoD', 'coxaE', 'canelaE', 'peE', 'coxaD', 'canelaD', 'peD'].map((n) => [n, junta(n)])), raiz: [b.x, e.y, b.z], giro: e.passo.giro, pes, maos,
     modo: e.modo, mistura: e.mix, obj: e.obj, gesto: e.gesto, pega: e.info.pega,
-    ferramenta: e.obj ? { ponta: mundo(e.info.ponta), alvo: e.info.alvo && e.gesto ? mundo(e.info.alvo) : null, contato: e.info.contato } : null,
+    ferramenta: e.obj || palma ? { ponta: palma ?? mundo(e.info.ponta), alvo: e.info.alvo && e.gesto ? mundo(e.info.alvo) : null, contato: e.info.contato } : null,
     // Both fists against what they are meant to hold.
     pegaErro: [0, 1].map((l) => Math.hypot(e.info.maos[l][0] - e.info.quer[l][0], e.info.maos[l][1] - e.info.quer[l][1], e.info.maos[l][2] - e.info.quer[l][2]) * k),
     pegaE: e.info.pega == null || !e.obj ? null : (() => { const a = [], h = mundo(em(e.W, O.objeto, 0, 0, e.info.pega, a)); return Math.hypot(h[0] - maos[0][0], h[1] - maos[0][1], h[2] - maos[0][2]) })(),

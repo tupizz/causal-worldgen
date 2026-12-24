@@ -60,7 +60,7 @@ export function carga(F, nome, m, nivel) {
 // What stands in front of somebody at work, measured from their feet, +z ahead. `alvo` is where the tool lands.
 export const BANCADA = {
   bigorna: { alvo: [0.04, 0.43, 0.36] }, mesa: { alvo: [0, 0.47, 0.31] }, cavalete: { alvo: [0.05, 0.4, 0.34] }, cepo: { alvo: [0, 0.34, 0.45] }, rocha: { alvo: [0.02, 0.26, 0.47] },
-  cova: { alvo: [0, 0.02, 0.55] }, leira: { alvo: [0, 0.02, 0.62] }, roda: { alvo: [0, 0.42, 0.2] }, roca: { alvo: [-0.09, 0.52, 0.22] }, rede: { alvo: [0, 0.34, 0.2] }, moita: { alvo: [0.03, 0.3, 0.42] },
+  cova: { alvo: [0, 0.02, 0.55] }, leira: { alvo: [0, 0.02, 0.62] }, roda: { alvo: [0, 0.345, 0.2] }, roca: { alvo: [-0.09, 0.52, 0.22] }, rede: { alvo: [0, 0.34, 0.2] }, moita: { alvo: [0.03, 0.3, 0.42] },
   barril: { alvo: [0.02, 0.47, 0.36] }, banco: { alvo: [0, 0.27, 0.3] }, poeira: { alvo: [0.06, 0.012, 0.56] }, masseira: { alvo: [0, 0.07, 0.56] },
 }
 export function bancada(F, nome, nivel) {
