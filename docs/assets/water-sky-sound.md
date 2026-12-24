@@ -54,7 +54,7 @@ for (let k = 0; k < prof.length; k++) {
   wet++
   deepest = Math.max(deepest, prof[k])
   if (fluxo[k * 4 + 3] > 0) running++
-  if (causa[k] > 0) foam++
+  if (causa[k * 2] > 0 || causa[k * 2 + 1] > 0) foam++ // something built, or a rock
 }
 console.log(`${wet} points under water, ${running} of them in a river, ${foam} with something to foam against`)
 console.log(`deepest: ${deepest.toFixed(2)} m`)

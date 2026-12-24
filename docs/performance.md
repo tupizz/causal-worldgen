@@ -16,7 +16,13 @@ Triangles (in thousands) and draw calls are the same on every machine.
 | Shadows | 520 k, 125 | 80 k, 40 |
 | **Total** | **1550 k, 290** | **760 k, 125** |
 
-The builder game has its own budget for a phone-sized screen at three moments of a game, with ceilings of 360 to 370 draw calls per frame.
+The builder game has its own budget for a phone-sized screen at three moments of a game, with these ceilings per frame:
+
+| Moment | Draw calls | Triangles |
+| --- | --- | --- |
+| Start | 130 | 600 k |
+| Halfway | 300 | 2000 k |
+| Finished | 300 | 2000 k |
 
 ## Time is counted against fixed work
 
@@ -55,6 +61,11 @@ With `--partes` it says where the time goes, and with another page before the na
 - Switching render target after the main picture was several times more expensive than drawing clouds before it.
 - In the game, almost all processor time went into draw calls, so things that repeat are merged into one mesh (see `jogo/estacas.js`).
 - When a machine is slow, the world page draws fewer pixels.
+- In the village and the game, give the shadow map, the reflection and the picture only what each can see (`cena/recorte.js`). At the start of a game that took a phone frame from 5.9 million triangles to under half a million. Deciding it costs some processor time, about 15% more with the village finished.
+- Shadows, reflections and far views can use a light model of a plant. It takes the same random numbers as the full one, so both have the same shape.
+- Whatever adds a piece or a plant has to mark its list as changed. Otherwise it only shows up once the view moves.
+- Asking whether a shader compiled (`renderer.debug.checkShaderErrors`) stops the page for hundreds of milliseconds, so only the test pages (`?captura`) ask.
+- Order the faces of buildings in the workers (`mundo/montar.js`), where it does not hold up the page.
 
 The measurements were made on an Apple M5 Max.
 No real phone was measured: phone figures come from Chrome emulating the screen with the processor slowed four times.

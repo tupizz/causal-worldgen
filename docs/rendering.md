@@ -56,7 +56,9 @@ The planted foot stays on the ground, the body leans when speeding up and on slo
 `vila.html` and `torres-em-ruinas.html` share `cena/palco.js`.
 The village is planned by `gerador/vila.js`, with buildings from `gerador/obras.js`, the work of each house from `gerador/oficios.js` and colours from `gerador/materiais.js`.
 It is drawn by `cena/mundo.js`, which joins `chao.js` (earth, grass and pebbles), `materia.js` (stone, tile, wood, thatch, glass), `plantas-vivas.js`, `agua.js` and `fumaca.js`, plus `nuvem.js` where cloud shadows are wanted.
-The `Cinza` button takes the colour away and `Colorir` brings it back.
+Each frame is drawn three times: the shadow map, the reflection in the river and the picture.
+`recorte.js` says which squares of ground and which plants each of the three can see, and `empe.js` keeps the standing pieces as one mesh with a list of triangles for each.
+The `Grey` button takes the colour away and `Colour` brings it back.
 
 On the tower page you drag to turn, space pauses, `n` makes another tower, the arrows move between six ready ones, and `?semente=777` in the address always opens the same tower.
 The recipe (`gerador/`) has no Three.js; `cena/` is light, shadow, water, camera and screen.
