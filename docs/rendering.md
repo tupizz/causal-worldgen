@@ -27,14 +27,18 @@ Only the endless world changes with the hour; every other page stays at eleven i
 A day lasts twelve minutes of the world's clock, and the hours from first to last light pass slower than those of the dark.
 The page always opens by day: a clock left in the dark goes on to the next morning, and never back.
 Add `?hora=18.5` to the address to hold the light at one hour, so that a picture can be taken twice.
+The residents start at that hour too, and then go on with their day.
 
 - **Colours** are uniforms (`LUZES` in `cena/dia.js`) that every shader shares, so a new hour needs no new shader.
 - **The sun** moves in steps of about half a degree, and the shadow map is painted again only on a step.
   The moon stands where the sun was at eleven.
   One takes the place of the other while neither throws a shadow.
 - **Pictures** of plants are taken again a few per frame, and those of far houses three at a time, so they follow the light without stopping the page.
-- **Lamps** go out house by house (`mundo/lampadas.js`).
+- **Lamps** go out house by house, as the people of each go to bed (`mundo/lampadas.js`).
   The panes carry the hours of their lamp, and so do the light on the ground and the glow seen from afar (`mundo/lumes.js`).
+  Lanterns are drawn with that same glow.
+- **Walls** are lit more softly while nothing throws a shadow.
+  Without that, a wall the sun only grazes shows the ends of single stones brightly lit next to almost black ones.
 - **Banks** of earth show no more relief under a low sun than at eleven.
   Without that limit, a bank a hand high near a house became a long dark stain on the grass.
 
