@@ -144,8 +144,9 @@ export function corpo(F, r, m, nivel) {
     F.anel([[m.cintura + 0.02, 0.06, 0.045], [m.peito + 0.02, 0.085, 0.062], [m.ombroY, 0.095, 0.07], [m.ombroY + 0.006, 0.08, 0.056]].map(([y, rx, rz], i) => ({ p: [0, y, z], rx, rz, cor: (c, s, g) => sombrear(vime, (Math.floor(g * 5) + i) & 1 && nivel < 2 ? 0.8 : 1.04) })), [14, 9, 6][nivel], { peso: 'peito', pontaA: true, pontaB: true })
     // Straps: from the load over each shoulder and down the chest to under the arm.
     if (nivel < 2) for (const d of [-1, 1]) {
-      const x = d * 0.064
-      alca([[x, m.peito + 0.035, -t(m.peito)[1] - 0.016], [x, m.ombroY - 0.005, -t(m.ombroY)[1] - 0.018], [x, m.ombroY + 0.036, -0.038], [x, m.ombroY + 0.042, 0.012], noPeito(x, m.ombroY - 0.012, 0.022), noPeito(x * 1.08, m.peito + 0.03, 0.019), noPeito(x * 1.3, m.peito - 0.045, 0.014)], 0.0095, sombrear(vime, 0.7))
+      // Under a shawl the straps stay close to the body, so only their ends show below it.
+      const x = d * 0.064, rente = r.xale != null
+      alca([[x, m.peito + 0.035, -t(m.peito)[1] - 0.01], [x, m.ombroY - 0.005, -t(m.ombroY)[1] - 0.012], [x, m.ombroY + (rente ? 0.018 : 0.036), rente ? -0.028 : -0.038], [x, m.ombroY + (rente ? 0.022 : 0.042), 0.012], noPeito(x, m.ombroY - 0.012, rente ? 0.004 : 0.022), noPeito(x * 1.08, m.peito + 0.03, rente ? 0.008 : 0.019), noPeito(x * 1.3, m.peito - 0.045, 0.012)], 0.016, sombrear(vime, 0.85))
     }
     if (r.cesto && nivel < 2) for (let i = 0; i < 4; i++) F.bola([(i - 1.5) * 0.038, m.ombroY + 0.012 + (i % 2) * 0.012, z], 0.028, 0.024, 0.028, [0xc75d3f, 0xd9b968, 0x8a9a52, 0xc79a4d][i], 'peito', 6, 3)
   }

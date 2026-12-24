@@ -254,7 +254,8 @@ function solver(e, ctx, g, obj, dt, anda, k, chao, tempo) {
   const a0 = e.info.perna0, a1 = e.info.perna1, solto = e.solto[0]
   // A bent thigh takes the cloth with it only as far as the knee: from there it falls, as cloth does over a seat.
   const dobrada = Math.max(0, a0 - C[PEL + 3], a1 - C[PEL + 3]), cai = suave((dobrada - 0.45) / 0.7), vai = dobrada
-  filho(W, P, O.saiaF, O.quadril, -vai + solto * 0.12, 0, e.solto[2] * 0.3)
+  // A man's long apron only half follows a stride, or it flies up like a board; seated it lies on the lap like the rest.
+  filho(W, P, O.saiaF, O.quadril, -vai * (b.roupa.saia || b.roupa.avental == null ? 1 : 0.55 + 0.45 * cai) + solto * 0.12, 0, e.solto[2] * 0.3)
   // Seated, the back of the skirt goes forward under the thighs with the rest instead of standing out behind.
   const menos = Math.max(0, Math.min(a0, a1) - C[PEL + 3]), ambas = suave((menos - 0.35) / 0.55), atras = -Math.min(0, a0, a1) + solto * 0.45, tras = atras * (1 - ambas) - menos * 0.82 * ambas
   filho(W, P, O.saiaT, O.quadril, tras, 0, e.solto[2] * 0.5)
