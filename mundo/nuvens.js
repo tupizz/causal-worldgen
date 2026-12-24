@@ -80,6 +80,8 @@ export function criarNuvens(renderer, uni, { pequeno }) {
   // The last thing of the world's own picture: laid over it without the card having to put the screen away and take it back.
   manto.renderOrder = 1e6; manto.visible = false; manto.raycast = () => {}
   const sobe = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t) }
+  // While the camera stands still a cloud moves less than half a point from one frame to the next: every other frame is enough.
+  const pintada = new THREE.Matrix4(); let forcaPintada = -1, horaPintada = 0, pulou = false
   const nuvens = {
     altura: ALTURA_NUVEM, desligadas: false, semSombra: false, manto,
     // Before the picture of the world: the small picture of the clouds, which `manto` then lays over it.
@@ -89,9 +91,14 @@ export function criarNuvens(renderer, uni, { pequeno }) {
       manto.visible = forca > 0 && !nuvens.desligadas
       if (!manto.visible) return
       renderer.getDrawingBufferSize(tam).divideScalar(divide).ceil()
-      if (alvo.width !== tam.x || alvo.height !== tam.y) alvo.setSize(tam.x, tam.y)
+      const outroTamanho = alvo.width !== tam.x || alvo.height !== tam.y
+      if (outroTamanho) alvo.setSize(tam.x, tam.y)
       camera.updateMatrixWorld()
-      deVolta.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse); volume.uniforms.uDirecao.value.set(0, 0, -1).applyQuaternion(camera.quaternion); volume.uniforms.uForca.value = forca
+      deVolta.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse)
+      const hora = uni.uAr.value.w, quieta = !outroTamanho && forca === forcaPintada && Math.abs(hora - horaPintada) < 0.1 && pintada.equals(deVolta)
+      if ((pulou = quieta && !pulou)) return
+      pintada.copy(deVolta); forcaPintada = forca; horaPintada = hora
+      volume.uniforms.uDirecao.value.set(0, 0, -1).applyQuaternion(camera.quaternion); volume.uniforms.uForca.value = forca
       // The map covers the ground in sight and the slant of the lines of sight through the layer, in whole texels so it does not crawl.
       const lado = vista.alt * 6 + 200, texel = lado / LADO
       area.value.set(Math.floor((vista.x - lado / 2) / texel) * texel, Math.floor((vista.z - lado / 2) / texel) * texel, 1 / lado, 1 / lado)

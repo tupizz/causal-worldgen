@@ -9,12 +9,12 @@ import { degrau } from '../engine/nucleo.js'
 import { limites } from '../gerador/base.js'
 import { FICHAS, fichaDe, moldar } from './fichas.js'
 import { montar, juntarEsbocos } from './montar.js'
+import { RUMO_DO_SOL as SOL } from '../cena/sol.js'
 
 export const N = 128, LADO = [32, 64, 128] // squares per side of a piece of land, and its size in metres for each distance
 const GRAUDAS = new Set(['moita', 'roseira', 'junco', 'toco', 'capimAlto', 'papoula', 'lavanda', 'dente', 'centaurea', 'margarida'])
 const CULTURA = { trigo: 1, horta: 2, flores: 3, pomar: 4, pasto: 5 }, V1 = N + 1, byte = (v, a, b) => Math.max(0, Math.min(255, Math.round(((v - a) / (b - a)) * 255)))
 const rochas = new Set(FICHAS.map((f, i) => (f.sp.startsWith('rochedo') ? i : -1)).filter((i) => i >= 0))
-const SOL = [-0.47, 1, 0.585].map((v, _, l) => v / Math.hypot(...l)) // the same sun as `cena/luz.js`
 export const DIST = [-3, 7] // range of the distances that travel in one byte
 
 export function criarOficina() {
@@ -118,6 +118,11 @@ export function criarOficina() {
     const t = achar(pedido), pecas = construir(t, m), r = montar(pecas, { giro: t.giro })
     return { ...r, bocas: bocasDe(t, pecas), plantas: r.plantas.map((p) => ({ ...p, ficha: p.sp === 'hera' ? -1 : fichaDe(p.sp, p.v ?? 0) })) }
   }
+  // The same building again, only for the order of its faces, now without those nobody can see. Asked for when there is nothing else to do.
+  function enxugar(pedido) {
+    const t = achar(pedido)
+    return { partes: montar(construir(t, m), { giro: t.giro, sombra: false, enxuto: true }).partes.map(({ idx, faces }) => (faces ? { idx, faces } : null)) }
+  }
 
   // Walks along the line of sight until something is in the way, then asks the engine about that place.
   function tocar({ de, para }) {
@@ -149,7 +154,7 @@ export function criarOficina() {
     const f = m.povo.planta.em(v.i, v.j).futuros[0]
     return f ? { x: (v.x + f.x * 2) / 3, y: f.y, z: (v.z + f.z * 2) / 3, nome: v.nome } : { x: v.x, y: v.y, z: v.z, nome: v.nome }
   }
-  const FAZER = { terreno, obra, tocar, comecar, vida: ({ i, j }) => { const v = m.povo.sitios.em(i, j); return v ? vidaDaVila(m, v) : null }, canteiro, modelo: ({ ficha }) => { const { pos, nor, cor, vento, fol, idx, tronco } = moldar(FICHAS[ficha]); return { pos: pos.slice(), nor: nor.slice(), cor: cor.slice(), vento: vento.slice(), fol: fol.slice(), idx: idx.slice(), tronco } } }
+  const FAZER = { terreno, obra, enxugar, tocar, comecar, vida: ({ i, j }) => { const v = m.povo.sitios.em(i, j); return v ? vidaDaVila(m, v) : null }, canteiro, modelo: ({ ficha }) => { const { pos, nor, cor, vento, fol, idx, tronco } = moldar(FICHAS[ficha]); return { pos: pos.slice(), nor: nor.slice(), cor: cor.slice(), vento: vento.slice(), fol: fol.slice(), idx: idx.slice(), tronco } } }
   return {
     fazer(pedido) {
       const k = pedido.mundo && JSON.stringify(pedido.mundo)

@@ -3,6 +3,8 @@ import * as THREE from 'three'
 import { criarPlantas, materiaisDePlanta } from './plantas-vivas.js'
 import { ESPECIES } from '../gerador/flora.js'
 import { texturaDeRuido } from './texturas.js'
+import { SOL } from './luz.js'
+import { luzesDoDia, amaciar, revelar, revelada } from './dia.js'
 import { diz } from './idioma.js'
 
 const NOMES = { bordo: 'Bordo', dente: 'Dente-de-leão', centaurea: 'Centáurea', seixos: 'Seixos', cogumelo: 'Cogumelos', trevo: 'Trevo', toco: 'Toco', galho: 'Galho caído', girassol: 'Girassol', carvalho: 'Carvalho', macieira: 'Macieira', betula: 'Bétula', salgueiro: 'Salgueiro', pinheiro: 'Pinheiro', cipreste: 'Cipreste', moita: 'Moita', roseira: 'Roseira', samambaia: 'Samambaia', capim: 'Capim', capimAlto: 'Capim alto', junco: 'Taboa', ninfeia: 'Ninfeia', margarida: 'Margarida', papoula: 'Papoula', lavanda: 'Lavanda', hera: 'Hera', repolho: 'Repolho', trigo: 'Trigo', tomateiro: 'Tomateiro' }
@@ -11,15 +13,15 @@ const $ = (id) => document.getElementById(id), tela = $('cena')
 const r = new THREE.WebGLRenderer({ canvas: tela, antialias: true })
 r.shadowMap.enabled = true
 r.shadowMap.type = THREE.PCFShadowMap
-const cena = new THREE.Scene(), camera = new THREE.OrthographicCamera(), dir = new THREE.Vector3(-0.47, 1, 0.585).normalize()
-cena.background = new THREE.Color(0xedf0ef)
-const sol = new THREE.DirectionalLight(0xfff0d8, Math.PI * 0.95)
+const cena = new THREE.Scene(), camera = new THREE.OrthographicCamera(), dir = SOL
+cena.background = revelada(0xedf0ef)
+revelar(r)
+const { sol, todas } = luzesDoDia()
 sol.castShadow = true
 sol.shadow.mapSize.set(2048, 2048)
-sol.shadow.radius = 2.5
 sol.shadow.bias = -0.0006
 sol.shadow.normalBias = 0.02
-cena.add(sol, sol.target, new THREE.HemisphereLight(0xdbe8f5, 0xb5ab92, Math.PI * 0.34))
+cena.add(...todas)
 const chao = new THREE.Mesh(new THREE.PlaneGeometry(80, 80).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ color: 0x1a2420, opacity: 0.38 }))
 chao.receiveShadow = true
 cena.add(chao)
@@ -39,7 +41,7 @@ function mostrar(sp) {
   e.zoom = 1
   const c = sol.shadow.camera, s = e.raio * 2.6
   c.left = c.bottom = -s; c.right = c.top = s; c.near = 1; c.far = 80
-  c.updateProjectionMatrix()
+  c.updateProjectionMatrix(); amaciar(sol)
   sol.position.copy(dir).multiplyScalar(30)
   for (const b of $('lista').children) b.setAttribute('aria-pressed', b.dataset.sp === sp)
   $('lista').querySelector('[aria-pressed=true]').scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' })

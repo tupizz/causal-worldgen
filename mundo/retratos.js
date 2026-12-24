@@ -2,7 +2,8 @@
 // is the building, every tile of it, for two triangles. A second picture keeps how near each point was, so trees still pass in front of and behind it.
 import * as THREE from 'three'
 import { dividir } from './soltar.js'
-import { SOL, ELEVACAO } from '../cena/luz.js'
+import { ELEVACAO } from '../cena/luz.js'
+import { luzesDoDia, amaciar } from '../cena/dia.js'
 import { RUIDO } from '../cena/glsl.js'
 import { AR } from './ar.js'
 
@@ -15,9 +16,9 @@ export function criarRetratos(renderer, uni, { pequeno, semAr }) {
   chapa.texture.colorSpace = THREE.SRGBColorSpace
 
   // --- the studio: the same light as the world, and a small box of shadows for one building ---
-  const estudio = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, PERTO, FUNDO), sol = new THREE.DirectionalLight(0xfff0d9, Math.PI * 0.92), apoio = new THREE.DirectionalLight(0xdfeaf7, Math.PI * 0.1)
-  sol.castShadow = true; sol.shadow.mapSize.setScalar(1024); sol.shadow.radius = 1.6; sol.shadow.camera.near = 1; sol.shadow.camera.far = 120; sol.shadow.normalBias = 0.03; sol.shadow.bias = -0.0003
-  estudio.add(sol, sol.target, apoio, apoio.target, new THREE.HemisphereLight(0xdce9f6, 0xc2b698, Math.PI * 0.4))
+  const estudio = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, PERTO, FUNDO), luzes = luzesDoDia(), { sol } = luzes
+  sol.castShadow = true; sol.shadow.mapSize.setScalar(1024); sol.shadow.camera.near = 1; sol.shadow.camera.far = 120; sol.shadow.normalBias = 0.03; sol.shadow.bias = -0.0003
+  estudio.add(...luzes.todas)
   // Four samples of the plate become one point of the album.
   const revelar = new THREE.RawShaderMaterial({
     glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, blending: THREE.NoBlending, uniforms: { uCor: { value: chapa.texture }, uFundura: { value: chapa.depthTexture }, uCanto: { value: new THREE.Vector2() }, uG: { value: 1 } },
@@ -57,8 +58,8 @@ export function criarRetratos(renderer, uni, { pequeno, semAr }) {
     const antes = renderer.getRenderTarget(), fundo = renderer.getClearColor(new THREE.Color()), alfa = renderer.getClearAlpha(), auto = renderer.autoClear
     cam.left = -R; cam.right = R; cam.bottom = a; cam.top = b; cam.updateProjectionMatrix()
     cam.position.set(Math.sin(giro) * Math.cos(ELEVACAO), Math.sin(ELEVACAO), Math.cos(giro) * Math.cos(ELEVACAO)).multiplyScalar(RECUO).add(c); cam.lookAt(c)
-    sol.target.position.copy(c); sol.position.copy(SOL).multiplyScalar(60).add(c); apoio.target.position.copy(c); apoio.position.set(1, 0.35, 0.6).add(c)
-    const s = sol.shadow.camera, S = R + 4; s.left = s.bottom = -S; s.right = s.top = S; s.updateProjectionMatrix()
+    luzes.lugar(c, 60)
+    const s = sol.shadow.camera, S = R + 4; s.left = s.bottom = -S; s.right = s.top = S; s.updateProjectionMatrix(); amaciar(sol)
     const visivel = grupo.visible; grupo.visible = true; o.malha.modo('retrato'); estudio.add(grupo)
     const pixel = uni.uPixel.value; uni.uPixel.value = 1 / (NITIDEZ * FINO)
     renderer.setClearColor(0x000000, 0); renderer.autoClear = true; renderer.shadowMap.needsUpdate = true

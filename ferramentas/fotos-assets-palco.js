@@ -8,7 +8,8 @@ import { OFICIOS } from '../gerador/oficios.js'
 import { PEDRAS, MADEIRAS, REBOCOS } from '../gerador/materiais.js'
 import { montarMalhas, materiais } from '../cena/malhas.js'
 import { criarMundoDePecas } from '../cena/materia.js'
-import { iluminar, iluminarDia, SOL } from '../cena/luz.js'
+import { iluminar, SOL } from '../cena/luz.js'
+import { iluminarDia, luzesDoDia, amaciar, prepararDia } from '../cena/dia.js'
 import { texturaDeRuido } from '../cena/texturas.js'
 import { criarPlantas, materiaisDePlanta } from '../cena/plantas-vivas.js'
 import { texturaDosSolos, MATERIAS, SOLO } from '../cena/solo.js'
@@ -801,16 +802,16 @@ function mundoReal({ semente, x, z, raio, nivel = 1, casas = true, solos = 512 }
   const uni = { ...uniformes(), uSolos: { value: texturaDosSolos(solos) }, uRelevo: { value: 0 }, uClima: { value: 0 }, uAguas: { value: 1 }, uVias: { value: 1 }, uCampos: { value: 1 }, uCasas: { value: 1 }, uMata: { value: 1 } }
   const cena = new THREE.Scene()
   cena.background = new THREE.Color(0xe4ecec)
-  const sol = new THREE.DirectionalLight(0xfff0d9, Math.PI * 0.92), apoio = new THREE.DirectionalLight(0xdfeaf7, Math.PI * 0.1)
+  prepararDia()
+  const { sol, todas } = luzesDoDia()
   sol.castShadow = true
   sol.shadow.mapSize.setScalar(4096)
-  sol.shadow.radius = 1.6
   sol.position.copy(SOL).multiplyScalar(700)
   Object.assign(sol.shadow.camera, { left: -raio, right: raio, top: raio, bottom: -raio, near: 1, far: 1400 })
+  amaciar(sol)
   sol.shadow.normalBias = (2 * raio * 1.1) / 4096
   sol.shadow.bias = -0.00012
-  apoio.position.set(1, 0.35, 0.6)
-  cena.add(sol, sol.target, apoio, new THREE.HemisphereLight(0xdce9f6, 0xc2b698, Math.PI * 0.4))
+  cena.add(...todas)
   const ar = criarAr(uni), matChao = materialDoTerreno(uni), matAgua = materialDaAgua(uni), matPredio = materiaisDePredio(uni)
   criarReflexo(renderer, uni, { pequeno: false }) // only for its uniforms: nothing is mirrored here
   uni.uReflete.value = 0
