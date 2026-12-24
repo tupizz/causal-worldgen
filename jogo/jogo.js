@@ -23,7 +23,7 @@ renderer.shadowMap.enabled = true
 renderer.shadowMap.type = THREE.PCFShadowMap
 const cena = new THREE.Scene()
 const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 260)
-const mundo = criarMundo({ cena, renderer, tempo, cinza: url.has('cinza') })
+const mundo = criarMundo({ cena, renderer, tempo, cinza: url.has('cinza'), nuvens: true })
 const festejos = criarOndas(cena)
 const bonecos = criarBonecos(mundo.uni)
 const marca = new THREE.Mesh(new THREE.RingGeometry(0.26, 0.36, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xf2a81d, transparent: true }))
@@ -488,6 +488,7 @@ else $('dica').textContent = 'Ande com W A S D ou clique no chão'
 }
 
 window.jogo = {
+  sombraDeNuvem: mundo.sombraDeNuvem,
   estado: j, mundo, tempo, renderer, comecar, vilaAleatoria, REGRAS, camera,
   // Runs the game faster than the clock, for tests and recordings.
   avancar(seg, dt = 1 / 30) { for (let t = 0; t < seg - 1e-6; t += dt) passo(dt) },
