@@ -78,7 +78,7 @@ export function criarGente({ semente, terra, povo, mato, diz: d }) {
 
     // --- errands: where to, what is done there and what comes back in the hands ---
     const oficina = (p) => { const k = p.id % 2 ? 1 : -1; return { ali: paraFora(p.casa, k * 1.25, p.casa.D / 2 + 0.75), olha: paraFora(p.casa, k * 1.25, p.casa.D / 2 + 2) } }
-    const lugar = (t, extra) => t && { ali: porta(t), olha: [t.x, t.z], ...extra }
+    const lugar = (t, extra) => t && { ali: chao.emSeco(porta(t)), olha: [t.x, t.z], ...extra }
     const naArvore = (p, rocha) => { const q = junto(p, rocha); return q && noTronco(chao, v, q, rocha, p.casa.x > q.x ? 1 : -1) }
     const beira = () => margem && { ali: [margem.x, margem.z], olha: margem.agua }
     const dentro = (t) => t && { ali: paraFora(t, ((t.ordem % 3) - 1) * 1.2, portaDoCampo(t) * (t.D / 2 - 1.3)), via: porta(t), olha: paraFora(t, 0, 0), campo: t }
