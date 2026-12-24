@@ -30,7 +30,7 @@ export function texturaDaPele() {
   const pedra = () => { const a = ruido(9), b = ruido(27), c = ruido(84), furo = ruido(34), onde = ruido(5); return (x, y) => { const f = sobe(0.72, 0.9, furo(x, y)) * sobe(0.35, 0.7, onde(x, y)); return [a(x, y) * 13 + b(x, y) * 7 + c(x, y) * 3 - f * 6, 0.2 * a(x, y) + 0.45 * b(x, y) + 0.45 * c(x, y) - 0.3 * f] } }
   desenhar(PELE.pedra, pedra())
   // The same worked with a chisel: slanting strokes that start and stop.
-  { const p = pedra(), a = ruido(7), b = ruido(20); desenhar(PELE.talhada, (x, y) => { const [h, t] = p(x, y), g = seno((x * 11 + y * 25) / N + a(x, y) * 1.6) * sobe(0.35, 0.7, b(x, y)); return [h * 0.65 + g * 2.6, t + g * 0.14] }) }
+  { const p = pedra(), a = ruido(7), b = ruido(20); desenhar(PELE.talhada, (x, y) => { const [h, t] = p(x, y), g = seno((x * 11 + y * 25) / N + a(x, y) * 2.6) * sobe(0.35, 0.7, b(x, y)); return [h * 0.75 + g * 1.4, t + g * 0.08] }) }
   // Plaster: broad sweeps of the trowel, sand, and a few dents.
   { const a = ruido(4), b = ruido(5, 17), c = ruido(100), d = ruido(15), e = ruido(46); desenhar(PELE.reboco, (x, y) => { const m = sobe(0.8, 0.95, d(x, y)); return [a(x, y) * 14 + b(x, y) * 5 + e(x, y) * 1.6 + c(x, y) * 1.3 - m * 4, 0.35 * b(x, y) + 0.4 * c(x, y) + 0.25 * e(x, y) - 0.25 * m] }) }
   // Fired clay: the drag of the mould along the tile, grit and pinholes.
