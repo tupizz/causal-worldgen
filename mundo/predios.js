@@ -60,15 +60,27 @@ export function materiaisDePredio(uni) {
 
 // The hooks belong to the class: a function of its own on every mesh slows down the loops of Three.js for all of them.
 class Predio extends THREE.Mesh {
-  constructor(g, mat, faces, giro) { super(g, mat); this.faces = faces; this.giro = giro }
+  constructor(g, mat, faces, giro) { super(g, mat); this.faces = faces; this.giro = giro; this.crescendo = false; this.enxuta = false; this.novas = 0 }
   onBeforeRender(r, c, camera) {
     const g = this.geometry
-    // Seen from below the water, other faces show: draw them all.
-    if (!this.faces || camera.userData.espelho) return g.setDrawRange(0, Infinity)
+    if (!this.faces) return
+    // The new list reached the graphics card when it was first drawn: it is not read again.
+    if (this.novas) { if (this.novas === 2) { g.index.array = null; this.novas = 0 } else this.novas = 2 }
+    // Seen from below the water other faces show, and so they do while a building that lost its hidden ones grows again: draw them all.
+    if ((this.crescendo && this.enxuta) || camera.userData.espelho) return g.setDrawRange(0, this.faces.todas)
     const { inicio } = this.faces, e = camera.matrixWorld.elements, az = Math.atan2(e[8], e[10]) - this.giro, a = Math.floor((az - JANELA) / PASSO), b = Math.floor((az + JANELA) / PASSO), s = volta(a), de = inicio[onde(s)]
     g.setDrawRange(de, inicio[onde(s + b - a) + 1] - de)
   }
-  onBeforeShadow() { if (this.faces) this.geometry.setDrawRange(this.faces.sol[0], this.faces.sol[1]) }
+  onBeforeShadow() {
+    if (!this.faces) return
+    if (this.crescendo && this.enxuta) this.geometry.setDrawRange(0, this.faces.todas)
+    else this.geometry.setDrawRange(this.faces.sol[0], this.faces.sol[1])
+  }
+  // A shorter list of the same faces takes the place of the first one, in the room it already has on the graphics card.
+  enxugar({ idx, faces }) {
+    const lista = this.geometry.index, inteira = new idx.constructor(lista.count)
+    inteira.set(idx); lista.array = inteira; lista.needsUpdate = true; this.faces = faces; this.enxuta = true; this.novas = 1
+  }
 }
 
 function geometria(p, esboco) {
@@ -107,7 +119,8 @@ export function malhaDePredio(partes, mats, t) {
       for (const m of grupo.children) m.visible = k === 'inteiro' || (k === 'rodas') === rodas.some((r) => r.m === m)
       for (const { m } of rodas) m.castShadow = m.receiveShadow = k === 'inteiro'
     },
-    vestir(k) { if (k === vez) return; vez = k; for (const m of malhas) { m.material = k.solido; m.customDepthMaterial = k.sombra } },
+    vestir(k) { if (k === vez) return; vez = k; for (const m of malhas) { m.material = k.solido; m.customDepthMaterial = k.sombra; m.crescendo = k !== mats.pronto } },
+    enxugar(partes) { partes.forEach((p, i) => p && malhas[i].enxugar(p)) },
     liberar() { malhas.forEach((m) => m.geometry.dispose()) },
   }
 }

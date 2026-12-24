@@ -2,6 +2,7 @@
 import { gravar, espalhar } from '../cena/gravar.js'
 import { RUMO_DO_SOL as SOL, ELEVACAO } from '../cena/sol.js'
 import { pintar } from '../gerador/materiais.js'
+import { avista } from './avista.js'
 
 const CEL = 0.27
 export const ESC = 1000, ESC_FIO = 500 // lengths travel as whole numbers: millimetres, and half that precision for the grain
@@ -40,32 +41,34 @@ function sombreador(solidos) {
 // The camera only turns around: from any side about half the faces of a building look away, and the shadows only need those that face the sun.
 // So the triangles are kept in order of where they look, and each pass draws the one stretch it can see. The ones seen from anywhere
 // (`T`) are repeated between the two halves of the compass (`A`, `B`), so any half turn is one stretch holding them:
-// [A] [T] [B] [T] [A] [T] [B, its first two sectors] [never seen] [facing the sun]
+// [never seen] [A] [T] [B] [T] [A] [T] [B, its first two sectors] [facing the sun]
+// The first four hold every face once, for whoever looks from another side: the mirror in the water, and a building still growing.
 export const SETORES = 16, MEIA = SETORES / 2, PASSO = (2 * Math.PI) / SETORES, FOLGA = 0.02, JANELA = Math.acos(-FOLGA)
 const TAN = Math.tan(ELEVACAO)
 export const volta = (k) => ((k % SETORES) + SETORES) % SETORES
 // Where sector `s` of the compass starts in the list, counting on past a full turn.
 export const onde = (s) => s + Math.floor(s / MEIA)
-function ordenar(idx, pos, giro) {
+function ordenar(idx, pos, giro, enxuto) {
   const c = Math.cos(giro), k = Math.sin(giro), sx = SOL[0] * c - SOL[2] * k, sz = SOL[0] * k + SOL[2] * c // the sun as the building sees it
-  const lotes = Array.from({ length: SETORES + 2 }, () => []), sol = [], T = SETORES, NUNCA = SETORES + 1
+  const lotes = Array.from({ length: SETORES + 2 }, () => []), sol = [], T = SETORES, NUNCA = SETORES + 1, vistas = enxuto ? avista(pos, idx, giro) : null
   for (let t = 0; t < idx.length; t += 3) {
     const a = idx[t] * 4, b = idx[t + 1] * 4, d = idx[t + 2] * 4, ux = pos[b] - pos[a], uy = pos[b + 1] - pos[a + 1], uz = pos[b + 2] - pos[a + 2], vx = pos[d] - pos[a], vy = pos[d + 1] - pos[a + 1], vz = pos[d + 2] - pos[a + 2]
     const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, h = Math.hypot(x, z), q = h ? (-y * TAN) / h : y > 0 ? -2 : 2 // seen while cos(its direction - the camera's) > q
-    lotes[q >= 1 ? NUNCA : q < -FOLGA ? T : volta(Math.floor(Math.atan2(x, z) / PASSO))].push(t)
-    if (x * sx + y * SOL[1] + z * sz > 0) sol.push(t)
+    lotes[q >= 1 || (vistas && !vistas.olho[t / 3]) ? NUNCA : q < -FOLGA ? T : volta(Math.floor(Math.atan2(x, z) / PASSO))].push(t)
+    if (x * sx + y * SOL[1] + z * sz > 0 && (!vistas || vistas.sol[t / 3])) sol.push(t)
   }
-  const meio = lotes.slice(0, MEIA), outro = lotes.slice(MEIA, SETORES), ordem = [...meio, lotes[T], ...outro, lotes[T], ...meio, lotes[T], ...outro.slice(0, 2), lotes[NUNCA], sol], inicio = [0]
+  const meio = lotes.slice(0, MEIA), outro = lotes.slice(MEIA, SETORES), ordem = [lotes[NUNCA], ...meio, lotes[T], ...outro, lotes[T], ...meio, lotes[T], ...outro.slice(0, 2), sol], inicio = [0]
   for (const l of ordem) inicio.push(inicio.at(-1) + l.length * 3)
   const saida = new idx.constructor(inicio.at(-1))
   let n = 0
   for (const l of ordem) for (const t of l) { saida[n++] = idx[t]; saida[n++] = idx[t + 1]; saida[n++] = idx[t + 2] }
-  return { idx: saida, faces: { inicio, sol: [inicio.at(-2), sol.length * 3] } }
+  return { idx: saida, faces: { inicio: inicio.slice(1), todas: inicio[SETORES + 2], sol: [inicio.at(-2), sol.length * 3] } }
 }
 
 const vazio = () => ({ n: 0, pos: [], nor: [], cor: [], fio: [], dentro: [], meia: [], ids: [], idx: [] })
 // `onde` turns and places each sketch when many go into one mesh. Returns one fixed part and the turning ones.
-export function montar(pecas, { sombra = true, giro } = {}) {
+// `enxuto` also leaves out the faces nobody can ever see, which takes as long again as all the rest.
+export function montar(pecas, { sombra = true, giro, enxuto = false } = {}) {
   const partes = new Map(), plantas = [], solidos = []
   let n = 0, ultima = 0
   for (const p of pecas) {
@@ -91,7 +94,7 @@ export function montar(pecas, { sombra = true, giro } = {}) {
     }
     let idx = a.n > 65535 ? Uint32Array.from(a.idx) : Uint16Array.from(a.idx), faces = null
     // What turns shows every side in its time; the rest is put in order for the passes to draw only what they see.
-    if (giro !== undefined && !gira) ({ idx, faces } = ordenar(idx, pos, giro))
+    if (giro !== undefined && !gira) ({ idx, faces } = ordenar(idx, pos, giro, enxuto))
     return { pos, nor, fio, cor, dentro, meia, idx, faces, raio: Math.sqrt(r), gira }
   })
   return { partes: saida, plantas }

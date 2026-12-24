@@ -169,6 +169,8 @@ export async function abrirMedida(navegador, arquivo, { celular = false, freio =
     async ir({ alt }) {
       await p.evaluate(([x, z, alt]) => { __m.parado = false; window.mundo.ver(x, z, alt, Math.PI / 4) }, [casa.x, casa.z, alt])
       await dormir(400); await p.waitForFunction(() => window.mundo.cheio(), null, { timeout: 120000 }); await dormir(1500)
+      // The buildings in sight are gone over once more when all has arrived; what they cost is what is left after that.
+      await p.waitForFunction(() => !window.mundo.apurando, null, { timeout: 120000 })
     },
     medir: (o) => p.evaluate((o) => __m.medir(o), o),
     contar: () => p.evaluate(() => __m.contar()),
