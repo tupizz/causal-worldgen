@@ -42,23 +42,23 @@ Save this as `try.mjs` in the project folder and run `node try.mjs`:
 ```js
 import { criarEngine } from './engine/engine.js'
 
-const world = criarEngine({ semente: 7 })
+const world = criarEngine({ semente: 7, lingua: 'en' })
 const [village] = world.vilas(314, -162, 200)
 const plan = world.planta(village)
 
 console.log(`${village.nome}: ${plan.lotes.length} lots claimed, ${plan.futuros.length} houses still to be built`)
 for (const lot of plan.lotes.slice(0, 6)) console.log(`${lot.ordem} ${lot.tipo}: ${lot.porque[0]}`)
 // Ribeira do Lobo: 35 lots claimed, 6 houses still to be built
-// 0 poço: Dá água limpa no meio da vila, sem descer os 19 m até o Rio das Pedras.
-// 1 barraca: 6 estradas chegam à praça: quem passa compra aqui.
-// 2 barraca: 6 estradas chegam à praça: quem passa compra aqui.
-// 3 barraca: 6 estradas chegam à praça: quem passa compra aqui.
-// 4 moinho d’água: A roda precisa de correnteza, e aqui o Rio das Pedras junta a chuva de 8 hectares.
-// 5 igreja: Fica a 11 m da praça, no maior terreno livre em volta dela.
+// 0 poço: It gives clean water in the middle of the village, saving the 19 m walk down to the Rio das Pedras.
+// 1 barraca: 6 roads reach the square, and whoever passes buys here.
+// 2 barraca: 6 roads reach the square, and whoever passes buys here.
+// 3 barraca: 6 roads reach the square, and whoever passes buys here.
+// 4 moinho d’água: A wheel needs a current, and here the Rio das Pedras carries the rain of 8 hectares.
+// 5 igreja: It stands 11 m from the square, on the biggest free plot around it.
 ```
 
-The reasons come out in Portuguese, as the engine writes them.
-The first says that the well gives clean water in the middle of the village, without walking the 19 m down to the river.
+`lingua: 'en'` asks for the reasons in English; without it they come out in Portuguese.
+The lot types (`poço`, `barraca`, `igreja`) are identifiers and stay as they are.
 
 ## Make something different
 
