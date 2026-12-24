@@ -25,6 +25,7 @@ import { LineMaterial } from 'three/addons/lines/LineMaterial.js'
 import { texturaDeRuido } from '../cena/texturas.js'
 import { texturaDosSolos } from '../cena/solo.js'
 import { SOL, ELEVACAO } from '../cena/luz.js'
+import { luzesDoDia, amaciar, revelar, revelada } from '../cena/dia.js'
 
 const $ = (id) => document.getElementById(id), url = new URLSearchParams(location.search), captura = url.has('captura'), limitar = (v, a, b) => Math.min(b, Math.max(a, v)), pequeno = Math.min(innerWidth, innerHeight) < 600
 const CE = Math.cos(ELEVACAO), SE = Math.sin(ELEVACAO), PERTO = 5.5, LONGE = 150
@@ -37,12 +38,12 @@ const renderer = new THREE.WebGLRenderer({ canvas: $('cena'), antialias: true, p
 renderer.debug.checkShaderErrors = captura
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false
 const cena = new THREE.Scene(), camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 1500)
-cena.background = new THREE.Color(0xe4ecec)
+cena.background = revelada(0xe4ecec)
 const uni = { uTempo: { value: 0 }, uPixel: { value: 0.05 }, uSol: { value: SOL }, uRuido: { value: texturaDeRuido() }, uCinza: { value: 0 }, uSolos: { value: texturaDosSolos(pequeno ? 256 : 512) }, uRelevo: { value: 0 }, uClima: { value: 0 }, uAguas: { value: 1 }, uVias: { value: 1 }, uCampos: { value: 1 }, uCasas: { value: 1 }, uMata: { value: 1 } }
-const sol = new THREE.DirectionalLight(0xfff0d9, Math.PI * 0.92), apoio = new THREE.DirectionalLight(0xdfeaf7, Math.PI * 0.1)
-sol.castShadow = true; sol.shadow.mapSize.setScalar(pequeno ? 2048 : 4096); sol.shadow.radius = 1.6; sol.shadow.camera.near = 1; sol.shadow.camera.far = 1400
-apoio.position.set(1, 0.35, 0.6)
-cena.add(sol, sol.target, apoio, new THREE.HemisphereLight(0xdce9f6, 0xc2b698, Math.PI * 0.4))
+revelar(renderer)
+const luzes = luzesDoDia(), { sol } = luzes
+sol.castShadow = true; sol.shadow.mapSize.setScalar(pequeno ? 2048 : 4096); sol.shadow.camera.near = 1; sol.shadow.camera.far = 1400
+cena.add(...luzes.todas)
 const ar = criarAr(uni), matChao = materialDoTerreno(uni), matAgua = materialDaAgua(uni), matPredio = materiaisDePredio(uni), figuras = criarFiguras(renderer, uni, ELEVACAO, { reduz: pequeno ? 2 : 1 })
 const contorno = new Line2(new LineGeometry(), new LineMaterial({ color: 0xf2a81d, linewidth: 2.5, depthTest: false, transparent: true })); contorno.renderOrder = 9; contorno.visible = false; contorno.frustumCulled = false; cena.add(contorno)
 const bonecos = criarBonecos(uni), fumaca = criarFumaca(uni); cena.add(bonecos.grupo, fumaca.malha)
@@ -358,7 +359,7 @@ function iluminar() {
   if (R === sombraAntes.R && Math.hypot(x - sombraAntes.x, y - sombraAntes.y, z - sombraAntes.z) < t * 0.5) return false
   Object.assign(sombraAntes, { R, x, y, z })
   sol.target.position.set(x, y, z); sol.position.set(x + SOL.x * 700, y + SOL.y * 700, z + SOL.z * 700); sol.target.updateMatrixWorld()
-  const c = sol.shadow.camera; c.left = c.bottom = -R; c.right = c.top = R; c.updateProjectionMatrix(); sol.shadow.normalBias = t * 1.1; sol.shadow.bias = -0.00012
+  const c = sol.shadow.camera; c.left = c.bottom = -R; c.right = c.top = R; c.updateProjectionMatrix(); amaciar(sol); sol.shadow.normalBias = t * 1.1; sol.shadow.bias = -0.00012
   return true
 }
 // --- people on their errands and the houses they build: both follow from the world's clock ---

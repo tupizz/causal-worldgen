@@ -1,6 +1,7 @@
 // Everything the village page and the game share: light, ground, river, pieces and plants, drawn together.
 import * as THREE from 'three'
-import { iluminarDia, SOL, FUNDO } from './luz.js'
+import { SOL, FUNDO } from './luz.js'
+import { iluminarDia, revelar, revelada } from './dia.js'
 import { criarRecorte, QUADRO, SOMBRA, REFLEXO } from './recorte.js'
 import { criarAgua, AZUL } from './agua.js'
 import { criarChao } from './chao.js'
@@ -27,7 +28,8 @@ export function criarMundo({ cena, renderer, tempo, relogio = tempo, cinza = fal
   const uni = { uTempo: tempo, uRelogio: relogio, uPixel: { value: 0.02 }, uFolhas: { value: 1 }, uCinza: { value: cinza ? 1 : 0 }, uSol: { value: SOL }, uRuido: { value: texturaDeRuido() }, uOlho: { value: new THREE.Vector4() } }
   const pequeno = Math.min(innerWidth, innerHeight) < 600
   iluminarDia(cena, 27, pequeno ? 2048 : 4096)
-  cena.background = new THREE.Color(FUNDO)
+  revelar(renderer)
+  cena.background = revelada(FUNDO)
   const chao = criarChao(uni, { leve: pequeno }), agua = criarAgua(renderer, tempo, AZUL, uni)
   const fumaca = criarFumaca(uni), recorte = criarRecorte(SOL)
   chao.relva.renderOrder = 2

@@ -3,20 +3,22 @@ import * as THREE from 'three'
 import { criarBonecos, vestir } from '../jogo/bonecos.js'
 import { vestirGrupo } from '../jogo/gente/aparencia.js'
 import { SOL, ELEVACAO } from '../cena/luz.js'
+import { luzesDoDia, amaciar, revelar, revelada } from '../cena/dia.js'
 import { texturaDeRuido } from '../cena/texturas.js'
 
 const L = 1600, A = 1000
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
 renderer.setSize(L, A); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; document.body.append(renderer.domElement); document.body.style.margin = 0
 const cena = new THREE.Scene(), camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 400)
-cena.background = new THREE.Color(0xa5b473)
+cena.background = revelada(0xa5b473)
 const uni = { uTempo: { value: 0 }, uPixel: { value: 0.003 }, uSol: { value: SOL }, uRuido: { value: texturaDeRuido() }, uCinza: { value: 0 } }
-const sol = new THREE.DirectionalLight(0xfff0d9, Math.PI * 0.92), apoio = new THREE.DirectionalLight(0xdfeaf7, Math.PI * 0.1)
-sol.castShadow = true; sol.shadow.mapSize.setScalar(2048); sol.position.copy(SOL).multiplyScalar(40); apoio.position.set(1, 0.35, 0.6)
-Object.assign(sol.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12, near: 1, far: 100 }); sol.shadow.bias = -0.00012; sol.shadow.normalBias = 0.012
+revelar(renderer)
+const { sol, todas } = luzesDoDia()
+sol.castShadow = true; sol.shadow.mapSize.setScalar(2048); sol.position.copy(SOL).multiplyScalar(40)
+Object.assign(sol.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12, near: 1, far: 100 }); sol.shadow.bias = -0.00012; sol.shadow.normalBias = 0.012; amaciar(sol)
 const chao = new THREE.Mesh(new THREE.PlaneGeometry(80, 80, 160, 160).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0xa5b473 }))
 chao.receiveShadow = true
-cena.add(sol, sol.target, apoio, new THREE.HemisphereLight(0xdce9f6, 0xc2b698, Math.PI * 0.4), chao)
+cena.add(...todas, chao)
 const bonecos = criarBonecos(uni); cena.add(bonecos.grupo)
 
 let gente = [], relevo = () => 0
