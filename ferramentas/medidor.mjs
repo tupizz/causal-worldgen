@@ -1,0 +1,131 @@
+// Measures what a page really costs: GPU time of each frame and of each part of the world, CPU time with a slowed processor,
+// time until ready, memory, triangles and draw calls. Used by `medir-mundo.mjs` (before and after) and by the `desempenho` scenario.
+import { chromium } from 'playwright-core'
+
+export const PARTES = ['terreno', 'agua', 'plantas', 'predios', 'pessoas', 'nuvens', 'sombras']
+export const CENAS = {
+  vila: { nome: 'parado na vila', alt: 24 },
+  andando: { nome: 'andando', alt: 40, anda: true },
+  longe: { nome: 'de longe', alt: 100 },
+  girando: { nome: 'girando de longe', alt: 100, gira: true },
+  celular: { nome: 'celular, parado na vila', alt: 24, celular: true },
+}
+const TELA = { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 }, CELULAR = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true }
+
+// Runs inside the page before anything else: holds the page's own frame loop, so it can be stopped, timed and fed.
+function espiar() {
+  const nativo = window.requestAnimationFrame.bind(window), M = (window.__m = { nativo, parado: false, antes: null, depois: null, gpu: 0 })
+  window.requestAnimationFrame = (cb) => nativo(function quadro(t) {
+    if (M.parado) { nativo(quadro); return }
+    M.antes?.(); const t0 = performance.now(); cb(t); M.depois?.(performance.now() - t0)
+  })
+  // Bytes handed to the graphics card, so memory there is a number too.
+  const bytes = (M.bytes = new Map()), P = WebGL2RenderingContext.prototype, ligado = new Map()
+  const somar = (objeto, n) => objeto && bytes.set(objeto, (bytes.get(objeto) ?? 0) + n), tam = (f) => ({ 0x8c43: 4, 0x8058: 4, 0x8229: 1, 0x822b: 2, 0x8814: 16, 0x881a: 8, 0x81a6: 4, 0x8cac: 4, 0x88f0: 4, 0x81a5: 2, 0x8051: 4 })[f] ?? 4
+  const envolver = (nome, f) => { const antes = P[nome]; P[nome] = function (...a) { f.call(this, ...a); return antes.apply(this, a) } }
+  envolver('bindBuffer', function (alvo, b) { ligado.set(alvo, b) })
+  envolver('bufferData', function (alvo, d) { const b = ligado.get(alvo); if (b) bytes.set(b, typeof d === 'number' ? d : d.byteLength) })
+  envolver('bindTexture', function (alvo, t) { ligado.set(alvo, t) })
+  envolver('bindRenderbuffer', function (alvo, r) { ligado.set(alvo, r) })
+  envolver('deleteBuffer', (b) => bytes.delete(b)); envolver('deleteTexture', (t) => bytes.delete(t)); envolver('deleteRenderbuffer', (r) => bytes.delete(r))
+  envolver('texStorage2D', function (alvo, n, f, w, h) { somar(ligado.get(alvo), w * h * tam(f) * (n > 1 ? 4 / 3 : 1) * (alvo === 0x8513 ? 6 : 1)) })
+  envolver('texStorage3D', function (alvo, n, f, w, h, d) { somar(ligado.get(alvo), w * h * d * tam(f) * (n > 1 ? 4 / 3 : 1)) })
+  envolver('renderbufferStorage', function (alvo, f, w, h) { somar(ligado.get(alvo), w * h * tam(f)) })
+  envolver('renderbufferStorageMultisample', function (alvo, s, f, w, h) { somar(ligado.get(alvo), w * h * tam(f) * Math.max(1, s)) })
+}
+
+// Runs inside the page once it is ready: a timer around every render, and a way to leave one part out of one frame.
+function instrumentar() {
+  const M = window.__m, R = mundo.renderer, gl = R.getContext(), ext = gl.getExtension('EXT_disjoint_timer_query_webgl2'), render = R.render, info = R.info
+  info.autoReset = false
+  const parteDe = (o) => {
+    const k = [o.material].flat()[0]?.customProgramCacheKey?.() ?? ''
+    return k === 'mundo-chao' ? 'terreno' : k === 'mundo-agua' ? 'agua' : k === 'mundo-figuras' || k === 'flora' ? 'plantas' : /^mundo-(predio|retratos|obra)/.test(k) ? 'predios' : k.startsWith('ar-') ? 'pessoas' : k.startsWith('mundo-nuvem') ? 'nuvens' : null
+  }
+  M.repete = 1
+  M.fila = []; M.sem = null; M.medindo = false
+  R.render = function (cena, camera) {
+    if (!M.medindo) return render.call(this, cena, camera)
+    const escondidos = []
+    if (M.sem === 'sombras') R.shadowMap.needsUpdate = false
+    else if (M.sem && cena === mundo.cena) cena.traverse((o) => { if (o.visible && (o.isMesh || o.isPoints) && parteDe(o) === M.sem) { o.visible = false; escondidos.push(o) } })
+    // Clouds may draw through passes of their own: whoever owns them says how to switch them off.
+    if (M.sem === 'nuvens' && mundo.nuvens) mundo.nuvens.desligadas = true
+    // The same frame several times over: the graphics card is kept at its full speed and the timer has something to hold.
+    const q = gl.createQuery(), vezes = cena === mundo.cena ? M.repete : 1, sombra = R.shadowMap.needsUpdate
+    gl.beginQuery(ext.TIME_ELAPSED_EXT, q)
+    for (let v = 0; v < vezes; v++) { info.reset(); R.shadowMap.needsUpdate = sombra; render.call(this, cena, camera) }
+    gl.endQuery(ext.TIME_ELAPSED_EXT)
+    M.fila.push({ q, vezes, quadro: M.quadro })
+    for (const o of escondidos) o.visible = true
+    if (mundo.nuvens) mundo.nuvens.desligadas = false
+  }
+  // A fixed load drawn beside the page: times are also given in units of it, which do not move with the machine.
+  const c = new OffscreenCanvas(1024, 1024), g2 = c.getContext('webgl2'), e2 = g2.getExtension('EXT_disjoint_timer_query_webgl2'), prog = g2.createProgram()
+  for (const [tipo, src] of [[g2.VERTEX_SHADER, '#version 300 es\nvoid main(){ vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }'], [g2.FRAGMENT_SHADER, '#version 300 es\nprecision highp float; out vec4 c; void main(){ vec2 p = gl_FragCoord.xy * 0.013; float s = 0.0; for (int i = 0; i < 48; i++) { p = vec2(sin(p.y * 1.7 + s), cos(p.x * 1.3)) + p * 0.97; s += p.x * 0.01; } c = vec4(fract(s), p * 0.1, 1.0); }']]) { const s = g2.createShader(tipo); g2.shaderSource(s, src); g2.compileShader(s); g2.attachShader(prog, s) }
+  g2.linkProgram(prog); g2.useProgram(prog)
+  M.medir = async ({ quadros, partes, anda, gira, repete = 6 }) => {
+    M.repete = repete
+    const nativo = () => new Promise((r) => M.nativo(r)), configs = [null, ...partes], tempos = configs.map(() => []), cpu = [], contas = configs.map(() => null), padrao = []
+    let k = 0
+    M.medindo = true; M.fila = []
+    await new Promise((fim) => {
+      M.antes = () => {
+        M.quadro = k; M.sem = configs[k % configs.length]
+        if (anda) { mundo.alvo.x += 0.25 * (Math.floor(k / 120) % 2 ? -1 : 1); mundo.alvo.z += 0.12 * (Math.floor(k / 120) % 2 ? -1 : 1) }
+        if (gira) mundo.alvo.giro += 0.012
+      }
+      M.depois = (ms) => {
+        const i = k % configs.length
+        if (i === 0) cpu.push(ms)
+        contas[i] = [info.render.triangles, info.render.calls]
+        if (k % (configs.length * 8) === 0) { const q = g2.createQuery(); g2.beginQuery(e2.TIME_ELAPSED_EXT, q); g2.drawArrays(g2.TRIANGLES, 0, 3); g2.endQuery(e2.TIME_ELAPSED_EXT); g2.flush(); padrao.push(q) }
+        if (++k >= quadros * configs.length) { M.antes = M.depois = null; M.parado = true; fim() }
+      }
+    })
+    M.medindo = false; M.sem = null
+    const esperar = async (g, q) => { for (let n = 0; n < 600 && !g.getQueryParameter(q, g.QUERY_RESULT_AVAILABLE); n++) await nativo(); return g.getQueryParameter(q, g.QUERY_RESULT) / 1e6 }
+    const porQuadro = new Map()
+    for (const { q, vezes, quadro } of M.fila) { porQuadro.set(quadro, (porQuadro.get(quadro) ?? 0) + (await esperar(gl, q)) / vezes); gl.deleteQuery(q) }
+    for (const [quadro, ms] of porQuadro) tempos[quadro % configs.length].push(ms)
+    const base = []; for (const q of padrao) base.push(await esperar(g2, q))
+    M.parado = false
+    return { configs, tempos, cpu, contas, base, escala: mundo.escala }
+  }
+}
+
+export const quantil = (l, q) => { const s = [...l].sort((a, b) => a - b); return s.length ? s[Math.min(s.length - 1, Math.floor(s.length * q))] : 0 }
+export const abrirNavegador = () => chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-precise-memory-info'] })
+const dormir = (ms) => new Promise((r) => setTimeout(r, ms))
+
+// Opens `arquivo` for measuring. `freio` slows the processor of the page that many times.
+export async function abrirMedida(navegador, arquivo, { celular = false, freio = 1, mundo = '#m=2' } = {}) {
+  const ctx = await navegador.newContext(celular ? CELULAR : TELA), p = await ctx.newPage(), erros = []
+  p.on('pageerror', (e) => erros.push(String(e)))
+  await p.addInitScript(espiar)
+  const cdp = await ctx.newCDPSession(p)
+  if (freio > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: freio })
+  const t0 = Date.now()
+  await p.goto(`file://${arquivo}${mundo}`); await p.waitForSelector('html[data-pronto]', { timeout: 180000 })
+  const pronta = (Date.now() - t0) / 1000
+  await p.evaluate(instrumentar)
+  const casa = await p.evaluate(() => ({ x: window.mundo.alvo.x, z: window.mundo.alvo.z }))
+  return {
+    p, erros, pronta,
+    async ir({ alt }) {
+      await p.evaluate(([x, z, alt]) => { __m.parado = false; window.mundo.ver(x, z, alt, Math.PI / 4) }, [casa.x, casa.z, alt])
+      await dormir(400); await p.waitForFunction(() => window.mundo.cheio(), null, { timeout: 120000 }); await dormir(1500)
+    },
+    medir: (o) => p.evaluate((o) => __m.medir(o), o),
+    parar: () => p.evaluate(() => { __m.parado = true }),
+    memoria: () => p.evaluate(() => ({ js: performance.memory.usedJSHeapSize / 1048576, gpu: [...__m.bytes.values()].reduce((a, b) => a + b, 0) / 1048576 })),
+    fechar: () => ctx.close(),
+  }
+}
+
+// One scene measured: whole frame, and what each part adds to it.
+export function resumir({ configs, tempos, cpu, contas, base }) {
+  const gpu = quantil(tempos[0], 0.25), padrao = quantil(base, 0.25), partes = {}
+  configs.forEach((c, i) => { if (c) partes[c] = { gpu: Math.max(0, gpu - quantil(tempos[i], 0.25)), tri: Math.max(0, contas[0][0] - contas[i][0]), chamadas: Math.max(0, contas[0][1] - contas[i][1]) } })
+  return { gpu, cpu: quantil(cpu, 0.5), cpuRuim: quantil(cpu, 0.95), tri: contas[0][0], chamadas: contas[0][1], padrao, partes }
+}
