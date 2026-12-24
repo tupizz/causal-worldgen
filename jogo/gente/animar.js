@@ -265,7 +265,7 @@ function solver(e, ctx, g, obj, dt, anda, k, chao, tempo) {
     // Hanging from the knee, it leans with the shins: the front no nearer than the foremost, the back with the rearmost.
     const f = ang * (1 - c) + (i === O.joelho ? Math.max(0, e.info.canela0 - 0.25, e.info.canela1 - 0.25) : Math.max(-0.2, Math.min(0, e.info.canela0, e.info.canela1))) * c
     em(W, O.quadril, 0, -comp * Math.cos(ang), comp * Math.sin(ang), s)
-    s[0] += ((J[0][0] + J[1][0]) / 2 - s[0]) * c; s[1] += (Math.max(J[0][1], J[1][1]) - 0.005 - s[1]) * c; s[2] += (Math.max(J[0][2], J[1][2]) - (i === O.joelho ? 0.015 : 0.06) - s[2]) * c
+    s[0] += ((J[0][0] + J[1][0]) / 2 - s[0]) * c; s[1] += (Math.max(J[0][1], J[1][1]) - (i === O.joelho ? 0.005 : 0.05) - s[1]) * c; s[2] += (Math.max(J[0][2], J[1][2]) - (i === O.joelho ? 0.015 : 0.06) - s[2]) * c
     orientar(W, i, s, [0, Math.sin(f), Math.cos(f)], [0, Math.cos(f), -Math.sin(f)])
   }
   // Over a bent thigh the cloth lies down on it instead of keeping the fullness it has standing.

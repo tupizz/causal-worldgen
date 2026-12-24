@@ -24,7 +24,7 @@ export function corpo(F, r, m, nivel) {
   const saiaCor = r.tunica, calca = r.calca, pele = r.pele
   // Trunk, with the folds a belt pulls above itself.
   const alturas = [[m.H - 0.04, m.H + 0.015, m.H + 0.06, m.cintura + 0.015, lerp(m.cintura, m.peito, 0.25), lerp(m.cintura, m.peito, 0.55), m.peito + 0.04, m.ombroY - 0.015, m.ombroY + 0.022, m.pescoco + 0.012], [m.H - 0.04, m.H + 0.04, m.cintura + 0.015, lerp(m.cintura, m.peito, 0.55), m.peito + 0.04, m.ombroY - 0.01, m.pescoco + 0.012], [m.H - 0.04, m.cintura, m.peito + 0.03, m.ombroY, m.pescoco + 0.01]][nivel]
-  F.anel(alturas.map((y) => { const [rx, rz, z] = t(y), baixo = y < m.H + 0.03, dobra = y > m.cintura && y < m.peito; return { p: [0, y, z], rx, rz, peso: P(y), cor: (c, s, g) => (baixo ? (saia || r.roupaTopo !== 'camisa' ? saiaCor : calca) : sombrear(topo, (dobra && nivel === 0 ? 1 + 0.09 * Math.cos(g * 7 + y * 60) : 1) * (y < m.cintura + 0.03 ? 0.93 : 1) )) } }), S, { pontaA: true, pontaB: true })
+  F.anel(alturas.map((y) => { const [rx, rz, z] = t(y), baixo = y < (saia ? m.cintura - 0.005 : m.H + 0.03), dobra = y > m.cintura && y < m.peito; return { p: [0, y, z], rx, rz, peso: P(y), cor: (c, s, g) => (baixo ? (saia || r.roupaTopo !== 'camisa' ? saiaCor : calca) : sombrear(topo, (dobra && nivel === 0 ? 1 + 0.09 * Math.cos(g * 7 + y * 60) : 1) * (y < m.cintura + 0.03 ? 0.93 : 1) )) } }), S, { pontaA: true, pontaB: true })
   // Neck
   F.anel([{ p: [0, m.pescoco - 0.025, -0.004], rx: 0.046 * Math.sqrt(gr), rz: 0.046 * Math.sqrt(gr), peso: 'peito', cor: sombrear(pele, 0.85) }, { p: [0, m.cabeca - 0.008, -0.004], rx: 0.036 * gr, rz: 0.037 * gr, peso: ['pescoco', 'peito', 0.75], cor: sombrear(pele, 0.9) }, { p: [0, m.cabeca + 0.04, -0.004], rx: 0.036 * gr, rz: 0.037 * gr, peso: ['cabeca', 'pescoco', 0.7], cor: pele }], [12, 8, 5][nivel])
   // Collar
@@ -105,7 +105,7 @@ export function corpo(F, r, m, nivel) {
     // Ring for ring with the skirt and outside its fullest fold, so the two bend together and the skirt never comes through.
     // Each row sits level with a row of the skirt, takes its bones and hangs outside its fullest fold; past the hem it keeps the hem's.
     const fundo = (yc - ate) / (yc - yb), ks = [...corte.filter((k) => k < fundo - 0.04 || (dobras.includes(k) && k < fundo)), ...(fundo > 1.04 ? [1] : []), fundo].filter((k, i, l) => l.indexOf(k) === i).sort((x, y) => x - y)
-    const av = ks.map((k) => { const q = pano(Math.min(1, k), 0.024, cor, yb, 0), fora = (saia ? 0.085 : 0.055) * (pregas ? Math.min(1, k) : 0) + (saia ? 0.05 * Math.max(0, 1 - k * 1.6) : 0); q.p[1] = lerp(yc, yb, k); q.peso = doPano(Math.min(1, k) * Math.min(1, (yc - yb) / (yc - m.H + 0.09)), q.p[1]); q.rx *= 1 + fora; q.rz = q.rz * (1 + fora) + (saia ? 0 : 0.008); q.r = null; return q })
+    const av = ks.map((k) => { const q = pano(Math.min(1, k), 0.024, cor, yb, 0), fora = (saia ? 0.085 : 0.055) * (pregas ? Math.min(1, k) : 0) + (saia ? 0.16 * Math.max(0, 1 - k * 1.6) : 0); q.p[1] = lerp(yc, yb, k); q.peso = doPano(Math.min(1, k) * Math.min(1, (yc - yb) / (yc - m.H + 0.09)), q.p[1]); q.rx *= 1 + fora; q.rz = q.rz * (1 + fora) + (saia ? 0 : 0.008); q.r = null; return q })
     F.parte('avental', () => F.anel(av, [12, 8, 4][nivel], { arco: [PI / 2 - 0.82, PI / 2 + 0.82] }))
     if (r.aventalPeito) {
       const ys = [yc, lerp(yc, m.peito, 0.5), m.peito, m.peito + 0.075]
