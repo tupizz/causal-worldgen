@@ -45,6 +45,11 @@ export function criarOficina() {
       }
     }
     for (let b = 0; b < V1; b++) for (let a = 0; a < V1; a++) { const o = a + 1 + (b + 1) * W, q = (a + b * V1) * 4, dx = alt[o - 1] - alt[o + 1], dz = alt[o - W] - alt[o + W], k = 127 / Math.hypot(dx, dz, 2 * passo); normal[q] = dx * k; normal[q + 1] = 2 * passo * k; normal[q + 2] = dz * k }
+    // How hollow the land is around each point, the same whatever the detail: water and grass follow it. Fourth number of the normal.
+    const G = lado / 4, cava = new Float32Array((G + 3) * (G + 3)), alto4 = new Float32Array(cava.length)
+    for (let b = 0; b < G + 3; b++) for (let a = 0; a < G + 3; a++) alto4[a + b * (G + 3)] = m.terra.macro(x0 + (a - 1) * 4, z0 + (b - 1) * 4)
+    for (let b = 1; b < G + 2; b++) for (let a = 1; a < G + 2; a++) { const o = a + b * (G + 3); cava[o] = (alto4[o - 1] + alto4[o + 1] + alto4[o - G - 3] + alto4[o + G + 3]) / 4 - alto4[o] }
+    for (let b = 0; b < V1; b++) for (let a = 0; a < V1; a++) { const u = (a * passo) / 4 + 1, v = (b * passo) / 4 + 1, i = Math.min(G, Math.floor(u)), j = Math.min(G, Math.floor(v)), o = i + j * (G + 3), fx = u - i, fy = v - j, c = (cava[o] * (1 - fx) + cava[o + 1] * fx) * (1 - fy) + (cava[o + G + 3] * (1 - fx) + cava[o + G + 4] * fx) * fy; normal[(a + b * V1) * 4 + 3] = Math.max(-127, Math.min(127, c * 260)) }
     const molhado = []
     for (let b = 0; b < N; b++) for (let a = 0; a < N; a++) { const p = a + b * V1, l = [p, p + 1, p + V1, p + V1 + 1]; if (l.some((q) => agua[q] > -90 && prof[q] > -0.02)) { const n = Math.max(...l.map((q) => agua[q])); for (const q of l) if (agua[q] < -90) { agua[q] = n; prof[q] = -0.5 } molhado.push(p, p + V1, p + 1, p + 1, p + V1, p + V1 + 1) } }
 
