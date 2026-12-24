@@ -1,6 +1,6 @@
 // One person's body this frame: what they are doing, where the feet go, how the arms reach, where they look. No Three.js here.
 import { O, NB, ESCALA } from './corpo.js'
-import { M, em, filho, dobrar, apontar, orientar, encolher, achatar, alargar, gravar, norm } from './pose.js'
+import { M, em, filho, dobrar, apontar, orientar, encolher, achatar, alargar, encurtar, gravar, norm } from './pose.js'
 import { novoPasso, passar, volta, CALCANHAR, PLANTA } from './passo.js'
 import { GESTO, BANCADA, N, PEL, CIN, PEI, CAB, BOCA, CENHO, MAO, POS, EIXO, CIMA, POLO, ABRE, andar, parado, carregar, qualGesto, mao, braco } from './gestos.js'
 import { FERRAMENTA, NOS_BRACOS, NO_OMBRO, PEGA } from './objetos.js'
@@ -269,23 +269,30 @@ function solver(e, ctx, g, obj, dt, anda, k, chao, tempo) {
   const a0 = e.info.perna0, a1 = e.info.perna1, solto = e.solto[0]
   // A bent thigh takes the cloth with it only as far as the knee: from there it falls, as cloth does over a seat.
   const dobrada = Math.max(0, a0 - C[PEL + 3], a1 - C[PEL + 3]), cai = suave((dobrada - 0.45) / 0.7), vai = dobrada
-  // A man's long apron only half follows a stride, or it flies up like a board; seated it lies on the lap like the rest.
-  filho(W, P, O.saiaF, O.quadril, -vai * (b.roupa.saia || b.roupa.avental == null ? 1 : 0.55 + 0.45 * cai) + solto * 0.12, 0, e.solto[2] * 0.3)
   // Seated, the back of the skirt goes forward under the thighs with the rest instead of standing out behind.
-  const menos = Math.max(0, Math.min(a0, a1) - C[PEL + 3]), ambas = suave((menos - 0.35) / 0.55), atras = -Math.min(0, a0, a1) + solto * 0.45, tras = atras * (1 - ambas) - menos * 0.82 * ambas
-  filho(W, P, O.saiaT, O.quadril, tras, 0, e.solto[2] * 0.5)
+  const menos = Math.max(0, Math.min(a0, a1) - C[PEL + 3]), ambas = suave((menos - 0.35) / 0.55), atras = -Math.min(0, a0, a1) + solto * 0.45, tras = atras * (1 - ambas) - menos * 0.72 * ambas
+  // A skirt gives before a trailing calf and a leading foot, so the row at the knee is never left to make up the whole stride.
+  const vaiAte = (a) => (a - C[PEL + 3]) * 1.25 + Math.sign(a) * Math.min(0.16, Math.abs(a)), anda2 = b.roupa.saia ? 1 - ambas : 0
+  const atrasP = Math.max(0, -Math.min(vaiAte(e.info.pe0), vaiAte(e.info.pe1)) - atras) * 0.75 * anda2, frenteP = Math.max(0, Math.max(vaiAte(e.info.pe0), vaiAte(e.info.pe1)) - vai) * 0.2 * anda2
+  // A man's long apron only half follows a stride, or it flies up like a board; seated it lies on the lap like the rest.
+  // The lap moves forward off the hips as it folds: a tunic as soon as one thigh lifts, a long skirt only when both do, or a stride would pull it apart.
+  const senta = b.roupa.saia ? ambas : cai
+  filho(W, P, O.saiaF, O.quadril, -(vai + frenteP) * (b.roupa.saia || b.roupa.avental == null ? 1 : 0.55 + 0.45 * cai) + solto * 0.12, 0, e.solto[2] * 0.3, 0, 0, 0.12 * senta)
+  filho(W, P, O.saiaT, O.quadril, tras + atrasP, 0, e.solto[2] * 0.5)
   // Below the knee the hem goes as far as the feet push it, so no heel or toe comes through; once the knee bends it hangs from it.
-  const passada = (a) => (a - C[PEL + 3]) * 1.25 + Math.sign(a) * Math.min(0.16, Math.abs(a)), pe0 = passada(e.info.pe0), pe1 = passada(e.info.pe1), J = e.info.joelhos, i0 = O.joelho * 3, comp = P[O.quadril * 3 + 1] - P[i0 + 1]
+  const pe0 = vaiAte(e.info.pe0), pe1 = vaiAte(e.info.pe1), J = e.info.joelhos, i0 = O.joelho * 3, comp = P[O.quadril * 3 + 1] - P[i0 + 1]
   for (const [i, ang, c] of [[O.joelho, Math.max(vai, pe0, pe1), cai], [O.joelhoT, Math.min(tras * -1, pe0, pe1) * (1 - ambas) + menos * 0.7 * ambas, ambas]]) {
     // Hanging from the knee, it leans with the shins: the front no nearer than the foremost, the back with the rearmost.
     const f = ang * (1 - c) + (i === O.joelho ? Math.max(0, e.info.canela0 - 0.25, e.info.canela1 - 0.25) : Math.max(-0.2, Math.min(0, e.info.canela0, e.info.canela1))) * c
     em(W, O.quadril, 0, -comp * Math.cos(ang), comp * Math.sin(ang), s)
-    s[0] += ((J[0][0] + J[1][0]) / 2 - s[0]) * c; s[1] += (Math.max(J[0][1], J[1][1]) - (i === O.joelho ? 0.005 : 0.05) - s[1]) * c; s[2] += (Math.max(J[0][2], J[1][2]) - (i === O.joelho ? 0.015 : 0.06) - s[2]) * c
+    s[0] += ((J[0][0] + J[1][0]) / 2 - s[0]) * c; s[1] += (Math.max(J[0][1], J[1][1]) - (i === O.joelho ? 0.005 : 0.04) - s[1]) * c; s[2] += (Math.max(J[0][2], J[1][2]) - (i === O.joelho ? 0.015 : 0.04) - s[2]) * c
     orientar(W, i, s, [0, Math.sin(f), Math.cos(f)], [0, Math.cos(f), -Math.sin(f)])
   }
   // Over a bent thigh the cloth lies down on it instead of keeping the fullness it has standing.
   if (!b.roupa.saia) for (const i of [O.saiaF, O.saiaT]) alargar(W, i, 1 + 0.18 * cai)
-  for (const [i, q] of [[O.saiaF, 0.45 * cai], [O.saiaT, 0.45 * ambas], [O.joelho, 0.45 * cai], [O.joelhoT, 0]]) achatar(W, i, 1 - (b.roupa.saia ? q : q * 0.4))
+  for (const [i, q] of [[O.saiaF, 0.45 * cai + 0.15 * ambas], [O.saiaT, 0.45 * ambas], [O.joelho, 0.45 * cai], [O.joelhoT, 0.3 * ambas]]) achatar(W, i, 1 - (b.roupa.saia ? q : q * (0.4 + 0.5 * senta)))
+  // Folded into a lap the cloth bunches, so the front shortens as it moves forward and the hem still ends at the knee.
+  encurtar(W, O.saiaF, 1 - 0.5 * senta)
   filho(W, P, O.cabelo, O.cabeca, solto * 0.9 - Math.min(0, h[1]) * 0.6 + Math.max(0, h[1] + C[CIN] + C[PEI]) * -0.5, 0, e.solto[2] - C[CAB + 2])
 }
 

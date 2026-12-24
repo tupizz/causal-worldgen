@@ -71,6 +71,8 @@ export function orientar(W, i, pos, eixo, cima, escala = 1) {
 }
 // Thinner from front to back, leaving width and height.
 export function achatar(W, i, k) { for (let l = 0; l < 3; l++) W[i * 12 + l * 4 + 2] *= k }
+// Shorter along its length, leaving width and depth.
+export function encurtar(W, i, k) { for (let l = 0; l < 3; l++) W[i * 12 + l * 4 + 1] *= k }
 export function alargar(W, i, k) { for (let l = 0; l < 3; l++) W[i * 12 + l * 4] *= k }
 export function encolher(W, i, k) { const o = i * 12; for (let l = 0; l < 3; l++) for (let c = 0; c < 3; c++) W[o + l * 4 + c] *= k }
 
