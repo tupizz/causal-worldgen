@@ -14,7 +14,7 @@ export function criarNuvens(renderer, uni, { pequeno }) {
   const mapa = new THREE.WebGLRenderTarget(LADO, LADO, { depthBuffer: false }), area = { value: new THREE.Vector4() }
   const cobrir = new THREE.ShaderMaterial({
     uniforms: { ...uni, uArea: area }, depthTest: false, depthWrite: false, vertexShader: VERTICE,
-    fragmentShader: RUIDO + AR + 'uniform vec4 uArea; varying vec2 vUv; void main() { float n = fartura(uArea.xy + vUv / uArea.zw); gl_FragColor = vec4(smoothstep(0.55, 0.65, n), smoothstep(0.56, 0.74, n), 0.0, 1.0); }',
+    fragmentShader: RUIDO + AR + 'uniform vec4 uArea; varying vec2 vUv; void main() { float n = fartura(uArea.xy + vUv / uArea.zw); gl_FragColor = vec4(smoothstep(0.54, 0.66, n), smoothstep(0.55, 0.76, n), 0.0, 1.0); }',
   })
   cobrir.customProgramCacheKey = () => 'mundo-nuvem-mapa'
   const volume = new THREE.ShaderMaterial({
@@ -23,16 +23,21 @@ export function criarNuvens(renderer, uni, { pequeno }) {
     fragmentShader: RUIDO + AR + /* glsl */ `
       uniform mat4 uDeVolta; uniform vec3 uDirecao, uSol; uniform float uForca; uniform sampler2D uCobre; uniform vec4 uArea; varying vec2 vUv;
       vec2 cobre(vec2 p) { return textureLod(uCobre, (p - uArea.xy) * uArea.zw, 0.0).rg; } // whether there is cloud, and how full
-      // How thick the cloud is at a point of the layer: flat below, domed above, taller where fuller, its rim swollen into knobs by smaller noise.
+      // How thick the cloud is at a point of the layer. A flat base and a round top that stands higher the fuller the cloud, so a
+      // small one stays low and broad; knobs swell it on every side and its last metres come apart in wisps.
       float densa(vec3 p, float fino) {
         float h = (p.y - ${NUVENS.base.toFixed(1)}) / ${(NUVENS.topo - NUVENS.base).toFixed(1)};
-        vec2 m = cobre(p.xz); float c = m.r, cume = h / (0.34 + 0.66 * m.g);
-        if (c <= 0.0 || h <= 0.0 || h >= 1.0) return 0.0;
-        float monte = c * 1.6 - cume * cume * 1.2 - smoothstep(0.14, 0.0, h) * 0.6;
+        if (h <= 0.0 || h >= 1.0) return 0.0;
+        vec2 m = cobre(p.xz);
+        if (m.r <= 0.0) return 0.0;
+        float cume = h / (0.2 + 0.78 * m.g), corpo = min(m.r, 1.0 - cume * cume) - smoothstep(0.1, 0.0, h);
         vec3 q = p - vec3(0.94, 0.0, 0.34) * uAr.w * 2.4;
+        if (fino < 0.5) return clamp(corpo * 1.5 - 0.3, 0.0, 1.0); // towards the sun the grain does not matter
         // Folded noise: round swellings parted by sharp creases.
-        float gomo = fino > 0.5 ? abs(ru(q * 0.058 + vec3(0.0, uAr.w * 0.014, 0.0)) * 2.0 - 1.0) * 0.74 + abs(ru(q * 0.115 + 0.37) * 2.0 - 1.0) * 0.26 : 0.3; // towards the sun the grain does not matter
-        return clamp((monte + gomo * 1.9 - 1.0) * 4.0, 0.0, 1.0);
+        float gomo = abs(ru(q * 0.062 + vec3(0.0, uAr.w * 0.014, 0.0)) * 2.0 - 1.0) * 0.7 + abs(ru(q * 0.13 + 0.37) * 2.0 - 1.0) * 0.3;
+        float x = corpo * 1.3 + gomo * 1.35 - 0.74;
+        if (x < 0.45) x -= (ru(q * 0.34 + 0.61) - 0.35) * 0.45; // wisps, only out where it is thin
+        return clamp(x * 2.2, 0.0, 1.0);
       }
       void main() {
         vec4 perto = uDeVolta * vec4(vUv * 2.0 - 1.0, -1.0, 1.0);
@@ -56,7 +61,7 @@ export function criarNuvens(renderer, uni, { pequeno }) {
           float ao = densa(p + uSol * 3.0, 1.0), sombra = ao${pequeno ? ' * 2.0' : ' * 1.2 + densa(p + uSol * 11.0, 0.0) * 1.3'};
           float h = (p.y - ${NUVENS.base.toFixed(1)}) / ${(NUVENS.topo - NUVENS.base).toFixed(1)};
           vec3 cor = mix(vec3(0.34, 0.43, 0.60), vec3(0.93, 0.92, 0.89), exp(-sombra * 1.3) * (0.3 + 0.7 * h)) + vec3(0.20, 0.17, 0.11) * clamp(q - ao, 0.0, 1.0);
-          float tapa = 1.0 - exp(-q * passo * 0.34); // by the length walked, so the number of steps does not change how thick it looks
+          float tapa = 1.0 - exp(-q * passo * 0.42); // by the length walked, so the number of steps does not change how thick it looks
           soma += resto * tapa * cor; resto *= 1.0 - tapa;
           if (resto < 0.03) break;
         }

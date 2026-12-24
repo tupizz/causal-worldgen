@@ -6,6 +6,7 @@ import { criarChao } from './chao.js'
 import { criarMundoDePecas } from './materia.js'
 import { texturaDeRuido } from './texturas.js'
 import { criarFumaca } from './fumaca.js'
+import { criarSombraDeNuvem } from './nuvem.js'
 import { limites } from '../gerador/base.js'
 
 // Where smoke comes out: the pots on the chimneys, and the flues of the forge and of the baker's oven.
@@ -20,7 +21,7 @@ function bocasDe(vila) {
   return [...r, ...altos.values()]
 }
 
-export function criarMundo({ cena, renderer, tempo, relogio = tempo, cinza = false }) {
+export function criarMundo({ cena, renderer, tempo, relogio = tempo, cinza = false, nuvens = false }) {
   // `tempo` moves wind and water; `relogio` is the clock of the building work.
   const uni = { uTempo: tempo, uRelogio: relogio, uPixel: { value: 0.02 }, uFolhas: { value: 1 }, uCinza: { value: cinza ? 1 : 0 }, uSol: { value: SOL }, uRuido: { value: texturaDeRuido() }, uOlho: { value: new THREE.Vector4() } }
   const pequeno = Math.min(innerWidth, innerHeight) < 600
@@ -30,8 +31,10 @@ export function criarMundo({ cena, renderer, tempo, relogio = tempo, cinza = fal
   const fumaca = criarFumaca(uni)
   chao.relva.renderOrder = 2
   cena.add(chao.malha, chao.relva, agua.malha, fumaca.malha)
+  const sombraDeNuvem = nuvens ? criarSombraDeNuvem(uni) : null
+  if (sombraDeNuvem) cena.add(sombraDeNuvem)
   const m = {
-    uni, chao, agua, pecas: null, vila: null,
+    uni, chao, agua, sombraDeNuvem, pecas: null, vila: null,
     carregar(vila) {
       if (m.pecas) { cena.remove(m.pecas.grupo); m.pecas.liberar() }
       m.vila = vila
@@ -60,7 +63,7 @@ export function criarMundo({ cena, renderer, tempo, relogio = tempo, cinza = fal
       renderer.shadowMap.autoUpdate = false
       renderer.shadowMap.needsUpdate = true
       uni.uFolhas.value = m.pecas.folhagem(parte)
-      agua.refletir(cena, camera, [chao.malha, chao.relva, fumaca.malha, ...esconder])
+      agua.refletir(cena, camera, [chao.malha, chao.relva, fumaca.malha, ...(sombraDeNuvem ? [sombraDeNuvem] : []), ...esconder])
       renderer.render(cena, camera)
     },
   }
