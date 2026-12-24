@@ -3,6 +3,7 @@
 import { RUMO_DO_SOL } from '../cena/sol.js'
 import { mkdirSync } from 'node:fs'
 import { criarEngine } from '../engine/engine.js'
+import { horaDe, segundoDe } from '../engine/hora.js'
 import { abrir, raiz } from './navegador.mjs'
 import { CENAS as VISTAS, abrirMedida, quantil } from './medidor.mjs'
 import { ORCAMENTO, ORCAMENTO_JOGO, TETO_GPU } from './orcamento.mjs'
@@ -171,7 +172,9 @@ const CENAS = {
     const tocar = async () => { await p.click('#cena', { position: { x: 0, y: 0 }, trial: true }).catch(() => {}); const [x, y] = await naTela(p, o.x, o.y + 0.4, o.z); await p.evaluate(([x, y]) => mundo.perguntar(x, y), [x, y]); await espera(300); return (await ler()).cartao }
     const ler1 = []; let k = 0
     for (const e of o.etapas) {
-      await p.evaluate((t) => mundo.relogio.por(t), e.t0 + (e.t1 - e.t0) * 0.7); await espera(1200)
+      // Some way into the stage, at an hour when people work: a stage may run over a night.
+      const quando = [0.7, 0.5, 0.85, 0.3, 0.6, 0.4, 0.95, 0.15, 0.05].map((f) => e.t0 + (e.t1 - e.t0) * f), dia = quando.find((t) => horaDe(t) > 8 && horaDe(t) < 17.5) ?? quando[0]
+      await p.evaluate((t) => mundo.relogio.por(t), dia); await espera(1200)
       await p.screenshot({ path: raiz + `fotos/obra-${String(++k).padStart(2, '0')}-${e.id}.png` })
       // Someone standing in front answers first; a step to the side reaches the site.
       let c = null
@@ -184,11 +187,18 @@ const CENAS = {
     await p.keyboard.press('Escape')
     await p.evaluate((t) => mundo.relogio.por(t), o.t1 + 5); await espera(1500); await p.screenshot({ path: raiz + 'fotos/obra-pronta.png' })
     await p.evaluate((l) => mundo.perguntar(...l), await naTela(p, o.x, o.y + 1.5, o.z)); await espera(300); const pronto = (await ler()).cartao
+    // The same site at midnight: the pieces wait, and the card says why nobody is there.
+    const meiaNoite = Math.floor(o.t0 / 720) * 720 + segundoDe(24)
+    if (meiaNoite < o.t1) {
+      await p.keyboard.press('Escape'); await p.evaluate((t) => mundo.relogio.por(t), meiaNoite); await espera(1200); const [q0, c] = [await pecas(), await tocar()]; await espera(6000); const q1 = await pecas()
+      conferir('à noite a obra espera, e o cartão diz por quê', 'mesmas peças e uma frase', `${q0.dePe} -> ${q1.dePe}: ${c?.at(-2)}`, q0.dePe === q1.dePe && !!c?.some((t) => t.startsWith('Ninguém trabalha aqui no escuro')))
+      await p.screenshot({ path: raiz + 'fotos/obra-de-noite.png' })
+    }
     conferir('a casa pronta entra para a vila, com morador e por quê', 'Obra terminada e motivos', JSON.stringify(pronto), !!pronto?.some((t) => t.startsWith('Obra terminada')) && pronto.length > 3)
     await p.keyboard.press('Escape')
     // Nobody inside anybody.
     let colados = 0, olhados = 0
-    for (let q = 0; q < 8; q++) { await p.evaluate((t) => mundo.relogio.por(t), 260 + q * 97); await p.evaluate(([x, z]) => mundo.ver(x - 10, z - 10, 30), [o.x, o.z]); await espera(900); const r = await p.evaluate(() => { const g = mundo.gente(); let n = 0; for (let i = 0; i < g.length; i++) for (let j = i + 1; j < g.length; j++) if (Math.abs(g[i].y - g[j].y) < 0.6 && Math.hypot(g[i].x - g[j].x, g[i].z - g[j].z) < 0.25) n++; return [n, g.length] }); colados += r[0]; olhados += r[1] }
+    for (const h of [7, 8.5, 10, 11.5, 13, 14.5, 16, 17.5]) { await p.evaluate((t) => mundo.relogio.por(t), 720 + segundoDe(h)); await p.evaluate(([x, z]) => mundo.ver(x - 10, z - 10, 30), [o.x, o.z]); await espera(900); const r = await p.evaluate(() => { const g = mundo.gente(); let n = 0; for (let i = 0; i < g.length; i++) for (let j = i + 1; j < g.length; j++) if (Math.abs(g[i].y - g[j].y) < 0.6 && Math.hypot(g[i].x - g[j].x, g[i].z - g[j].z) < 0.25) n++; return [n, g.length] }); colados += r[0]; olhados += r[1] }
     conferir('duas pessoas não ocupam o mesmo lugar', 'quase nunca (até 2%)', `${colados} pares colados em ${olhados} pessoas vistas`, olhados > 40 && colados <= olhados * 0.02)
     // Away and back, then a reload: the work goes on from where the clock is.
     await p.evaluate((t) => mundo.relogio.por(t), 420); await espera(800); const meio = await pecas()
@@ -235,6 +245,25 @@ const CENAS = {
     // Panes are asked of the picture itself, on the pictures of the night only: by day the straw is as yellow.
     const [cedo, tarde, fundo] = [20.4, 22.8, 2].map((h) => perto(h).acesa)
     conferir('as janelas acendem e vão apagando', 'muitas às 20h, menos às 23h, quase nenhuma às 2h', [cedo, tarde, fundo].join(' > '), cedo > 150 && tarde < cedo * 0.8 && fundo < cedo * 0.3)
+    // The people of the same village, counted by the page: nearly all out by day, few in the dark, each with a lantern and a sentence of the night.
+    const na = async (dia, h) => { await p.evaluate((t) => mundo.relogio.por(t), dia * 720 + segundoDe(h)); await espera(350); return p.evaluate(() => mundo.gente().map((g) => ({ nome: g.nome, faz: g.faz, x: g.x, y: g.y, z: g.z }))) }
+    await p.evaluate(() => mundo.ver(-307, -168, 44)); await parada(); await pronta()
+    const conta = {}; for (const h of [5.6, 6.2, 6.8, 7.4, 8, 12, 14, 17, 18, 19, 20, 22, 23, 25, 27]) conta[h] = await na(3, h)
+    const n = (h) => conta[h].length, muitos = Math.max(n(12), n(14))
+    conferir('de dia a vila está na rua, de noite quase ninguém', 'mais de 10 de dia, até um quarto disso às 22h, 1h e 3h', Object.entries(conta).map(([h, l]) => `${h % 24}h ${l.length}`).join(', '), muitos > 10 && [22, 23, 25, 27].every((h) => n(h) <= muitos / 4))
+    conferir('saem e voltam aos poucos', 'entre o nada e o cheio, passos no meio', `${n(5.6)} ${n(6.2)} ${n(6.8)} ${n(7.4)} ${n(8)} / ${n(17)} ${n(18)} ${n(19)} ${n(20)}`, n(6.8) < muitos * 0.8 && n(18) < muitos && n(18) > n(20) && n(19) <= n(18))
+    const acordado = conta[22][0]
+    if (acordado) {
+      await na(3, 22); await p.evaluate(([x, z]) => mundo.ver(x, z, 9), [acordado.x, acordado.z]); await parada(); await pronta(); await espera(500)
+      const g = await p.evaluate((nome) => mundo.gente().find((q) => q.nome === nome), acordado.nome); await p.evaluate((l) => mundo.perguntar(...l), await naTela(p, g.x, g.y + 0.8, g.z)); await espera(300)
+      const c = (await p.evaluate(() => [...document.querySelectorAll('#cartao li')].map((l) => l.textContent))); conferir('quem está acordado às 22h diz por quê', 'uma frase da noite', c.join(), c.length === 1 && !conta[12].some((q) => q.faz === c[0]) && !conta[14].some((q) => q.faz === c[0]))
+      await p.screenshot({ path: raiz + 'fotos/mundo-lanterna.png' }); await p.keyboard.press('Escape')
+    } else conferir('quem está acordado às 22h diz por quê', 'alguém acordado', 'ninguém', false)
+    // A house, asked at one in the morning and again at noon.
+    const casa = (await p.evaluate(() => [...mundo.obras.values()].filter((o) => o.tipo === 'casa' && o.lampada).map((o) => ({ id: o.id, x: o.x, y: o.y, z: o.z, L: o.L })))).sort((a, b) => Math.hypot(a.x + 307, a.z + 168) - Math.hypot(b.x + 307, b.z + 168))[0]
+    const pedir = async (h) => { await na(3, h); await p.evaluate(([x, z]) => mundo.ver(x, z, 12), [casa.x, casa.z]); await parada(); await pronta(); await p.evaluate((l) => mundo.perguntar(...l), await naTela(p, casa.x, casa.y + 2.2, casa.z)); await espera(500); const c = await p.evaluate(() => [...document.querySelectorAll('#cartao li')].map((l) => l.textContent)); await p.keyboard.press('Escape'); return c }
+    const [de1h, do12h] = [await pedir(25), await pedir(12)]
+    conferir('uma casa tocada à 1h fala da noite, e ao meio-dia não', 'dormem primeiro, depois os mesmos motivos', `${de1h[0]} / ${do12h[0]}`, /dorme|acesa|apagada/.test(de1h[0]) && de1h.length > do12h.length && do12h.every((t) => de1h.includes(t)))
     // The river, whose middle the engine knows: blue leads the other two colours at every hour.
     const cores = [6.5, 11, 18, 20, 23].map((h) => perto(h).rio.map(Math.round))
     conferir('a água é azul a qualquer hora', 'azul acima do vermelho em 15% ou mais, e do verde', cores.map((c) => c.join(',')).join(' | '), cores.every(([r, g, b]) => b > r * 1.15 && b > g))
