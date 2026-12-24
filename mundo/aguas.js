@@ -2,7 +2,7 @@
 // Foam only where something makes it: the bank of fast water, a fall, whatever stands in the current, waves on a beach.
 import * as THREE from 'three'
 import { RUIDO } from '../cena/glsl.js'
-import { AR } from './ar.js'
+import { AR, ALTURA_NUVEM } from './ar.js'
 import { gradeDaTerra } from './terreno.js'
 
 export function materialDaAgua(uni) {
@@ -35,6 +35,9 @@ export function materialDaAgua(uni) {
 
       // Flecks carried down the river tell which way it runs, and how fast.
       cor += smoothstep(0.64, 0.88, b * 0.65 + c * 0.35) * vec3(0.20, 0.21, 0.21) * rio * (0.55 + 0.45 * rapido);
+
+      // And the clouds themselves, where the mirrored line of sight meets their layer.
+      cor = mix(cor, vec3(0.88, 0.92, 0.97), nuvemEm(p + uOlho3.xz / uOlho3.y * ${ALTURA_NUVEM.toFixed(1)}) * 0.3);
 
       // What stands at the edge shows upside down, broken by the ripples.
       float cobre = mix(0.16, 0.86, smoothstep(0.0, 0.8, vProf)), ha = uReflete * (1.0 - smoothstep(0.35, 1.2, abs(vMundo.y - uNivel))) * (1.0 - longe());
