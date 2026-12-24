@@ -1,5 +1,5 @@
 // Uses the endless world the way a person does and prints expected vs. actual for each step.
-//   node ferramentas/testar-mundo.mjs [obra] [semGuardar] [uso] [passeio] [telefone] [deitado] [faixa] [longe] [sozinho] [chao] [agua] [nuvens] [fluidez] [desempenho]
+//   node ferramentas/testar-mundo.mjs [obra] [semGuardar] [uso] [passeio] [telefone] [deitado] [faixa] [longe] [sozinho] [chao] [agua] [nuvens] [construtor] [fluidez] [desempenho]
 import { mkdirSync } from 'node:fs'
 import { criarEngine } from '../engine/engine.js'
 import { abrir, raiz } from './navegador.mjs'
@@ -407,8 +407,39 @@ const CENAS = {
     const gira = medir(false); await espera(400); await p.click('#direita'); const t = await gira, ruim = t[Math.floor(t.length * 0.95)]; conferir('girando de longe', '95% dos quadros em até 34 ms', `${ruim.toFixed(1)} ms`, ruim <= 34)
     await fim()
   },
+  // The builder's game, where the camera never climbs to the clouds: what reaches it is their shadow drifting over the village.
+  async construtor() {
+    const linhas = (feitas.construtor = []), erros = [], ctx = await navegador.newContext({ viewport: { width: 1280, height: 800 } }), p = await ctx.newPage()
+    const conferir = (o, esperado, obtido, ok) => { if (!ok) falhas++; linhas.push(`${ok ? 'ok   ' : 'FALHA'} construtor: ${o} | esperado: ${esperado} | obtido: ${obtido}`) }
+    p.on('console', (m) => ['error', 'warning'].includes(m.type()) && erros.push(m.text())); p.on('pageerror', (e) => erros.push(String(e)))
+    await p.goto(`file://${raiz}construtor.html`); await p.waitForFunction(() => window.jogo?.sombraDeNuvem, null, { timeout: 60000 }).catch(() => {}); await espera(4000)
+    await p.evaluate(() => { window.T = 0; Object.defineProperty(window.jogo.tempo, 'value', { get: () => window.T, set() {} }) })
+    const tirar = async (t, sem) => { await p.evaluate(([t, sem]) => { window.T = t; window.jogo.sombraDeNuvem.visible = !sem }, [t, sem]); await espera(350); return (await p.screenshot()).toString('base64') }
+    // Which points got darker with the shadow on, which lighter, and whether the bare paper around the village moved.
+    const olhar = (a, b) => p.evaluate(async (fs) => {
+      const d = []
+      for (const f of fs) { const i = new Image(); i.src = 'data:image/png;base64,' + f; await i.decode(); const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }); c.width = 320; c.height = 200; g.drawImage(i, 0, 0, 320, 200); d.push(g.getImageData(0, 0, 320, 200).data) }
+      const [S, C] = d, m = []; let claros = 0, papel = 0
+      for (let k = 0; k < S.length; k += 4) { const q = S[k] + S[k + 1] + S[k + 2] - C[k] - C[k + 1] - C[k + 2]; m.push(q > 24 ? 1 : 0); if (q < -24) claros++; const x = (k / 4) % 320, y = Math.floor(k / 1280); if ((x < 30 || x >= 290) && y >= 150 && Math.abs(q) > 6) papel++ }
+      return { m, escuro: (100 * m.reduce((x, v) => x + v, 0)) / m.length, claro: (100 * claros) / m.length, papel: (100 * papel) / 3000 }
+    }, [a, b])
+    const vistas = []
+    for (const t of [0, 8, 16, 24, 32, 40]) vistas.push(await olhar(await tirar(t, true), await tirar(t, false)))
+    const maior = Math.max(...vistas.map((v) => v.escuro)), outro = vistas.reduce((n, v, i) => Math.max(n, i ? (100 * v.m.filter((x, k) => x !== vistas[i - 1].m[k]).length) / v.m.length : 0), 0)
+    conferir('a sombra de uma nuvem passa pela vila', 'em algum momento escurece 2% da imagem ou mais', `${vistas.map((v) => v.escuro.toFixed(1)).join(' ')}%`, maior >= 2)
+    conferir('a sombra anda com o vento', 'muda de lugar entre um momento e outro', `${outro.toFixed(1)}% da imagem`, outro >= 1)
+    conferir('nada fica mais claro por causa dela', 'menos de 0,3% da imagem', `${Math.max(...vistas.map((v) => v.claro)).toFixed(2)}%`, vistas.every((v) => v.claro < 0.3))
+    // Drawn all the way out, the two lower corners of the screen are bare paper.
+    await p.mouse.move(640, 400); for (let k = 0; k < 8; k++) { await p.mouse.wheel(0, 100); await espera(60) } await espera(2500)
+    const longe = []
+    for (const t of [0, 16, 32]) longe.push(await olhar(await tirar(t, true), await tirar(t, false)))
+    await p.screenshot({ path: raiz + 'fotos/construtor-nuvem.png' })
+    conferir('o fundo liso em volta não muda', 'menos de 1% dos cantos', `${Math.max(...longe.map((v) => v.papel)).toFixed(2)}%`, longe.every((v) => v.papel < 1))
+    const e = erros.filter((x) => !/debug_renderer|GPU stall|GL Driver Message/.test(x)); conferir('sem erros no console', 0, e.length, !e.length)
+    await ctx.close(); console.log([...linhas, ...e.slice(0, 3)].join('\n'))
+  },
 }
-const quais = process.argv.slice(2).length ? process.argv.slice(2) : ['uso', 'passeio', 'telefone', 'deitado', 'faixa', 'longe', 'sozinho', 'chao', 'agua', 'nuvens', 'obra', 'semGuardar']
+const quais = process.argv.slice(2).length ? process.argv.slice(2) : ['uso', 'passeio', 'telefone', 'deitado', 'faixa', 'longe', 'sozinho', 'chao', 'agua', 'nuvens', 'construtor', 'obra', 'semGuardar']
 await Promise.all(quais.map((q) => CENAS[q]().catch((e) => { falhas++; console.log([...(feitas[q] ?? []), `FALHA ${q} parou: ${e.message.slice(0, 400)}`].join('\n')) })))
 await navegador.close()
 console.log(falhas ? `${falhas} falhas` : 'tudo certo')
