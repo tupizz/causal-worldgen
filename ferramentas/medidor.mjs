@@ -92,14 +92,25 @@ function instrumentar() {
     M.fila.forEach(({ q }) => gl.deleteQuery(q)); M.fila = []; R.shadowMap.needsUpdate = true
     return { tri: comSombra[0], chamadas: comSombra[1], partes }
   }
-  // A whole frame counted in pieces of that load, without the timer: each is drawn several times over and then one pixel is read
+  // A fixed scene made like a frame of the world (many calls, about a million small triangles, a screenful of shading), so
+  // that whatever else the machine is doing weighs on both alike.
+  const miudos = gl.createProgram()
+  for (const [tipo, src] of [[gl.VERTEX_SHADER, '#version 300 es\nvoid main(){ int t = gl_VertexID / 3, c = gl_VertexID % 3; vec2 p = vec2(float(t % 100), float(t / 100 % 80)) / vec2(50.0, 40.0) - 1.0; gl_Position = vec4(p + vec2(c == 1, c == 2) * 0.02, 0.0, 1.0); }'], [gl.FRAGMENT_SHADER, '#version 300 es\nprecision highp float; out vec4 c; void main(){ c = vec4(0.01); }']]) { const sh = gl.createShader(tipo); gl.shaderSource(sh, src); gl.compileShader(sh); gl.attachShader(miudos, sh) }
+  gl.linkProgram(miudos)
+  const desenharCena = () => {
+    desenharCarga(1)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.viewport(0, 0, 1024, 1024); gl.useProgram(miudos)
+    for (let v = 0; v < 150; v++) gl.drawArrays(gl.TRIANGLES, 0, 24000)
+    R.resetState()
+  }
+  // A whole frame counted in draws of that scene, without the timer: each is drawn several times over and then one pixel is read
   // back, which waits for the card. Short rounds of one after the other, and the middle one counts, so that someone else's
   // work falls on both or spoils only its own round.
   M.emCargas = (rodadas = 31, vezes = 6) => {
     // The canvas is multisampled, so its pixel is copied out to the load's own target before being read.
     const um = new Uint8Array(4), esperar = (daTela) => { R.resetState(); if (daTela) { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, fbo); const [w, h] = [gl.drawingBufferWidth, gl.drawingBufferHeight]; gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST) } gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, um); R.resetState() }
     const quadro = () => { const t0 = performance.now(); for (let v = 0; v < vezes; v++) { R.shadowMap.needsUpdate = v % 2 === 0; mundo.nuvens?.preparar(M.camera, mundo.vista); R.render(mundo.cena, M.camera) } esperar(true); return (performance.now() - t0) / vezes }
-    const carga = () => { const t0 = performance.now(); desenharCarga(vezes * 6); esperar(false); return (performance.now() - t0) / (vezes * 6) }
+    const carga = () => { const t0 = performance.now(); for (let v = 0; v < vezes; v++) desenharCena(); esperar(false); return (performance.now() - t0) / vezes }
     const l = []; quadro(); carga()
     for (let k = 0; k < rodadas; k++) l.push([quadro(), carga()])
     const meio = (v) => v.sort((a, b) => a - b)[v.length >> 1]
