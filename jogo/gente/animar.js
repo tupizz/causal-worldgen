@@ -1,5 +1,5 @@
 // One person's body this frame: what they are doing, where the feet go, how the arms reach, where they look. No Three.js here.
-import { O, NB, ESCALA } from './corpo.js'
+import { O, NB, ESCALA, CABECA } from './corpo.js'
 import { M, em, filho, dobrar, apontar, orientar, encolher, achatar, alargar, encurtar, gravar, norm } from './pose.js'
 import { novoPasso, passar, volta, CALCANHAR, PLANTA } from './passo.js'
 import { GESTO, BANCADA, N, PEL, CIN, PEI, CAB, BOCA, CENHO, MAO, POS, EIXO, CIMA, POLO, ABRE, andar, parado, carregar, qualGesto, mao, braco } from './gestos.js'
@@ -259,7 +259,7 @@ function solver(e, ctx, g, obj, dt, anda, k, chao, tempo) {
   // Blinks, and the eyes get there before the head does.
   e.pisca -= dt
   if (e.pisca < -0.13) e.pisca = 1.8 + frac(tempo * 7.31 + r.jeito.fase) * 4
-  filho(W, P, O.palpebras, O.cabeca, 0, 0, 0, 0, e.pisca < 0 ? -0.021 * r.cabecaT * Math.sin((-e.pisca / 0.13) * Math.PI) : 0, 0)
+  filho(W, P, O.palpebras, O.cabeca, 0, 0, 0, 0, e.pisca < 0 ? -0.022 * r.cabecaT * CABECA * Math.sin((-e.pisca / 0.13) * Math.PI) : 0, 0)
   filho(W, P, O.sobrancelhas, O.cabeca, 0, 0, 0, 0, C[CENHO] * 0.007, 0)
   filho(W, P, O.olhos, O.cabeca, 0, 0, 0, limitar((yaw - h[0]) * 0.012, -0.005, 0.005), limitar((h[1] - arfa) * 0.008, -0.003, 0.003), 0)
 
