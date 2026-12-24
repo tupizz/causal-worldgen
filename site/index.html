@@ -13,7 +13,9 @@
   a { color: inherit; text-underline-offset: 4px; text-decoration-color: var(--fio) }
   a:hover { text-decoration-color: var(--ambar) }
   :focus-visible { outline: 2px solid var(--ambar); outline-offset: 3px }
-  header { padding-block: clamp(32px, 7vw, 72px) clamp(24px, 4vw, 40px) }
+  header { position: relative; padding-block: clamp(32px, 7vw, 72px) clamp(24px, 4vw, 40px) }
+  #lingua { position: absolute; top: 12px; right: clamp(16px, 4vw, 40px); min-width: 40px; min-height: 40px; display: grid; place-items: center; font-size: 13px; color: var(--fraca); text-decoration: none; border-radius: 10px; box-shadow: 0 0 0 1px var(--fio) }
+  #lingua:hover { color: var(--tinta); background: var(--placa) }
   h1 { font-size: clamp(26px, 5vw, 46px); font-weight: 400; line-height: 1.1; letter-spacing: -.03em }
   header p { margin-top: 16px; max-width: 58ch; color: var(--fraca); text-wrap: pretty }
   figure a, .outras a { display: block; text-decoration: none }
@@ -36,27 +38,39 @@
   @media (prefers-reduced-motion: reduce) { * { transition: none !important } }
 </style>
 <header>
+  <a id="lingua" href="?lang=pt" hreflang="pt-BR" lang="pt-BR" aria-label="Ler em português">PT</a>
   <h1>causal-worldgen</h1>
-  <p>A from-scratch procedural world where every river, road, house and person is there for a reason the engine can state.</p>
+  <p data-pt="Um mundo procedural feito do zero, onde cada rio, estrada, casa e pessoa está ali por uma razão que o motor sabe dizer.">A from-scratch procedural world where every river, road, house and person is there for a reason the engine can state.</p>
 </header>
 <main>
   <figure class="mundo">
     <a href="/world">
       <span class="quadro"><picture>
         <source media="(max-width: 760px)" srcset="/media/phone-world.webp">
-        <img src="/media/world-village.webp" width="1800" height="1125" alt="A village beside its river, with stone bridges, a water mill, a church on the square and fields around" fetchpriority="high">
+        <img src="/media/world-village.webp" width="1800" height="1125" alt="A village beside its river, with stone bridges, a water mill, a church on the square and fields around" data-pt-alt="Uma vila à beira do rio, com pontes de pedra, moinho d’água, igreja na praça e campos em volta" fetchpriority="high">
       </picture></span>
-      <span class="nome">Endless world</span>
+      <span class="nome" data-pt="Mundo sem fim">Endless world</span>
     </a>
   </figure>
   <div class="outras">
-    <a href="/builder"><span class="quadro"><img src="/media/builder.webp" width="1200" height="750" alt="A half-built stone house among finished ones, with villagers and a well" loading="lazy"></span><span class="nome">Builder game</span></a>
-    <a href="/village"><span class="quadro"><img src="/media/village.webp" width="1800" height="1125" alt="A whole village with a church, mills, a bridge and a ruined tower" loading="lazy"></span><span class="nome">Village</span></a>
-    <a href="/plants"><span class="quadro"><img src="/media/plants.webp" width="1800" height="1125" alt="One plant species shown up close" loading="lazy"></span><span class="nome">Plant bench</span></a>
+    <a href="/builder"><span class="quadro"><img src="/media/builder.webp" width="1200" height="750" alt="A half-built stone house among finished ones, with villagers and a well" data-pt-alt="Uma casa de pedra pela metade entre casas prontas, com moradores e um poço" loading="lazy"></span><span class="nome" data-pt="Construtor de vilas">Builder game</span></a>
+    <a href="/village"><span class="quadro"><img src="/media/village.webp" width="1800" height="1125" alt="A whole village with a church, mills, a bridge and a ruined tower" data-pt-alt="Uma vila inteira com igreja, moinhos, ponte e uma torre em ruínas" loading="lazy"></span><span class="nome" data-pt="Vila">Village</span></a>
+    <a href="/plants"><span class="quadro"><img src="/media/plants.webp" width="1800" height="1125" alt="One plant species shown up close" data-pt-alt="Uma espécie de planta vista de perto" loading="lazy"></span><span class="nome" data-pt="Bancada de plantas">Plant bench</span></a>
   </div>
 </main>
 <footer>
-  <a href="https://github.com/tupizz/causal-worldgen">Source</a>
-  <a href="https://github.com/tupizz/causal-worldgen/blob/main/docs/README.md">Documentation</a>
+  <a href="https://github.com/tupizz/causal-worldgen" data-pt="Código">Source</a>
+  <a href="https://github.com/tupizz/causal-worldgen/blob/main/docs/README.md" data-pt="Documentação">Documentation</a>
 </footer>
+<script>
+  // English is what is written above; ?lang=pt swaps in the Portuguese kept beside it and carries the choice to the pages.
+  if (new URLSearchParams(location.search).get('lang')?.toLowerCase().startsWith('pt')) {
+    document.documentElement.lang = 'pt-BR'
+    for (const e of document.querySelectorAll('[data-pt]')) e.textContent = e.dataset.pt
+    for (const e of document.querySelectorAll('[data-pt-alt]')) e.alt = e.dataset.ptAlt
+    for (const a of document.querySelectorAll('a[href^="/"]')) a.href += '?lang=pt'
+    const troca = document.getElementById('lingua')
+    Object.assign(troca, { href: '?lang=en', hreflang: 'en', lang: 'en', textContent: 'EN', ariaLabel: 'Read in English' })
+  }
+</script>
 </html>
