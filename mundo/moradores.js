@@ -1,6 +1,7 @@
 // The residents of the villages in sight, and the clock their days and their building sites run on.
 // Where each one is follows from the clock alone; only the clock is remembered, on the person's own device.
 import { estadoDe } from '../engine/crescer.js'
+import { vestirGrupo } from '../jogo/gente/aparencia.js'
 
 // A visitor arrives with the first walls already going up.
 const INICIO = 230, FOLGA = 0.55
@@ -18,15 +19,16 @@ export function criarRelogio(mundo) {
   }
 }
 
-export function criarMoradores({ vestir }) {
+export function criarMoradores() {
   const vilas = new Map() // id -> what the worker answered, or null while it thinks
   let aVista = []
 
   function receber(id, r) {
     for (const p of r.gente) {
-      p.vivo = { id: p.id + 1, tipo: 'vizinho', nasceu: -1, some: null, andou: 0, ang: 0, x: 0, y: 0, z: 0, ox: 0, oz: 0, nome: p.nome, vila: r.v.nome, fem: p.fem, idade: p.idade, oficio: p.cargo ? { 'Mestre pedreiro': 'pedreiro', Carpinteiro: 'carpinteiro' }[p.cargo] ?? p.papel : p.papel, cargo: p.cargo }
-      const b = p.vivo, roupa = vestir(b); b.roupa = { ...roupa, saia: p.fem && p.idade !== 'crianca', barba: !p.fem && p.idade !== 'crianca' && roupa.barba }
+      p.vivo = { id: p.id + 1, tipo: 'vizinho', nasceu: -1, some: null, andou: 0, ang: 0, x: 0, y: 0, z: 0, ox: 0, oz: 0, nome: p.nome, vila: r.v.nome, fem: p.fem, idade: p.idade, oficio: p.cargo ? { 'Mestre pedreiro': 'pedreiro', Carpinteiro: 'carpinteiro' }[p.cargo] ?? p.papel : p.papel, cargo: p.fem ? { 'Mestre pedreiro': 'Mestra pedreira', Carpinteiro: 'Carpinteira' }[p.cargo] ?? p.cargo : p.cargo }
     }
+    // Dressed together, so that nobody in a village comes out as a copy of a neighbour.
+    vestirGrupo(r.gente.map((p) => p.vivo))
     vilas.set(id, r)
   }
   const livreEm = (r, x, z) => { const m = r.mapa, i = Math.round((x - m.x0) / m.passo), j = Math.round((z - m.z0) / m.passo); return i >= 0 && j >= 0 && i < m.n && j < m.n && m.livre[i + j * m.n] !== 0 }
