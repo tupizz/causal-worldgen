@@ -8,7 +8,7 @@ export const AZUL = { clara: [0.56, 0.78, 0.90], funda: [0.36, 0.63, 0.83], marg
 
 // The river of the village: ripples carried by the current, foam where the water meets stone and wood.
 const CORRENTE = RUIDO + /* glsl */ `
-  uniform sampler2D uReflexo; uniform float uTempo, uForca, uCinza, uPixel, uOnda; uniform vec3 uClara, uFunda; uniform vec4 uEspuma[16];
+  uniform sampler2D uReflexo; uniform float uTempo, uForca, uCinza, uPixel, uOnda; uniform vec3 uClara, uFunda, uSol; uniform vec4 uEspuma[16];
   varying vec4 vUv; varying vec3 vPos; varying float vBorda; // here vBorda is the depth of the water, in metres
   void main() {
     vec2 p = vPos.xz; float t = uTempo * 0.75, longe = smoothstep(0.02, 0.05, uPixel);
@@ -19,9 +19,10 @@ const CORRENTE = RUIDO + /* glsl */ `
     float raso = 1.0 - smoothstep(0.03, 0.42, vBorda), beira = 1.0 - smoothstep(0.0, 0.055, vBorda + (b - 0.5) * 0.05 + 0.012 * sin(uTempo * 1.3 + p.y * 2.0));
     vec3 agua = mix(uFunda, uClara, clamp(raso + (a - 0.5) * 0.45, 0.0, 1.0));
     vec3 cor = mix(agua, r.rgb / max(r.a, 0.001) * 0.92 + 0.012, r.a * uForca);
-    // Glints stretched along the current.
-    float risca = ru(vec3(p.x * 6.0 + (a - 0.5) * 2.0, p.y * 0.9 + t * 1.7, 3.0)); cor += smoothstep(0.70, 0.92, risca * 0.75 + c * 0.25) * vec3(0.30, 0.33, 0.34) * (1.0 - longe * 0.5);
-    cor -= smoothstep(0.62, 0.9, 1.0 - risca) * 0.045;
+    // Flecks carried down the river, and the sun on the crests that turn to it.
+    cor += smoothstep(0.64, 0.88, b * 0.65 + c * 0.35) * vec3(0.14, 0.15, 0.15) * (1.0 - longe * 0.5);
+    cor += smoothstep(0.08, 0.3, dot(onda, normalize(uSol.xz))) * smoothstep(0.6, 0.82, c * 0.7 + ru(vec3(p * 7.0 + uTempo, uTempo * 1.7)) * 0.3) * vec3(0.30, 0.28, 0.20) * (1.0 - longe);
+    cor -= smoothstep(0.62, 0.9, 1.0 - b) * 0.04;
     float espuma = beira * 0.42;
     for (int i = 0; i < 16; i++) {
       vec4 e = uEspuma[i]; if (e.w <= 0.0) continue;
@@ -47,7 +48,7 @@ export function criarAgua(renderer, tempo, cores = CINZA, uni = null) {
   const matriz = new THREE.Matrix4()
   const material = new THREE.ShaderMaterial({
     transparent: true,
-    uniforms: { uReflexo: { value: alvo.texture }, uMatriz: { value: matriz }, uTempo: tempo, uClara: { value: cores.clara }, uFunda: { value: cores.funda }, uMargem: { value: cores.margem }, uForca: { value: cores.reflexo }, ...(uni && { uCinza: uni.uCinza, uPixel: uni.uPixel, uOnda: uni.uOnda, uRuido: uni.uRuido, uEspuma: { value: espumas } }) },
+    uniforms: { uReflexo: { value: alvo.texture }, uMatriz: { value: matriz }, uTempo: tempo, uClara: { value: cores.clara }, uFunda: { value: cores.funda }, uMargem: { value: cores.margem }, uForca: { value: cores.reflexo }, ...(uni && { uCinza: uni.uCinza, uPixel: uni.uPixel, uOnda: uni.uOnda, uRuido: uni.uRuido, uSol: uni.uSol, uEspuma: { value: espumas } }) },
     vertexShader: /* glsl */ `
       attribute float borda;
       uniform mat4 uMatriz;
