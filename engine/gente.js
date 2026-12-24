@@ -1,7 +1,8 @@
 // Who lives in a village and how each one spends the day: out of the door, to where the trade is, back with something in their hands,
 // a word with a neighbour, a rest. A day is a loop of segments, so where somebody is follows from the clock alone.
 import { sorteioEm } from './nucleo.js'
-import { paraFora, metros, portaDoCampo } from './povo.js'
+import { paraFora, paraDentro, metros, portaDoCampo } from './povo.js'
+import { noTronco } from './tronco.js'
 import { criarChao, porta } from './andar.js'
 
 export const DIA = 240 // seconds a whole day takes
@@ -77,9 +78,9 @@ export function criarGente({ semente, terra, povo, mato }) {
     // --- errands: where to, what is done there and what comes back in the hands ---
     const oficina = (p) => { const k = p.id % 2 ? 1 : -1; return { ali: paraFora(p.casa, k * 1.25, p.casa.D / 2 + 0.75), olha: paraFora(p.casa, k * 1.25, p.casa.D / 2 + 2) } }
     const lugar = (t, extra) => t && { ali: porta(t), olha: [t.x, t.z], ...extra }
-    const naArvore = (p, rocha) => { const q = junto(p, rocha); return q && { ali: [q.x + (p.casa.x > q.x ? 1 : -1) * (q.r + 0.35), q.z], olha: [q.x, q.z] } }
+    const naArvore = (p, rocha) => { const q = junto(p, rocha); return q && noTronco(chao, v, q, rocha, p.casa.x > q.x ? 1 : -1) }
     const beira = () => margem && { ali: [margem.x, margem.z], olha: margem.agua }
-    const dentro = (t) => t && { ali: paraFora(t, ((t.ordem % 3) - 1) * 1.2, portaDoCampo(t) * (t.D / 2 - 1.3)), via: porta(t), olha: paraFora(t, 0, 0) }
+    const dentro = (t) => t && { ali: paraFora(t, ((t.ordem % 3) - 1) * 1.2, portaDoCampo(t) * (t.D / 2 - 1.3)), via: porta(t), olha: paraFora(t, 0, 0), campo: t }
     const casaDe = (p) => p.casa
     // [place, seconds there, gesture, going, there, coming back, carried there, carried back]
     const DIAS = {
@@ -107,17 +108,25 @@ export function criarGente({ semente, terra, povo, mato }) {
     }
 
     const seg = (p, anda, dur, extra) => ({ p, anda, dur, ...extra })
+    // Field work is done from between two rows, facing them: the hoe lands on the second one ahead, the hand on the first.
+    const LAVRA = { capinar: [1.5, 0.05], cavar: [1.5, 0.03], colher: [0.5, 0.22] }
+    function entreFileiras(l, g) {
+      const t = l.campo, e = t.cultura === 'trigo' ? 0.46 : 0.56, D = t.D / 2 - 0.55, [u, w0] = paraDentro(t, ...l.ali)
+      const w = -D + (Math.round((w0 + D) / e - 0.5) + 0.5) * e, para = w > 0 ? -1 : 1, [n, alto] = LAVRA[g], olha = paraFora(t, u, w + para * e * n)
+      return { ...l, ali: paraFora(t, u, w), olha, toca: [olha[0] - v.x, chao.altura(...olha) + alto, olha[1] - v.z] }
+    }
     function viagem(p, lugarDe, dur, g, ida, la, volta, leva, traz) {
+      if (lugarDe.campo && LAVRA[g]) lugarDe = entreFileiras(lugarDe, g)
       const casa = porta(p.casa), meio = lugarDe.via ?? null, a = meio ? chao.caminho(casa, meio) : chao.caminho(casa, lugarDe.ali)
       if (!a) return null
       // Into a field: up to the gate by the path, then through it.
       const ida1 = meio ? [...a, meio, lugarDe.ali] : [...a, lugarDe.ali], trilha = pontos(chao, v, [casa, ...ida1]), comp = comprimento(trilha), anda = comp / andamento(p)
-      const fim = trilha.slice(-3), alvo = [lugarDe.olha[0] - v.x, lugarDe.olha[1] - v.z], volta1 = Float32Array.from({ length: trilha.length }, (_, i) => trilha[trilha.length - 3 - Math.floor(i / 3) * 3 + (i % 3)])
+      const fim = trilha.slice(-3), olho = [lugarDe.olha[0] - v.x, lugarDe.olha[1] - v.z], volta1 = Float32Array.from({ length: trilha.length }, (_, i) => trilha[trilha.length - 3 - Math.floor(i / 3) * 3 + (i % 3)])
       let parado = fim
       // Children run in a ring while they play.
       if (lugarDe.roda) { const l = []; for (let k = 0; k <= 24; k++) { const w = (k / 8) * 6.283, x = fim[0] + Math.cos(w) * 1.1 - 1.1, z = fim[2] + Math.sin(w) * 1.1; if (chao.pesar(x + v.x, z + v.z)) l.push(x, chao.altura(x + v.x, z + v.z), z) } parado = Float32Array.from([...fim, ...l, ...fim]) }
       const longe = metros(comp)
-      return [seg(trilha, true, anda, { f: `${ida.slice(0, -1)}, a ${longe} de casa.`, c: leva }), seg(parado, !!lugarDe.roda, dur, { g, f: la, olha: lugarDe.roda ? null : alvo, c: leva && !traz ? leva : null }), seg(volta1, true, anda, { f: volta ?? 'Volta para casa.', c: traz ?? null })]
+      return [seg(trilha, true, anda, { f: `${ida.slice(0, -1)}, a ${longe} de casa.`, c: leva }), seg(parado, !!lugarDe.roda, dur, { g, f: la, olha: lugarDe.roda ? null : olho, t: lugarDe.toca, c: leva && !traz ? leva : null }), seg(volta1, true, anda, { f: volta ?? 'Volta para casa.', c: traz ?? null })]
     }
 
     for (const [i, p] of gente.entries()) {

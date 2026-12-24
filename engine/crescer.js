@@ -1,5 +1,6 @@
 // The village grows because its people build it: who fetches what and from where, who lays each piece and when.
 // Everything is worked out ahead from the seed, so where the work stands follows from the world's clock alone.
+import { noTronco } from './tronco.js'
 import { paraFora, paraDentro, metros } from './povo.js'
 import { construir, ALTURA } from './construir.js'
 import { planoDeObra, ETAPAS, CAMADAS } from './obra.js'
@@ -59,7 +60,7 @@ export function criarObras({ mundo, chao, v, gente, moradia }) {
     const junto = (rocha) => troncos.filter((q) => (q.sp === 'rochedo') === rocha).map((q) => [Math.hypot(q.x - bx, q.z - bz), q]).filter((q) => q[0] > 6).sort((a, b) => a[0] - b[0]).map((q) => q[1]).find((q) => chao.caminho(base, [q.x + q.r + 0.4, q.z]))
     const margem = () => { const a = terra.aguaPerto(t.x, t.z, 55); if (!a) return null; const g = a.lago, ax = g ? g.x : a.x, az = g ? g.z : a.z, d = Math.hypot(t.x - ax, t.z - az) || 1; for (let q = 0; q < 70; q += 0.5) { const x = ax + ((t.x - ax) / d) * q, z = az + ((t.z - az) / d) * q; if (chao.pesar(x, z)) return chao.caminho(base, [x, z]) ? { ali: [x, z], olha: [ax, az], nome: a.nome } : null } return null }
     const terreiro = () => { for (let d = 9; d < 30; d += 1.5) for (let g = 0; g < 6.2; g += 0.7) { const x = t.x + Math.cos(g) * d, z = t.z + Math.sin(g) * d; if (chao.pesar(x, z) && chao.caminho(base, [x, z])) return { ali: [x, z], olha: [x + 1, z] } } return { ali: base, olha: [t.x, t.z] } }
-    const arvore = (q) => q && { ali: [q.x + q.r + 0.4, q.z], olha: [q.x, q.z] }
+    const arvore = (q) => q && noTronco(chao, v, q, q.sp === 'rochedo', 1)
     const fonte = {
       madeira: () => ({ ...(arvore(junto(false)) ?? terreiro()), que: 'Corta madeira', onde: 'na mata' }),
       pedra: () => { const r = arvore(junto(true)); return r ? { ...r, que: 'Parte pedra', onde: 'num rochedo' } : { ...terreiro(), que: 'Desenterra pedra', onde: 'num afloramento' } },
@@ -87,7 +88,7 @@ export function criarObras({ mundo, chao, v, gente, moradia }) {
       const q = carregadores.reduce((a, b) => (trilha.get(b).t < trilha.get(a).t ? b : a)), e = trilha.get(q), f = fontes[viagem.m], [rotulo, carregado, gesto, ferramenta] = MATERIAIS[viagem.m], pilha = montes[viagem.m]
       const ida = via(e.segs.length ? paraMundo(e.segs.at(-1).p) : e.onde, f.ali), longe = metros(Math.hypot(f.ali[0] - t.x, f.ali[1] - t.z))
       andar(q, ida, { c: ferramenta, f: `${f.que} ${f.onde}, a ${longe} da obra: falta ${rotulo.toLowerCase()} no canteiro.`, obra: k })
-      fazer(q, 7, { p: ida.slice(-3), g: gesto, c: ferramenta, olha: [f.olha[0] - v.x, f.olha[1] - v.z], f: `${f.que} ${f.onde} para a casa nova.`, obra: k })
+      fazer(q, 7, { p: ida.slice(-3), g: gesto, t: f.toca, c: ferramenta, olha: [f.olha[0] - v.x, f.olha[1] - v.z], f: `${f.que} ${f.onde} para a casa nova.`, obra: k })
       andar(q, via(f.ali, pilha.pe), { c: carregado, f: `Leva ${rotulo.toLowerCase()} para o canteiro.`, obra: k })
       // Loads of one material arrive in the order they were asked for.
       const t1 = e.t
