@@ -1,4 +1,5 @@
 // The engine in two languages: the same seed must give the same world, and the English must have no Portuguese in it.
+// In both, an empty reserved plot speaks only of the house to come.
 // node ferramentas/conferir-lingua.mjs [first seed ...]
 import { criarEngine } from '../engine/engine.js'
 import { vidaDaVila } from '../engine/crescer.js'
@@ -8,9 +9,12 @@ const sementes = process.argv.slice(2).length ? process.argv.slice(2).map(Number
 let falhas = 0, frases = 0, vilasVistas = 0
 const falhar = (o, detalhe) => { if (++falhas <= 20) console.log('FALHA', o, detalhe) }
 // Keys that hold words. Everything else must be equal in both languages.
-const PALAVRAS = new Set(['nome', 'razoes', 'porque', 'cobre', 'motivo', 'f', 'cargo', 'onde'])
+const PALAVRAS = new Set(['nome', 'razoes', 'porque', 'cobre', 'motivo', 'plano', 'promessa', 'cobrira', 'f', 'cargo', 'onde'])
 const semPalavras = (o) => JSON.stringify(o, (k, v) => (PALAVRAS.has(k) ? undefined : ArrayBuffer.isView(v) ? Array.from(v) : k === 'vila' || k === 'estrada' || k === 'destino' || k === 'trecho' || k === 'agua' ? undefined : v))
 
+// What a sentence about a house not yet built must have. \b does not know accented letters, so the edges are spelt out.
+const POR_VIR = { pt: /(?<!\p{L})(vai|vão|será|serão|ficará|virá|chegará)(?!\p{L})/iu, en: /\bwill\b|\byet to\b/i }
+let reservados = 0
 for (const semente of sementes) {
   const pt = criarEngine({ semente }), en = criarEngine({ semente, lingua: 'en' }), nomes = new Set()
   const vilas = pt.vilas(0, 0, 500), outras = en.vilas(0, 0, 500)
@@ -37,6 +41,11 @@ for (const semente of sementes) {
       ler([b.nome, ...b.razoes], 'toque')
       ler([[...q.lotes, ...q.futuros][i].nome ?? ''], 'lote') // the church and the well have no name
     }
+    for (const t of p.futuros) for (const [lingua, m] of [['pt', pt], ['en', en]]) {
+      const { razoes } = m.porque(t.x, t.z)
+      reservados++
+      for (const r of razoes) if (!POR_VIR[lingua].test(r)) falhar('lote vazio fala de casa pronta', `${semente} ${t.id}: ${r}`)
+    }
     const x = vidaDaVila(pt, v), y = vidaDaVila(en, w)
     comparar(x.gente, y.gente, `gente de ${v.nome}`); comparar(x.obras, y.obras, `obras de ${v.nome}`)
     for (const g of y.gente) ler([g.nome, g.cargo ?? '', ...g.dia.map((s) => s.f), ...(g.obra ?? []).map((s) => s.f)], 'gente')
@@ -48,5 +57,5 @@ for (const semente of sementes) {
     ler([b.nome, ...b.razoes], 'chão')
   }
 }
-console.log(`${vilasVistas} vilas e ${frases} frases em inglês lidas, ${falhas} falhas`)
+console.log(`${vilasVistas} vilas e ${frases} frases em inglês lidas, ${reservados} cartões de lote vazio, ${falhas} falhas`)
 process.exit(falhas ? 1 : 0)

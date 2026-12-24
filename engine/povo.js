@@ -415,6 +415,8 @@ export function criarPovo({ semente, ajustes, camada, terra, regras, diz }) {
       t.y = limitar(solo2(t.de[0], t.de[1]), t.alt - 0.8, t.alt + 0.8)
       casa.destinar(t, contexto)
       t.porque = [t.motivo ?? diz(`Os moradores de ${v.nome} a levantaram para a família que cresceu, no lote livre mais perto da praça.`, `The people of ${v.nome} raised it for a family that had grown, on the free plot nearest the square.`), ...casa.porque(t, contexto).slice(1)]
+      const [quem, ...feita] = casa.prever(t, contexto)
+      t.plano = [quem ?? diz(`Os moradores de ${v.nome} vão levantá-la para a família que cresceu, no lote livre mais perto da praça.`, `The people of ${v.nome} will raise it for a family that has grown, on the free plot nearest the square.`), ...feita]
       const [ax, az] = paraFora(t, 0, t.D / 2 + 0.3), alvo = passos.map(([, p]) => [Math.hypot(p.x - ax, p.z - az), p]).sort((a, b) => a[0] - b[0])[0]
       if (alvo && alvo[0] < 30) acessos.push([[ax, az], [(ax + alvo[1].x) / 2 + s.mais(0.5), (az + alvo[1].z) / 2 + s.mais(0.5)], [alvo[1].x, alvo[1].z]])
       lotes.push(t); futuros.push(t)
