@@ -1,7 +1,7 @@
 // Rivers, lakes and sea: light blue, clear over the shallows, running where the engine says the current goes.
 // Foam only where something makes it: the bank of fast water, a fall, whatever stands in the current, waves on a beach.
 import * as THREE from 'three'
-import { LUZ } from '../cena/dia.js'
+import { LUZES } from '../cena/dia.js'
 import { RUIDO } from '../cena/glsl.js'
 import { AR, ALTURA_NUVEM } from './ar.js'
 import { gradeDaTerra } from './terreno.js'
@@ -10,11 +10,11 @@ export function materialDaAgua(uni) {
   const mat = new THREE.ShadowMaterial({ transparent: true, depthWrite: false })
   mat.customProgramCacheKey = () => 'mundo-agua'
   mat.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, uni)
+    Object.assign(s.uniforms, uni, LUZES)
     s.vertexShader = 'attribute float nivel, prof; attribute vec2 causa; uniform float uCasas, uMata; attribute vec4 fluxo; varying vec3 vMundo; varying float vProf, vCausa; varying vec4 vFluxo;\n' + s.vertexShader
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0, 1.0, 0.0);')
       .replace('#include <begin_vertex>', 'vec3 transformed = vec3(position.x, nivel, position.z); vMundo = (modelMatrix * vec4(transformed, 1.0)).xyz; vProf = prof; vCausa = max(causa.x * uCasas, causa.y * uMata); vFluxo = fluxo;')
-    s.fragmentShader = 'varying vec3 vMundo; varying float vProf, vCausa; varying vec4 vFluxo; uniform float uTempo, uPixel, uAguas, uNivel, uReflete; uniform vec3 uSol, uOlho3; uniform sampler2D uReflexo, uFundoReflexo; uniform mat4 uEspelho; uniform vec4 uAlturaReflexo;\n' + RUIDO + AR + `
+    s.fragmentShader = 'varying vec3 vMundo; varying float vProf, vCausa; varying vec4 vFluxo; uniform float uTempo, uPixel, uAguas, uNivel, uReflete; uniform vec3 uSol, uOlho3, uLuzAgua; uniform sampler2D uReflexo, uFundoReflexo; uniform mat4 uEspelho; uniform vec4 uAlturaReflexo;\n' + RUIDO + AR + `
       float nit(float f) { return 1.0 - smoothstep(0.22, 0.6, f * uPixel); }
       // Waves of two moments, one fading in while the other fades out: the pattern follows any bend without tearing.
       float corre(vec2 p, vec2 d, float f, float vel, float s) { float k = nit(f); if (k <= 0.0) return 0.5; float t = uTempo * 0.42, a = fract(t), b = fract(t + 0.5), w = abs(a * 2.0 - 1.0); return mix(0.5, mix(ru(vec3((p - d * vel * (a - 0.5)) * f, s + uTempo * 0.12 + floor(t) * 3.7)), ru(vec3((p - d * vel * (b - 0.5)) * f, s + uTempo * 0.12 + floor(t + 0.5) * 3.7 + 9.0)), w), k); }
@@ -80,7 +80,7 @@ export function materialDaAgua(uni) {
       }
       float bolha = smoothstep(0.25, 0.75, b * 0.45 + c * 0.55), branca = smoothstep(0.55, 0.90, espuma * 0.55 + bolha * 0.65 - 0.06) * smoothstep(0.03, 0.3, espuma);
       cor = mix(cor, vec3(0.93, 0.97, 0.98), branca * 0.9);
-      cor *= ${LUZ} * mix(vec3(0.52, 0.60, 0.70), vec3(1.0), sombra); cor = comAr(cor, vMundo);
+      cor *= uLuzAgua * mix(vec3(0.52, 0.60, 0.70), vec3(1.0), sombra); cor = comAr(cor, vMundo);
       cobre = max(cobre, max(branca * 0.92, brilho * 0.8));
       gl_FragColor = vec4(cor, cobre * smoothstep(-0.02, 0.07, vProf) * uAguas);`)
   }

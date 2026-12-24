@@ -25,7 +25,9 @@ import { LineMaterial } from 'three/addons/lines/LineMaterial.js'
 import { texturaDeRuido } from '../cena/texturas.js'
 import { texturaDosSolos } from '../cena/solo.js'
 import { SOL, ELEVACAO } from '../cena/luz.js'
-import { luzesDoDia, amaciar, revelar, revelada } from '../cena/dia.js'
+import { luzesDoDia, amaciar, revelar, revelada, porHora, agora as luz } from '../cena/dia.js'
+import { horaDe } from '../cena/sol.js'
+import { criarLumes } from './lumes.js'
 
 const $ = (id) => document.getElementById(id), url = new URLSearchParams(location.search), captura = url.has('captura'), limitar = (v, a, b) => Math.min(b, Math.max(a, v)), pequeno = Math.min(innerWidth, innerHeight) < 600
 const CE = Math.cos(ELEVACAO), SE = Math.sin(ELEVACAO), PERTO = 5.5, LONGE = 150
@@ -50,6 +52,7 @@ const bonecos = criarBonecos(uni), fumaca = criarFumaca(uni); cena.add(bonecos.g
 const retratos = criarRetratos(renderer, uni, { pequeno, semAr: ar.semAr }); cena.add(retratos.malha)
 const reflexo = criarReflexo(renderer, uni, { pequeno }), nuvens = criarNuvens(renderer, uni, { pequeno })
 cena.add(nuvens.manto)
+const lumes = criarLumes(uni); cena.add(lumes.malha)
 const moradores = criarMoradores(), canteiros = criarCanteiros({ cena, matPredio, uni })
 for (const m of new Set(bonecos.grupo.children.map((o) => o.material))) comNevoa(m, uni)
 
@@ -119,12 +122,17 @@ function planejar() {
 }
 // Each building in one of three ways: the building itself, its portrait, or (until the workers finish it) a sketch.
 const CHEGA = 420
-let retratadas = [], semRetrato = 0
+let retratadas = [], semRetrato = 0, espera = 0
 function vestirObras() {
   const t = performance.now(), longe = nivel === 2, parado = Math.abs(alvo.giro - vista.giro) < 1e-4, pode = longe && uni.uCasas.value >= 1 && modelos === FICHAS.length, lista = [], faltam = []
   // The portraits are taken a little before they are needed, so nothing changes when the detail does.
   if (parado && modelos === FICHAS.length && (longe || Math.max(alvo.alt, vista.alt) > TROCA[1] * 0.8)) for (const o of obras.values()) if (o.vista && o.malha && !o.roupa && !retratos.valido(o, vista.giro) && retratos.cabe(o)) faltam.push(o)
   semRetrato = longe ? faltam.length : 0
+  // With nothing missing, the ones taken in an older light are taken again, oldest first.
+  if (longe && parado && !faltam.length && ++espera % 3 === 0) {
+    const velhos = [...obras.values()].filter((o) => o.vista && o.malha && !o.roupa && retratos.valido(o, vista.giro) && retratos.velho(o)).slice(0, captura ? 400 : 3)
+    if (velhos.length) retratos.tirar(velhos, vista.giro, velhos.length, obras.values())
+  }
   if (faltam.length) { faltam.sort((a, b) => Math.hypot(a.x - vista.x, a.z - vista.z) - Math.hypot(b.x - vista.x, b.z - vista.z)); retratos.tirar(faltam, vista.giro, captura ? 12 : pequeno ? 1 : 3, obras.values()) }
   for (const o of obras.values()) {
     if (!o.malha) continue
@@ -194,7 +202,7 @@ function receberPedaco(p, r) {
   esquecer()
 }
 function receberObra(p, r) {
-  const m = malhaDePredio(r.partes, matPredio, p), o = { ...p, bocas: r.bocas, malha: m, nasce: performance.now(), usado: performance.now() }
+  const m = malhaDePredio(r.partes, matPredio, p), o = { ...p, bocas: r.bocas, janelas: r.janelas, lampada: r.lampada, malha: m, nasce: performance.now(), usado: performance.now() }
   const flor = r.plantas.filter((f) => f.ficha >= 0)
   // Everything that grows on the building hides with it while it is not up.
   m.grupo.add((o.flora = new THREE.Group()))
@@ -351,7 +359,7 @@ function enquadrar() {
   camera.updateProjectionMatrix(); camera.updateMatrixWorld()
   uni.uPixel.value = (2 * H) / renderer.domElement.height
 }
-const sx = new THREE.Vector3(), sy = new THREE.Vector3(), sombraAntes = { R: 0, x: 1e9, y: 0, z: 0 }
+const sx = new THREE.Vector3(), sy = new THREE.Vector3(), sombraAntes = { sol: new THREE.Vector3(), R: 0, x: 1e9, y: 0, z: 0 }
 function iluminar() {
   // The box of shadows is a little wider than the view and follows it in steps of 1/24 of its size, whole pixels of its own each:
   // edges do not crawl, and walking redraws it now and then instead of on every frame.
@@ -359,11 +367,28 @@ function iluminar() {
   sx.set(SOL.z, 0, -SOL.x).normalize(); sy.crossVectors(SOL, sx)
   const u = Math.round((vista.x * sx.x + vista.y * sx.y + vista.z * sx.z) / passo) * passo, v = Math.round((vista.x * sy.x + vista.y * sy.y + vista.z * sy.z) / passo) * passo, w = Math.round((vista.x * SOL.x + vista.y * SOL.y + vista.z * SOL.z) / 8) * 8
   const x = sx.x * u + sy.x * v + SOL.x * w, y = sx.y * u + sy.y * v + SOL.y * w, z = sx.z * u + sy.z * v + SOL.z * w
-  if (R === sombraAntes.R && Math.hypot(x - sombraAntes.x, y - sombraAntes.y, z - sombraAntes.z) < t * 0.5) return false
-  Object.assign(sombraAntes, { R, x, y, z })
+  if (R === sombraAntes.R && SOL.equals(sombraAntes.sol) && Math.hypot(x - sombraAntes.x, y - sombraAntes.y, z - sombraAntes.z) < t * 0.5) return false
+  Object.assign(sombraAntes, { R, x, y, z }); sombraAntes.sol.copy(SOL)
   sol.target.position.set(x, y, z); sol.position.set(x + SOL.x * 700, y + SOL.y * 700, z + SOL.z * 700); sol.target.updateMatrixWorld()
   const c = sol.shadow.camera; c.left = c.bottom = -R; c.right = c.top = R; c.updateProjectionMatrix(); amaciar(sol); sol.shadow.normalBias = t * 1.1; sol.shadow.bias = -0.00012
   return true
+}
+// --- the hour: the sun, the lamps and the colours follow the world's clock ---
+// `?hora=18.5` holds the page at one hour, so a picture can be taken twice.
+const horaFixa = url.has('hora') ? ((+url.get('hora') % 24) + 24) % 24 : null
+// The sun moves in steps of about half a degree: between two of them the shadows stand still and need not be painted.
+const PASSOS_DO_SOL = 32
+let horaVista = null
+function anoitecer() {
+  const h = Math.round((horaFixa ?? horaDe(relogio.agora)) * PASSOS_DO_SOL) / PASSOS_DO_SOL % 24
+  if (h !== horaVista) {
+    const firme = luz.firme, x = SOL.x, z = SOL.z
+    horaVista = h; porHora(h); luzes.vestir(); revelar(renderer); cena.background = revelada(0xe4ecec).multiply(new THREE.Color(...luz.luz))
+    if (luz.firme > 0 && (SOL.x !== x || SOL.z !== z || !firme)) sombraVelha = true
+    // The portraits stay a little behind: every quarter of an hour while the light changes, and as lamps go out.
+    retratos.iluminar(Math.round(h * 4))
+  }
+  if (modelos === FICHAS.length && figuras.acompanhar(vista.giro, vista.giro === alvo.giro)) sombraVelha = true
 }
 // --- people on their errands and the houses they build: both follow from the world's clock ---
 let seguido = null, olhado = null, escrito = 0, aVista = []
@@ -409,6 +434,11 @@ function fumegar() {
   const c = l.map((b) => b.obra).join()
   if (c !== bocas) { bocas = c; fumaca.moldar(l.slice(0, 60)); fumaca.atualizar(() => true, uni.uTempo.value, true) }
 }
+function alumiar() {
+  const casas = uni.uCasas.value > 0.9 ? [...obras.values()].filter((o) => o.lampada && !o.roupa && (o.com || o.malha.grupo.visible)) : []
+  if (uni.uCasas.value > 0.9 && nivel < 2) for (const [id, s] of canteiros.sitios) if (s.lampada && relogio.agora >= s.obra.t1) casas.push({ ...s.obra.lote, id, janelas: s.janelas, lampada: s.lampada })
+  lumes.por(casas, [], vista)
+}
 let antes = performance.now(), lento = 0, rapido = 0, contar = 0, giroVisto = null
 function quadro(agora) {
   const dt = Math.min(0.1, (agora - antes) / 1000), bruta = agora - antes; antes = agora
@@ -433,9 +463,10 @@ function quadro(agora) {
     for (const r of o.malha.rodas) { r.m.quaternion.setFromAxisAngle(r.eixo, uni.uTempo.value * r.vel); if (vista.alt < 40) sombraViva = true }
   }
   if (modelos === FICHAS.length) figuras.virar(vista.giro, vista.giro === alvo.giro)
+  anoitecer()
   ar.respirar(vista, nuvens.semSombra)
   if (nivel === 2 || vista.alt > TROCA[1] * 0.75) vestirObras()
-  viver(dt); fumegar()
+  viver(dt); fumegar(); alumiar()
   // People and wheels move a little at a time: their shadows are redrawn every other frame, everything else at once.
   semSombraHa++
   const novo = sombraVelha
@@ -455,6 +486,6 @@ medir()
 mostrar(+(url.get('camada') ?? 5))
 criar(true)
 if (url.has('alt')) { vista.alt = alvo.alt = +url.get('alt') }
-window.mundo = { nuvens, bonecos, camera, vista, alvo, raio, elevacao: SE, gente: () => aVista, relogio, moradores, canteiros, mundo, uni, renderer, pedacos, obras, perguntar, mostrar, criar, figuras, cena, oficiais, get resposta() { return resposta }, get apurando() { return enxugando }, get nivel() { return nivel }, get visiveis() { return visiveis.length }, get escala() { return escala }, cheio: () => modelos === FICHAS.length && !!comeco && oficiais.ocupados <= vivendo + enxugando && !pedidos.length && nivel === quer && visiveis.length > 0 && !(nivel === 2 && semRetrato), retratos, get retratadas() { return retratadas.length }, troca: TROCA,
+window.mundo = { luz, get hora() { return horaVista }, nuvens, bonecos, camera, vista, alvo, raio, elevacao: SE, gente: () => aVista, relogio, moradores, canteiros, mundo, uni, renderer, pedacos, obras, perguntar, mostrar, criar, figuras, cena, oficiais, get resposta() { return resposta }, get apurando() { return enxugando }, get nivel() { return nivel }, get visiveis() { return visiveis.length }, get escala() { return escala }, cheio: () => modelos === FICHAS.length && !!comeco && oficiais.ocupados <= vivendo + enxugando && !pedidos.length && nivel === quer && visiveis.length > 0 && !(nivel === 2 && semRetrato), retratos, get retratadas() { return retratadas.length }, troca: TROCA,
   ver(x, z, alt, giro) { Object.assign(alvo, { x, z }); if (alt) alvo.alt = alt; if (giro !== undefined) alvo.giro = giro; mudou = true } }
 if (captura) { const bate = () => { mudou = true; quadro(performance.now()); setTimeout(bate, 60) }; bate() } else requestAnimationFrame(quadro)

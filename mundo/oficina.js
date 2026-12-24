@@ -9,17 +9,19 @@ import { degrau } from '../engine/nucleo.js'
 import { limites } from '../gerador/base.js'
 import { FICHAS, fichaDe, moldar } from './fichas.js'
 import { montar, juntarEsbocos } from './montar.js'
+import { lampadaDe } from './lampadas.js'
+import { pintar, MAT } from '../gerador/materiais.js'
 import { RUMO_DO_SOL as SOL } from '../cena/sol.js'
 
 export const N = 128, LADO = [32, 64, 128] // squares per side of a piece of land, and its size in metres for each distance
 const GRAUDAS = new Set(['moita', 'roseira', 'junco', 'toco', 'capimAlto', 'papoula', 'lavanda', 'dente', 'centaurea', 'margarida'])
 const CULTURA = { trigo: 1, horta: 2, flores: 3, pomar: 4, pasto: 5 }, V1 = N + 1, byte = (v, a, b) => Math.max(0, Math.min(255, Math.round(((v - a) / (b - a)) * 255)))
 const rochas = new Set(FICHAS.map((f, i) => (f.sp.startsWith('rochedo') ? i : -1)).filter((i) => i >= 0))
-const COM_FOGO = new Set(['casa', 'moinho d’água'])
 export const DIST = [-3, 7] // range of the distances that travel in one byte
 
 export function criarOficina() {
-  let m = null, receita = null
+  let m = null, receita = null, lampadas = new Map()
+  const lampada = (t) => { if (!lampadas.has(t.id)) lampadas.set(t.id, lampadaDe(m.semente, t)); return lampadas.get(t.id) }
   const oferecer = (o) => { const l = []; const ver = (v) => { if (ArrayBuffer.isView(v)) l.push(v.buffer); else if (v && typeof v === 'object') Object.values(v).forEach(ver) }; ver(o); return [...new Set(l)] }
 
   function terreno({ nivel, i, j }) {
@@ -36,7 +38,8 @@ export function criarOficina() {
       const noMar = P.natural < 0 && h < 0 && lago > 0 && P.nivel < 0.12, mar = noMar || (rio > 0.6 && lago > 0.6) ? h * 3 : 9
       dist[q] = byte(V.via, ...DIST); dist[q + 1] = byte(noMar ? mar : Math.min(rio, lago, mar), ...DIST); dist[q + 2] = byte(T.lote, ...DIST); dist[q + 3] = byte(Math.min(T.campo, 7), ...DIST)
       // Where a fire or a lamp burns behind the walls, its light lies on the ground around them.
-      if (T.lote < 3 && COM_FOGO.has(T.oLote.tipo)) lume[q] = 255 * Math.min(1, 1 - Math.max(0, T.lote) / 3) ** 2
+      const luz = T.lote < 5 && lampada(T.oLote)
+      if (luz) { lume[q] = 255 * Math.min(1, Math.max(0, 1 - Math.max(0, T.lote) / 3)) ** 2; lume[q + 1] = luz[0] * 255; lume[q + 2] = luz[1] * 255 }
       clima[q] = c.umido * 255; clima[q + 1] = P.serra * 255; clima[q + 2] = byte(c.geo, -1, 1); clima[q + 3] = mata * 255
       const f = T.oCampo; if (f) { const [, v] = paraDentro(f, x, z); lavra[q] = CULTURA[f.cultura] * 40; lavra[q + 1] = byte(v, -8, 8) }
       // Streets and the stretch of road inside a village are paved.
@@ -107,7 +110,7 @@ export function criarOficina() {
   // A house still to be built: each layer of its plan as a mesh of its own, and where its smoke will leave.
   function canteiro({ i, j, k }) {
     const t = m.povo.planta.em(i, j).futuros[k], pecas = construir(t, m), plano = planoDeObra(t, pecas)
-    return { camadas: Object.fromEntries(Object.entries(plano.camadas).map(([nome, l]) => [nome, { n: l.length, partes: l.length ? montar(l, { giro: t.giro }).partes : [] }])), bocas: bocasDe(t, pecas) }
+    return { camadas: Object.fromEntries(Object.entries(plano.camadas).map(([nome, l]) => [nome, { n: l.length, partes: l.length ? montar(l, { giro: t.giro, lampada: lampada(t) ?? undefined }).partes : [] }])), bocas: bocasDe(t, pecas), janelas: janelasDe(t, pecas), lampada: lampada(t) }
   }
 
   const achar = ({ id, x, z }) => m.povo.lotesPerto.no(x, z).lotes.find((t) => t.id === id) ?? m.povo.pontesPerto(x, z, 3).find((p) => p.id === id)
@@ -117,9 +120,18 @@ export function criarOficina() {
     if (t.tipo === 'casa' || t.tipo === 'moinho d’água') for (const p of pecas) if (p.tipo === 'vaso' && p.solidos) { const { min, max } = limites(p.solidos.flat()); if (min[1] > 2.75) bocas.push([(min[0] + max[0]) / 2, max[1], (min[2] + max[2]) / 2]) }
     return bocas
   }
+  // Where the light of each pane leaves the building and which way it goes.
+  function janelasDe(t, pecas) {
+    const r = []
+    if (lampada(t)) for (const p of pecas) for (const f of p.solidos ?? []) if (pintar(p, f)[3] === MAT.vidro) {
+      const { min, max } = limites(f), c = [0, 1, 2].map((k) => (min[k] + max[k]) / 2), maior = f.map((q) => { const [a, b, d] = q, u = b.map((v, k) => v - a[k]), w = d.map((v, k) => v - a[k]); return [u[1] * w[2] - u[2] * w[1], u[0] * w[1] - u[1] * w[0]] }).sort((a, b) => Math.hypot(...b) - Math.hypot(...a))[0], l = Math.hypot(...maior) || 1, s = maior[0] * c[0] + maior[1] * c[2] < 0 ? -1 : 1
+      r.push([...c, (s * maior[0]) / l, (s * maior[1]) / l])
+    }
+    return r
+  }
   function obra(pedido) {
-    const t = achar(pedido), pecas = construir(t, m), r = montar(pecas, { giro: t.giro })
-    return { ...r, bocas: bocasDe(t, pecas), plantas: r.plantas.map((p) => ({ ...p, ficha: p.sp === 'hera' ? -1 : fichaDe(p.sp, p.v ?? 0) })) }
+    const t = achar(pedido), pecas = construir(t, m), r = montar(pecas, { giro: t.giro, lampada: lampada(t) ?? undefined })
+    return { ...r, bocas: bocasDe(t, pecas), janelas: janelasDe(t, pecas), lampada: lampada(t), plantas: r.plantas.map((p) => ({ ...p, ficha: p.sp === 'hera' ? -1 : fichaDe(p.sp, p.v ?? 0) })) }
   }
   // The same building again, only for the order of its faces, now without those nobody can see. Asked for when there is nothing else to do.
   function enxugar(pedido) {
@@ -161,7 +173,7 @@ export function criarOficina() {
   return {
     fazer(pedido) {
       const k = pedido.mundo && JSON.stringify(pedido.mundo)
-      if (k && k !== receita) { m = criarEngine(pedido.mundo); receita = k }
+      if (k && k !== receita) { m = criarEngine(pedido.mundo); receita = k; lampadas = new Map() }
       return FAZER[pedido.faz](pedido)
     },
     oferecer,

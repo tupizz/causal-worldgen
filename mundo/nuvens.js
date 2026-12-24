@@ -2,7 +2,7 @@
 // Nothing of them near the ground; they gather as the camera rises. Their shape is the one in `ar.js`, so their shadows are theirs.
 import * as THREE from 'three'
 import { RUIDO } from '../cena/glsl.js'
-import { LUZ_NUVEM } from '../cena/dia.js'
+import { LUZES } from '../cena/dia.js'
 import { AR, NUVENS, ALTURA_NUVEM } from './ar.js'
 
 const cheia = () => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); return g }
@@ -19,10 +19,10 @@ export function criarNuvens(renderer, uni, { pequeno }) {
   })
   cobrir.customProgramCacheKey = () => 'mundo-nuvem-mapa'
   const volume = new THREE.ShaderMaterial({
-    uniforms: { ...uni, uCobre: { value: mapa.texture }, uArea: area, uDeVolta: { value: deVolta }, uDirecao: { value: new THREE.Vector3() }, uForca: { value: 0 } },
+    uniforms: { ...uni, ...LUZES, uCobre: { value: mapa.texture }, uArea: area, uDeVolta: { value: deVolta }, uDirecao: { value: new THREE.Vector3() }, uForca: { value: 0 } },
     depthTest: false, depthWrite: false, vertexShader: VERTICE,
     fragmentShader: RUIDO + AR + /* glsl */ `
-      uniform mat4 uDeVolta; uniform vec3 uDirecao, uSol; uniform float uForca; uniform sampler2D uCobre; uniform vec4 uArea; varying vec2 vUv;
+      uniform mat4 uDeVolta; uniform vec3 uDirecao, uSol, uLuzNuvem; uniform float uForca; uniform sampler2D uCobre; uniform vec4 uArea; varying vec2 vUv;
       vec2 cobre(vec2 p) { return textureLod(uCobre, (p - uArea.xy) * uArea.zw, 0.0).rg; } // whether there is cloud, and how full
       // How thick the cloud is at a point of the layer. A flat base and a round top that stands higher the fuller the cloud, so a
       // small one stays low and broad; knobs swell it on every side and its last metres come apart in wisps.
@@ -66,7 +66,7 @@ export function criarNuvens(renderer, uni, { pequeno }) {
           soma += resto * tapa * cor; resto *= 1.0 - tapa;
           if (resto < 0.03) break;
         }
-        gl_FragColor = vec4(soma * ${LUZ_NUVEM}, 1.0 - resto) * uForca;
+        gl_FragColor = vec4(soma * uLuzNuvem, 1.0 - resto) * uForca;
       }`,
   })
   volume.customProgramCacheKey = () => 'mundo-nuvem-volume'

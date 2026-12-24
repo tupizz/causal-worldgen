@@ -32,7 +32,7 @@ export function criarRetratos(renderer, uni, { pequeno, semAr }) {
   folha.frustumCulled = false; mesa.add(folha)
 
   // --- where each portrait goes: shelves of equal height ---
-  let prateleiras = [], livres = [], topo = 0, vez = 0, arrumado = true
+  let prateleiras = [], livres = [], topo = 0, vez = 0, arrumado = true, passo = '' // `passo`: which light the portraits are taken in now
   const ALTOS = [64, 96, 128, 160, 192, 256, 320, 416]
   const vaga = (w, h) => {
     let m = -1
@@ -58,7 +58,7 @@ export function criarRetratos(renderer, uni, { pequeno, semAr }) {
     const antes = renderer.getRenderTarget(), fundo = renderer.getClearColor(new THREE.Color()), alfa = renderer.getClearAlpha(), auto = renderer.autoClear
     cam.left = -R; cam.right = R; cam.bottom = a; cam.top = b; cam.updateProjectionMatrix()
     cam.position.set(Math.sin(giro) * Math.cos(ELEVACAO), Math.sin(ELEVACAO), Math.cos(giro) * Math.cos(ELEVACAO)).multiplyScalar(RECUO).add(c); cam.lookAt(c)
-    luzes.lugar(c, 60)
+    luzes.vestir(); luzes.lugar(c, 60)
     const s = sol.shadow.camera, S = R + 4; s.left = s.bottom = -S; s.right = s.top = S; s.updateProjectionMatrix(); amaciar(sol)
     const visivel = grupo.visible; grupo.visible = true; o.malha.modo('retrato'); estudio.add(grupo)
     const pixel = uni.uPixel.value; uni.uPixel.value = 1 / (NITIDEZ * FINO)
@@ -77,7 +77,7 @@ export function criarRetratos(renderer, uni, { pequeno, semAr }) {
     revelar.uniforms.uCanto.value.set(lugar.x + 2, lugar.y + 2); revelar.uniforms.uG.value = G
     renderer.setRenderTarget(album); renderer.render(mesa, olho)
     renderer.autoClear = auto; renderer.setRenderTarget(antes); renderer.setClearColor(fundo, alfa)
-    Object.assign(o.retrato, { giro, uv: [(lugar.x + 2) / W, (lugar.y + 2) / H, w / W, h / H], forma: [R, a, b, G] })
+    Object.assign(o.retrato, { giro, luz: passo, uv: [(lugar.x + 2) / W, (lugar.y + 2) / H, w / W, h / H], forma: [R, a, b, G] })
     return true
   }
 
@@ -117,6 +117,9 @@ export function criarRetratos(renderer, uni, { pequeno, semAr }) {
         return
       }
     },
+    // As the light changes the portraits are taken again, a few at a time: until its turn comes an older one stands.
+    iluminar(p) { passo = p },
+    velho: (o) => o.retrato?.luz !== passo,
     cabe: (o) => o.semVaga !== vez,
     valido: (o, giro) => !!o.retrato?.uv && o.retrato.lugar.vez === vez && Math.abs(o.retrato.giro - giro) < 1e-4,
     // `chega(o)`: how much of the portrait is already there, from 0 to 1.

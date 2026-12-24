@@ -1,7 +1,7 @@
 // Pieces of a building into compact numbers, ready to be handed over from a worker: 32 bytes per corner, with the shade of tight places already worked out.
 import { gravar, espalhar } from '../cena/gravar.js'
-import { RUMO_DO_SOL as SOL, ELEVACAO } from '../cena/sol.js'
-import { pintar } from '../gerador/materiais.js'
+import { RUMOS_DO_DIA, ELEVACAO } from '../cena/sol.js'
+import { pintar, MAT } from '../gerador/materiais.js'
 import { avista } from './avista.js'
 
 const CEL = 0.27
@@ -41,7 +41,7 @@ function sombreador(solidos) {
 // The camera only turns around: from any side about half the faces of a building look away, and the shadows only need those that face the sun.
 // So the triangles are kept in order of where they look, and each pass draws the one stretch it can see. The ones seen from anywhere
 // (`T`) are repeated between the two halves of the compass (`A`, `B`), so any half turn is one stretch holding them:
-// [never seen] [A] [T] [B] [T] [A] [T] [B, its first two sectors] [facing the sun]
+// [never seen] [A] [T] [B] [T] [A] [T] [B, its first two sectors] [facing the sun only in the morning] [at both] [only in the afternoon]
 // The first four hold every face once, for whoever looks from another side: the mirror in the water, and a building still growing.
 export const SETORES = 16, MEIA = SETORES / 2, PASSO = (2 * Math.PI) / SETORES, FOLGA = 0.02, JANELA = Math.acos(-FOLGA)
 const TAN = Math.tan(ELEVACAO)
@@ -49,26 +49,30 @@ export const volta = (k) => ((k % SETORES) + SETORES) % SETORES
 // Where sector `s` of the compass starts in the list, counting on past a full turn.
 export const onde = (s) => s + Math.floor(s / MEIA)
 function ordenar(idx, pos, giro, enxuto) {
-  const c = Math.cos(giro), k = Math.sin(giro), sx = SOL[0] * c - SOL[2] * k, sz = SOL[0] * k + SOL[2] * c // the sun as the building sees it
-  const lotes = Array.from({ length: SETORES + 2 }, () => []), sol = [], T = SETORES, NUNCA = SETORES + 1, vistas = enxuto ? avista(pos, idx, giro) : null
+  const c = Math.cos(giro), k = Math.sin(giro), virado = ([x, y, z]) => [x * c - z * k, y, x * k + z * c], { meio: sol0, manha, tarde } = RUMOS_DO_DIA, soes = [[sol0, ...manha], [sol0, ...tarde]].map((l) => l.map(virado)) // where the sun stands along each half of the day, as the building sees it
+  const lotes = Array.from({ length: SETORES + 2 }, () => []), sol = [[], [], []], T = SETORES, NUNCA = SETORES + 1, vistas = enxuto ? avista(pos, idx, giro) : null
   for (let t = 0; t < idx.length; t += 3) {
     const a = idx[t] * 4, b = idx[t + 1] * 4, d = idx[t + 2] * 4, ux = pos[b] - pos[a], uy = pos[b + 1] - pos[a + 1], uz = pos[b + 2] - pos[a + 2], vx = pos[d] - pos[a], vy = pos[d + 1] - pos[a + 1], vz = pos[d + 2] - pos[a + 2]
     const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, h = Math.hypot(x, z), q = h ? (-y * TAN) / h : y > 0 ? -2 : 2 // seen while cos(its direction - the camera's) > q
     lotes[q >= 1 || (vistas && !vistas.olho[t / 3]) ? NUNCA : q < -FOLGA ? T : volta(Math.floor(Math.atan2(x, z) / PASSO))].push(t)
-    if (x * sx + y * SOL[1] + z * sz > 0 && (!vistas || vistas.sol[t / 3])) sol.push(t)
+    const [cedo, tarda] = soes.map((l, i) => l.some((s) => x * s[0] + y * s[1] + z * s[2] > 0) && (!vistas || vistas[i ? 'tarde' : 'manha'][t / 3]))
+    if (cedo || tarda) sol[cedo ? (tarda ? 1 : 0) : 2].push(t)
   }
-  const meio = lotes.slice(0, MEIA), outro = lotes.slice(MEIA, SETORES), ordem = [lotes[NUNCA], ...meio, lotes[T], ...outro, lotes[T], ...meio, lotes[T], ...outro.slice(0, 2), sol], inicio = [0]
+  const meio = lotes.slice(0, MEIA), outro = lotes.slice(MEIA, SETORES), ordem = [lotes[NUNCA], ...meio, lotes[T], ...outro, lotes[T], ...meio, lotes[T], ...outro.slice(0, 2), ...sol], inicio = [0]
   for (const l of ordem) inicio.push(inicio.at(-1) + l.length * 3)
   const saida = new idx.constructor(inicio.at(-1))
   let n = 0
   for (const l of ordem) for (const t of l) { saida[n++] = idx[t]; saida[n++] = idx[t + 1]; saida[n++] = idx[t + 2] }
-  return { idx: saida, faces: { inicio: inicio.slice(1), todas: inicio[SETORES + 2], sol: [inicio.at(-2), sol.length * 3] } }
+  return { idx: saida, faces: { inicio: inicio.slice(1), todas: inicio[SETORES + 2], sol: inicio.slice(-4) } }
 }
 
+// Panes carry the hours their lamp is out instead of the two numbers drawn for every solid. Without a lamp they are never lit.
+function acender(alvo, de, [apaga, acende]) { for (let i = de; i < alvo.n; i++) { alvo.dentro[i * 4 + 3] = Math.round((apaga * 2 - 1) * 127); alvo.meia[i * 4 + 3] = Math.round(acende * 255) } }
+const APAGADA = [0, 1]
 const vazio = () => ({ n: 0, pos: [], nor: [], cor: [], fio: [], dentro: [], meia: [], ids: [], idx: [] })
 // `onde` turns and places each sketch when many go into one mesh. Returns one fixed part and the turning ones.
 // `enxuto` also leaves out the faces nobody can ever see, which takes as long again as all the rest.
-export function montar(pecas, { sombra = true, giro, enxuto = false } = {}) {
+export function montar(pecas, { sombra = true, giro, enxuto = false, lampada = APAGADA } = {}) {
   const partes = new Map(), plantas = [], solidos = []
   let n = 0, ultima = 0
   for (const p of pecas) {
@@ -77,7 +81,7 @@ export function montar(pecas, { sombra = true, giro, enxuto = false } = {}) {
     const chave = p.gira ? p.gira.centro.join() : ''
     if (!partes.has(chave)) partes.set(chave, { alvo: vazio(), gira: p.gira ?? null })
     const { alvo } = partes.get(chave), etiqueta = Math.round((p.musgo ?? 0.4) * 15) * 16
-    for (const f of p.solidos) { const cor = pintar(p, f), o = gravar(alvo, f, cor, etiqueta + cor[3], p.liso, p.ordem, p.gira?.centro ?? [0, 0, 0], n++); if (sombra && !p.gira) solidos.push({ f, o }) }
+    for (const f of p.solidos) { const cor = pintar(p, f), de = alvo.n, o = gravar(alvo, f, cor, etiqueta + cor[3], p.liso, p.ordem, p.gira?.centro ?? [0, 0, 0], n++); if (cor[3] === MAT.vidro) acender(alvo, de, lampada); if (sombra && !p.gira) solidos.push({ f, o }) }
   }
   const luz = sombra && solidos.length ? sombreador(solidos) : null
   if (luz) { for (const { o } of solidos) luz.encher(o); luz.fechar() }
@@ -107,7 +111,7 @@ export function juntarEsbocos(lista) {
   const donos = []
   for (const [i, { pecas, x, y, z, giro }] of lista.entries()) {
     const c = Math.cos(giro), k = Math.sin(giro)
-    for (const p of pecas) for (const f of p.solidos ?? []) { const q = f.map((face) => face.map(([a, b, d]) => [a * c + d * k + x, b + y, d * c - a * k + z])); q.tinta = f.tinta; const cor = pintar(p, f); gravar(alvo, q, cor, Math.round((p.musgo ?? 0.4) * 15) * 16 + cor[3], p.liso, 0, [0, 0, 0], n++) }
+    for (const p of pecas) for (const f of p.solidos ?? []) { const q = f.map((face) => face.map(([a, b, d]) => [a * c + d * k + x, b + y, d * c - a * k + z])); q.tinta = f.tinta; const cor = pintar(p, f), de = alvo.n; gravar(alvo, q, cor, Math.round((p.musgo ?? 0.4) * 15) * 16 + cor[3], p.liso, 0, [0, 0, 0], n++); if (cor[3] === MAT.vidro) acender(alvo, de, APAGADA) }
     while (donos.length < alvo.n) donos.push(Math.min(i, 63))
   }
   return { pos: Float32Array.from(alvo.pos), nor: Int8Array.from({ length: alvo.n * 4 }, (_, i) => (i % 4 === 3 ? 120 : alvo.nor[i])), fio: Int16Array.from({ length: alvo.n * 4 }, (_, i) => (i % 4 === 3 ? donos[(i - 3) / 4] : Math.max(-32767, Math.min(32767, Math.round(alvo.fio[Math.floor(i / 4) * 3 + (i % 4)] * ESC_FIO))))), cor: Uint8Array.from(alvo.cor), dentro: Int8Array.from(alvo.dentro), meia: Uint8Array.from(alvo.meia), idx: Uint32Array.from(alvo.idx) }

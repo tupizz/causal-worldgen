@@ -2,7 +2,8 @@
 import * as THREE from 'three'
 import { MATERIA } from '../cena/materia.js'
 import { RUIDO } from '../cena/glsl.js'
-import { EM_VOLTA } from '../cena/dia.js'
+import { EM_VOLTA, LUZES, agora } from '../cena/dia.js'
+import { deManha } from '../cena/sol.js'
 import { ESC, ESC_FIO, PASSO, JANELA, volta, onde } from './montar.js'
 import { AR } from './ar.js'
 
@@ -22,7 +23,7 @@ export function materiaisDePredio(uni) {
   cede.needsUpdate = true
   const criar = (esboco, uNasce) => {
     const base = (sombra) => (s) => {
-      Object.assign(s.uniforms, uni, { uNasce, uCede: { value: cede } })
+      Object.assign(s.uniforms, uni, LUZES, { uNasce, uCede: { value: cede } })
       s.vertexShader = (esboco ? CEDER.replace('LIMITE', sombra ? '1.5' : '0.5') : CAIR.replace('UM', ESC.toFixed(1))) + s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = cair(position);')
     }
     const solido = new THREE.MeshLambertMaterial({ shadowSide: THREE.DoubleSide })
@@ -74,7 +75,7 @@ class Predio extends THREE.Mesh {
   onBeforeShadow() {
     if (!this.faces) return
     if (this.crescendo && this.enxuta) this.geometry.setDrawRange(0, this.faces.todas)
-    else this.geometry.setDrawRange(this.faces.sol[0], this.faces.sol[1])
+    else { const { sol } = this.faces, a = deManha(agora.hora) ? 0 : 1; this.geometry.setDrawRange(sol[a], sol[a + 2] - sol[a]) }
   }
   // A shorter list of the same faces takes the place of the first one, in the room it already has on the graphics card.
   enxugar({ idx, faces }) {
