@@ -6,8 +6,16 @@
   "type": "module",
   "scripts": {
     "build": "node ferramentas/build.mjs",
+    "build:site": "node ferramentas/site.mjs",
+    "serve": "node ferramentas/servir.mjs",
     "check": "node ferramentas/conferir.mjs && node ferramentas/conferir-vila.mjs 32 && node ferramentas/conferir-jogo.mjs 32 && node ferramentas/conferir-mundo.mjs 12 500",
     "test:browser": "npm run build && node ferramentas/testar-pagina.mjs && node ferramentas/testar-vila.mjs && node ferramentas/testar-jogo.mjs && node ferramentas/testar-mundo.mjs && node ferramentas/testar-gente.mjs",
+    "docs:pictures": "node ferramentas/build.mjs && node ferramentas/fotos-docs.mjs",
+    "measure:world": "node ferramentas/medir-mundo.mjs",
+    "measure:game": "node ferramentas/medir-jogo.mjs",
+    "video:towers": "node ferramentas/video.mjs",
+    "video:game": "node ferramentas/video-jogo.mjs",
+    "photos:village": "node ferramentas/fotos-vila.mjs",
     "conferir": "node ferramentas/conferir.mjs",
     "video": "node ferramentas/video.mjs"
   },
