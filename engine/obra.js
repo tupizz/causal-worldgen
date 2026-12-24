@@ -9,8 +9,8 @@ import { tingir } from '../gerador/materiais.js'
 
 export const ETAPAS = [
   ['marcar', 'Marcar o lote com estacas e corda', 'Mark out the plot with stakes and cord'], ['cavar', 'Limpar o terreno e cavar', 'Clear the ground and dig'], ['fundacao', 'Fundação de pedra', 'Stone foundation'], ['paredes', 'Paredes, fiada a fiada', 'Walls, course by course'], ['vigas', 'Vigas do piso de cima', 'Upper floor joists'],
-  ['esqueleto', 'Esqueleto de madeira', 'Timber frame'], ['enchimento', 'Enchimento do esqueleto', 'Infill the frame'], ['caibros', 'Estrutura do telhado', 'Roof structure'], ['ripas', 'Ripas', 'Battens'], ['cobertura', 'Cobertura', 'Roof covering'], ['esquadrias', 'Portas e janelas', 'Doors and windows'],
-  ['reboco', 'Reboco e pintura', 'Plaster and paint'], ['desmontar', 'Desmontar o andaime', 'Take down the scaffold'], ['acabamento', 'Oficina e acabamentos', 'Finishing and workshop'], ['limpar', 'Limpar o canteiro', 'Clear the site'],
+  ['esqueleto', 'Esqueleto de madeira', 'Timber frame'], ['enchimento', 'Enchimento do esqueleto', 'Frame infill'], ['caibros', 'Estrutura do telhado', 'Roof structure'], ['ripas', 'Ripas', 'Battens'], ['cobertura', 'Cobertura', 'Roof covering'], ['esquadrias', 'Portas e janelas', 'Doors and windows'],
+  ['reboco', 'Reboco e pintura', 'Plaster and paint'], ['desmontar', 'Desmontar o andaime', 'Take down the scaffold'], ['acabamento', 'Oficina e acabamentos', 'Workshop and finishing'], ['limpar', 'Limpar o canteiro', 'Clear the site'],
 ]
 const DA_PARTE = { fundacao: 'fundacao', piso: 'fundacao', parede: 'paredes', chamine: 'paredes', frechal: 'paredes', vigamento: 'vigas', esqueleto: 'esqueleto', enchimento: 'enchimento', caibro: 'caibros', ripa: 'ripas', telha: 'cobertura', esquadria: 'esquadrias' }
 export const CAMADAS = ['fica', 'cru', 'andaime', 'marca', 'vala', 'mato']
