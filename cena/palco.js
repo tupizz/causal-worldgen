@@ -14,6 +14,8 @@ const tempo = { value: 0 }
 const mat = materiais(tempo)
 
 const renderer = new THREE.WebGLRenderer({ canvas: $('cena'), antialias: true, preserveDrawingBuffer: url.has('captura') })
+// Asking the graphics card whether each shader compiled makes the page wait for it: only the tools ask.
+renderer.debug.checkShaderErrors = url.has('captura')
 renderer.shadowMap.enabled = true
 renderer.shadowMap.type = THREE.PCFShadowMap
 const cena = new THREE.Scene()
@@ -51,6 +53,8 @@ function desenharIcones() {
         malha = criarMundoDePecas([kit[tipo]], { ...mundo.uni, uTempo: tempo, uRelogio: { value: 9 }, uPixel: { value: 0.01 }, uFolhas: { value: 1 }, uCinza: { value: 0 }, uSol: { value: SOL } })
         malha.nascer(0, 0)
         c.overrideMaterial = m === branco ? branco.solido : null
+        // The override would paint the ground that only takes the shadow, and the whole icon with it.
+        piso.visible = m !== branco
       } else {
         malha = montarMalhas([kit[tipo]], { ...mat, ...m })
         malha.mostrar(1)

@@ -12,8 +12,11 @@ const limitar = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v))
 const suave = (a, b, v) => { const t = limitar((v - a) / (b - a)); return t * t * (3 - 2 * t) }
 const base = (d) => { const x = unitario(cruz(d, Math.abs(d[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0])); return [x, cruz(d, x)] }
 
+// `simples` builds the same plant with fewer triangles, for its shadow and its reflection, where the difference cannot be seen.
+// Nothing random depends on it, so both come out in the same place, leaf by leaf.
+let simples = false
 function novoMolde() {
-  const m = { pos: [], nor: [], cor: [], vento: [], fol: [], madeira: [], folhas: [] }
+  const m = { pos: [], nor: [], cor: [], vento: [], fol: [], madeira: [], folhas: [], passo: simples ? 6 : 12 }
   m.v = (p, n, c, folha = 0, peso = 0, fase = 0, f = [0, 0, 0]) => {
     m.pos.push(...p); m.nor.push(...n); m.cor.push(...c.map((v) => limitar(Math.round(v), 0, 255)), folha === 1 ? 255 : folha); m.vento.push(peso, fase); m.fol.push(...f)
     return m.pos.length / 3 - 1
@@ -25,7 +28,7 @@ function fechar(s, m, extra) {
   for (let i = m.folhas.length - 1; i > 0; i--) { const k = Math.floor(s.r() * (i + 1)); [m.folhas[i], m.folhas[k]] = [m.folhas[k], m.folhas[i]] }
   let raio = 0, alto = 0
   for (let i = 0; i < m.pos.length; i += 3) { raio = Math.max(raio, Math.hypot(m.pos[i], m.pos[i + 2])); alto = Math.max(alto, m.pos[i + 1]) }
-  return { pos: Float32Array.from(m.pos), nor: Float32Array.from(m.nor), cor: Uint8Array.from(m.cor), vento: Float32Array.from(m.vento), fol: Float32Array.from(m.fol), idx: Uint32Array.from([...m.madeira, ...m.folhas.flat()]), tronco: m.madeira.length, raio, alto, ...extra }
+  return { pos: Float32Array.from(m.pos), nor: Float32Array.from(m.nor), cor: Uint8Array.from(m.cor), vento: Float32Array.from(m.vento), fol: Float32Array.from(m.fol), idx: Uint32Array.from([...m.madeira, ...m.folhas.flat()]), tronco: m.madeira.length, passo: m.passo, raio, alto, ...extra }
 }
 
 // A leaf folded along its midrib: `n` is the light it receives, taken from the shape of the crown.
@@ -37,12 +40,14 @@ function folha(s, m, { de, dir, cima, comp, larg, n, cor, ao = 1, peso = 0.3, do
     const torce = i === 1 ? -0.28 : i === 2 ? 0.28 : 0
     return m.v(soma(de, f), unitario(soma(n, vezes(lado, torce))), vezes(cor, tom * (i === 0 ? 0.86 : i === 4 ? 1.08 : 1)), torce ? 250 : 1, peso * (0.7 + i * 0.09), fase, f)
   })
-  m.folhas.push([v[0], v[1], v[3], v[0], v[3], v[2], v[1], v[4], v[3], v[3], v[4], v[2]])
+  // The same outline either way; the simple one gives up the fold along the midrib.
+  m.folhas.push(m.passo === 6 ? [v[0], v[1], v[4], v[0], v[4], v[2]] : [v[0], v[1], v[3], v[0], v[3], v[2], v[1], v[4], v[3], v[3], v[4], v[2]])
 }
 
 // A tube along a list of points, with one ring per point.
 function tubo(m, pontos, raios, cor, { lados = 7, pesos, fase = 0, raiz = 0, gomos = 5, casca = 10 } = {}) {
   let anterior = null, x = null
+  if (simples) lados = Math.max(3, Math.ceil(lados / 2))
   pontos.forEach((p, i) => {
     const d = unitario(menos(pontos[Math.min(i + 1, pontos.length - 1)], pontos[Math.max(i - 1, 0)]))
     // Carry the frame along so the tube does not twist.
@@ -137,8 +142,18 @@ function frondosa(s, o) {
   return fechar(s, m)
 }
 function bolinha(m, c, r, cor, peso = 0, achata = 1) {
-  const n = 7, aneis = [[0, 1], [0.78, 0.62], [1, 0], [0.78, -0.62], [0, -1]], ids = aneis.map(([a, y]) => Array.from({ length: n }, (_, k) => { const t = (k / n) * TAU, d = [Math.cos(t) * a, y, Math.sin(t) * a]; return m.v([c[0] + d[0] * r, c[1] + d[1] * r * achata, c[2] + d[2] * r], unitario(d), vezes(cor, 0.82 + 0.2 * y), 0, peso, 0) }))
-  for (let i = 0; i < 4; i++) for (let k = 0; k < n; k++) { const j = (k + 1) % n; m.madeira.push(ids[i][k], ids[i][j], ids[i + 1][k], ids[i][j], ids[i + 1][j], ids[i + 1][k]) }
+  // Seed heads are a couple of pixels across, where five sides and a single belt read the same as seven and three.
+  const miuda = r < 0.025 || simples
+  // The plainer outline covers less, so the tiny ones are drawn a touch larger to keep the colour they give.
+  if (r < 0.025 && !simples) r *= 1.14
+  const n = miuda ? 5 : 7, aneis = miuda ? [[0, 1], [1, 0], [0, -1]] : [[0, 1], [0.78, 0.62], [1, 0], [0.78, -0.62], [0, -1]]
+  const ids = aneis.map(([a, y]) => Array.from({ length: n }, (_, k) => { const t = (k / n) * TAU, d = [Math.cos(t) * a, y, Math.sin(t) * a]; return m.v([c[0] + d[0] * r, c[1] + d[1] * r * achata, c[2] + d[2] * r], unitario(d), vezes(cor, 0.82 + 0.2 * y), 0, peso, 0) }))
+  for (let i = 0; i < ids.length - 1; i++) for (let k = 0; k < n; k++) {
+    // At the poles one of the two triangles of a face has no area.
+    const j = (k + 1) % n, A = ids[i], B = ids[i + 1]
+    if (i) m.madeira.push(A[k], A[j], B[k])
+    if (i < ids.length - 2) m.madeira.push(A[j], B[j], B[k])
+  }
 }
 
 function salgueiro(s) {
@@ -239,6 +254,7 @@ function samambaia(s) {
 
 // Blades that bend over: used for grass, reeds and crops.
 function lamina(s, m, p, a, h, larg, curva, cor, peso, segmentos = 3) {
+  if (simples) segmentos = 1
   const d = [Math.cos(a), 0, Math.sin(a)], lado = [-d[2], 0, d[0]], fase = s.entre(0, TAU), ids = []
   for (let i = 0; i <= segmentos; i++) {
     const t = i / segmentos, c = soma(p, [d[0] * curva * t * t, h * (t - 0.16 * curva / h * t * t), d[2] * curva * t * t]), w = larg * (1 - t ** 1.6), n = unitario([d[0] * 0.25, 1, d[2] * 0.25]), k = vezes(cor, 0.55 + 0.5 * t)
@@ -317,7 +333,9 @@ function seixos(s) {
     bolinha(m, [0, 0, 0], r, hex(cor), 0, s.entre(0.45, 0.7))
     // Each pebble is stretched and turned its own way.
     const g = s.entre(0, TAU), k = s.entre(1, 1.6), c = Math.cos(g), q = Math.sin(g)
-    for (let j = antes; j < m.pos.length; j += 3) { const x = m.pos[j] * k * s.entre(0.9, 1.1), z = m.pos[j + 2] * s.entre(0.9, 1.1); m.pos[j] = x * c + z * q + Math.cos(a) * d; m.pos[j + 1] += r * 0.22; m.pos[j + 2] = -x * q + z * c + Math.sin(a) * d }
+    // As many draws as the full pebble has corners, so the light one comes out in the same places.
+    const torto = Array.from({ length: 35 }, () => [s.entre(0.9, 1.1), s.entre(0.9, 1.1)])
+    for (let j = antes; j < m.pos.length; j += 3) { const [tx, tz] = torto[(j - antes) / 3], x = m.pos[j] * k * tx, z = m.pos[j + 2] * tz; m.pos[j] = x * c + z * q + Math.cos(a) * d; m.pos[j + 1] += r * 0.22; m.pos[j + 2] = -x * q + z * c + Math.sin(a) * d }
   }
   return fechar(s, m)
 }
@@ -393,8 +411,8 @@ export const ESPECIES = {
   hera: [4, hera, 2.2], repolho: [2, repolho, 0.25], trigo: [3, trigo, 0.6], tomateiro: [2, tomateiro, 0.65],
 }
 const feitos = new Map()
-export function modelo(especie, v) {
-  const [n, fazer] = ESPECIES[especie], k = `${especie}/${v % n}`
-  if (!feitos.has(k)) feitos.set(k, fazer(criarSorteio([...k].reduce((a, c) => a * 31 + c.charCodeAt(0), 7))))
-  return feitos.get(k)
+export function modelo(especie, v, leve = false) {
+  const [n, fazer] = ESPECIES[especie], k = `${especie}/${v % n}`, chave = leve ? `${k}/leve` : k
+  if (!feitos.has(chave)) { simples = leve; feitos.set(chave, fazer(criarSorteio([...k].reduce((a, c) => a * 31 + c.charCodeAt(0), 7)))); simples = false }
+  return feitos.get(chave)
 }

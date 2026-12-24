@@ -20,6 +20,8 @@ const dedo = matchMedia('(pointer: coarse)').matches, captura = url.has('captura
 document.documentElement.classList.toggle('toque', dedo)
 
 const renderer = new THREE.WebGLRenderer({ canvas: $('cena'), antialias: true, preserveDrawingBuffer: url.has('captura') })
+// Asking the graphics card whether each shader compiled makes the page wait for it: only the tools ask.
+renderer.debug.checkShaderErrors = captura
 renderer.shadowMap.enabled = true
 renderer.shadowMap.type = THREE.PCFShadowMap
 const cena = new THREE.Scene()

@@ -10,9 +10,9 @@ export function materialDaAgua(uni) {
   mat.customProgramCacheKey = () => 'mundo-agua'
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uni)
-    s.vertexShader = 'attribute float nivel, prof, causa; attribute vec4 fluxo; varying vec3 vMundo; varying float vProf, vCausa; varying vec4 vFluxo;\n' + s.vertexShader
+    s.vertexShader = 'attribute float nivel, prof; attribute vec2 causa; uniform float uCasas, uMata; attribute vec4 fluxo; varying vec3 vMundo; varying float vProf, vCausa; varying vec4 vFluxo;\n' + s.vertexShader
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0, 1.0, 0.0);')
-      .replace('#include <begin_vertex>', 'vec3 transformed = vec3(position.x, nivel, position.z); vMundo = (modelMatrix * vec4(transformed, 1.0)).xyz; vProf = prof; vCausa = causa; vFluxo = fluxo;')
+      .replace('#include <begin_vertex>', 'vec3 transformed = vec3(position.x, nivel, position.z); vMundo = (modelMatrix * vec4(transformed, 1.0)).xyz; vProf = prof; vCausa = max(causa.x * uCasas, causa.y * uMata); vFluxo = fluxo;')
     s.fragmentShader = 'varying vec3 vMundo; varying float vProf, vCausa; varying vec4 vFluxo; uniform float uTempo, uPixel, uAguas, uNivel, uReflete; uniform vec3 uSol, uOlho3; uniform sampler2D uReflexo, uFundoReflexo; uniform mat4 uEspelho; uniform vec4 uAlturaReflexo;\n' + RUIDO + AR + `
       float nit(float f) { return 1.0 - smoothstep(0.22, 0.6, f * uPixel); }
       // Waves of two moments, one fading in while the other fades out: the pattern follows any bend without tearing.
@@ -91,7 +91,7 @@ export function malhaDaAgua(a, mat, lado) {
   g.setAttribute('nivel', new THREE.BufferAttribute(a.nivel, 1))
   g.setAttribute('prof', new THREE.BufferAttribute(a.prof, 1))
   g.setAttribute('fluxo', new THREE.BufferAttribute(a.fluxo, 4, true))
-  g.setAttribute('causa', new THREE.BufferAttribute(a.causa, 1, true))
+  g.setAttribute('causa', new THREE.BufferAttribute(a.causa, 2, true))
   g.setIndex(new THREE.BufferAttribute(a.idx, 1))
   const m = new THREE.Mesh(g, mat)
   m.scale.set(lado, 1, lado)

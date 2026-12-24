@@ -64,6 +64,18 @@ const semente = async () => {
   const [x, y] = await Promise.all([foto(p), foto(q)])
   conferir('mesma semente, mesma imagem', true, x === y)
 }
+// What is built while the view stands still must show at once, the same as after turning away and back.
+const parada = async () => {
+  const p = await novaPagina('torre=2&captura')
+  const foto = async () => (await p.screenshot()).toString('base64')
+  await p.evaluate(() => ruina.quadro(899, 4))
+  const antes = await foto()
+  await p.setViewportSize({ width: 1400, height: 900 })
+  await p.evaluate(() => { dispatchEvent(new Event('resize')); ruina.quadro(899, 4) })
+  await p.setViewportSize({ width: 1440, height: 900 })
+  await p.evaluate(() => { dispatchEvent(new Event('resize')); ruina.quadro(899, 4) })
+  conferir('o que nasce com a vista parada aparece: mesma imagem depois de mexer e voltar', true, antes === (await foto()))
+}
 const celular = async () => {
   const p = await novaPagina('torre=3&captura')
   await p.setViewportSize({ width: 390, height: 844 })
@@ -85,7 +97,7 @@ const memoria = async () => {
 }
 // `uso` runs only the steps, `fluidez` only the frame rate, so suites can share the machine without spoiling the measurement.
 const parte = process.argv[2]
-if (parte !== 'fluidez') await Promise.all([uso(), camera(), semente(), celular(), memoria()])
+if (parte !== 'fluidez') await Promise.all([uso(), camera(), semente(), parada(), celular(), memoria()])
 if (parte === 'uso') { await navegador.close(); process.exit(falhas ? 1 : 0) }
 // Alone, so the other pages do not steal the graphics card.
 for (const c of navegador.contexts()) await c.close()
