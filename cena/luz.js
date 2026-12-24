@@ -1,7 +1,8 @@
 import * as THREE from 'three'
+import { ELEVACAO, RUMO_DO_SOL } from './sol.js'
 
 export const FUNDO = 0xedf0ef
-export const ELEVACAO = Math.atan(Math.SQRT1_2) // true isometric
+export { ELEVACAO }
 
 export function iluminar(alvo, sombra, alcance) {
   const sol = new THREE.DirectionalLight(0xffffff, 1)
@@ -26,7 +27,7 @@ export function iluminar(alvo, sombra, alcance) {
 }
 
 // Daylight for the coloured village: warm sun, blue sky and a warm bounce from the ground, so faces in shade still have colour.
-export const SOL = new THREE.Vector3(-0.47, 1, 0.585).normalize()
+export const SOL = new THREE.Vector3(...RUMO_DO_SOL)
 export function iluminarDia(alvo, alcance, mapa = 4096) {
   const sol = new THREE.DirectionalLight(0xfff0d9, Math.PI * 0.92)
   sol.position.copy(SOL).multiplyScalar(40)

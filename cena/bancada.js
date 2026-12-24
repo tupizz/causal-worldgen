@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import { criarPlantas, materiaisDePlanta } from './plantas-vivas.js'
 import { ESPECIES } from '../gerador/flora.js'
 import { texturaDeRuido } from './texturas.js'
+import { SOL } from './luz.js'
 import { diz } from './idioma.js'
 
 const NOMES = { bordo: 'Bordo', dente: 'Dente-de-leão', centaurea: 'Centáurea', seixos: 'Seixos', cogumelo: 'Cogumelos', trevo: 'Trevo', toco: 'Toco', galho: 'Galho caído', girassol: 'Girassol', carvalho: 'Carvalho', macieira: 'Macieira', betula: 'Bétula', salgueiro: 'Salgueiro', pinheiro: 'Pinheiro', cipreste: 'Cipreste', moita: 'Moita', roseira: 'Roseira', samambaia: 'Samambaia', capim: 'Capim', capimAlto: 'Capim alto', junco: 'Taboa', ninfeia: 'Ninfeia', margarida: 'Margarida', papoula: 'Papoula', lavanda: 'Lavanda', hera: 'Hera', repolho: 'Repolho', trigo: 'Trigo', tomateiro: 'Tomateiro' }
@@ -11,7 +12,7 @@ const $ = (id) => document.getElementById(id), tela = $('cena')
 const r = new THREE.WebGLRenderer({ canvas: tela, antialias: true })
 r.shadowMap.enabled = true
 r.shadowMap.type = THREE.PCFShadowMap
-const cena = new THREE.Scene(), camera = new THREE.OrthographicCamera(), dir = new THREE.Vector3(-0.47, 1, 0.585).normalize()
+const cena = new THREE.Scene(), camera = new THREE.OrthographicCamera(), dir = SOL
 cena.background = new THREE.Color(0xedf0ef)
 const sol = new THREE.DirectionalLight(0xfff0d8, Math.PI * 0.95)
 sol.castShadow = true

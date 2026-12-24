@@ -1,5 +1,6 @@
 // Pieces of a building into compact numbers, ready to be handed over from a worker: 32 bytes per corner, with the shade of tight places already worked out.
 import { gravar, espalhar } from '../cena/gravar.js'
+import { RUMO_DO_SOL as SOL, ELEVACAO } from '../cena/sol.js'
 import { pintar } from '../gerador/materiais.js'
 
 const CEL = 0.27
@@ -41,7 +42,7 @@ function sombreador(solidos) {
 // (`T`) are repeated between the two halves of the compass (`A`, `B`), so any half turn is one stretch holding them:
 // [A] [T] [B] [T] [A] [T] [B, its first two sectors] [never seen] [facing the sun]
 export const SETORES = 16, MEIA = SETORES / 2, PASSO = (2 * Math.PI) / SETORES, FOLGA = 0.02, JANELA = Math.acos(-FOLGA)
-const TAN = Math.SQRT1_2, SOL = [-0.47, 1, 0.585] // the isometric elevation and the sun of `cena/luz.js`
+const TAN = Math.tan(ELEVACAO)
 export const volta = (k) => ((k % SETORES) + SETORES) % SETORES
 // Where sector `s` of the compass starts in the list, counting on past a full turn.
 export const onde = (s) => s + Math.floor(s / MEIA)

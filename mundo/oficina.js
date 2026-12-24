@@ -9,12 +9,12 @@ import { degrau } from '../engine/nucleo.js'
 import { limites } from '../gerador/base.js'
 import { FICHAS, fichaDe, moldar } from './fichas.js'
 import { montar, juntarEsbocos } from './montar.js'
+import { RUMO_DO_SOL as SOL } from '../cena/sol.js'
 
 export const N = 128, LADO = [32, 64, 128] // squares per side of a piece of land, and its size in metres for each distance
 const GRAUDAS = new Set(['moita', 'roseira', 'junco', 'toco', 'capimAlto', 'papoula', 'lavanda', 'dente', 'centaurea', 'margarida'])
 const CULTURA = { trigo: 1, horta: 2, flores: 3, pomar: 4, pasto: 5 }, V1 = N + 1, byte = (v, a, b) => Math.max(0, Math.min(255, Math.round(((v - a) / (b - a)) * 255)))
 const rochas = new Set(FICHAS.map((f, i) => (f.sp.startsWith('rochedo') ? i : -1)).filter((i) => i >= 0))
-const SOL = [-0.47, 1, 0.585].map((v, _, l) => v / Math.hypot(...l)) // the same sun as `cena/luz.js`
 export const DIST = [-3, 7] // range of the distances that travel in one byte
 
 export function criarOficina() {

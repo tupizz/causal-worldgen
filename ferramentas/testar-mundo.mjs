@@ -1,5 +1,6 @@
 // Uses the endless world the way a person does and prints expected vs. actual for each step.
 //   node ferramentas/testar-mundo.mjs [obra] [semGuardar] [uso] [passeio] [telefone] [deitado] [faixa] [longe] [sozinho] [chao] [agua] [nuvens] [construtor] [fluidez] [desempenho]
+import { RUMO_DO_SOL } from '../cena/sol.js'
 import { mkdirSync } from 'node:fs'
 import { criarEngine } from '../engine/engine.js'
 import { abrir, raiz } from './navegador.mjs'
@@ -376,7 +377,7 @@ const CENAS = {
     conferir('a nuvem que se vê é cheia, não um véu de vapor', 'mais de 65% do que ela toca fica bem escondido', `${miudo.cheias.toFixed(0)}%`, miudo.cheias > 65)
     conferir('a sombra de cada nuvem se vê no chão', 'o quarto mais sombreado perde 14% da luz ou mais', `${miudo.sombra.toFixed(1)}%`, miudo.sombra > 14)
     // A cloud at its height and its shadow on the ground, seen on the screen: apart by what the sun and the camera say.
-    const sol = [-0.47, 1, 0.585], alto = await p.evaluate(() => mundo.nuvens.altura), de = await naTela(p, base.x, alto, base.z), ate = await naTela(p, base.x - (sol[0] / sol[1]) * alto, 0, base.z - (sol[2] / sol[1]) * alto), esperado = [(ate[0] - de[0]) / 4, (ate[1] - de[1]) / 4].map(Math.round)
+    const sol = RUMO_DO_SOL, alto = await p.evaluate(() => mundo.nuvens.altura), de = await naTela(p, base.x, alto, base.z), ate = await naTela(p, base.x - (sol[0] / sol[1]) * alto, 0, base.z - (sol[2] / sol[1]) * alto), esperado = [(ate[0] - de[0]) / 4, (ate[1] - de[1]) / 4].map(Math.round)
     const casa = deslizar(nuvem, sombra, esperado, 24), erro = Math.hypot(casa.d[0] - esperado[0], casa.d[1] - esperado[1])
     conferir('a sombra no chão é a das mesmas nuvens, onde o sol a joga', `deslocada ${esperado} (um quarto de ponto), erro até 8`, `${casa.d}, erro ${erro.toFixed(1)}, sobreposição ${casa.nota.toFixed(2)}`, erro <= 8 && casa.nota > 0.25)
     const depois = await mascara(await tirar({ t: 36 }), await tirar({ t: 36, sem: true })), vento = deslizar(nuvem, depois, [0, 0], 20)
