@@ -1,6 +1,7 @@
 // Uses the endless world the way a person does and prints expected vs. actual for each step.
-//   node ferramentas/testar-mundo.mjs [obra] [semGuardar] [uso] [passeio] [telefone] [deitado] [faixa] [longe] [sozinho] [chao] [fluidez] [desempenho]
+//   node ferramentas/testar-mundo.mjs [obra] [semGuardar] [uso] [passeio] [telefone] [deitado] [faixa] [longe] [sozinho] [chao] [agua] [fluidez] [desempenho]
 import { mkdirSync } from 'node:fs'
+import { criarEngine } from '../engine/engine.js'
 import { abrir, raiz } from './navegador.mjs'
 import { CENAS as VISTAS, abrirMedida, quantil } from './medidor.mjs'
 import { ORCAMENTO, TETO_GPU } from './orcamento.mjs'
@@ -260,6 +261,73 @@ const CENAS = {
     conferir('o fundo do lago não tem manchas de borda dura', 'menos de 5% dos pontos com degrau', `${degraus.toFixed(2)}%`, degraus < 5)
     await fim()
   },
+  // What was asked of the water, at places the engine itself points to in world 2: the river by the mill, the pond below it and the sea.
+  async agua() {
+    const { p, conferir, pronta, parada, fim } = await abrirPagina('agua', '#m=2')
+    const eng = criarEngine({ semente: 2, ajustes: { mata: 0.5, agua: 0.5, serra: 0.5, gente: 0.5 } })
+    await p.evaluate(() => { window.mostrarAgua = (v) => mundo.cena.traverse((o) => { if (o.material?.customProgramCacheKey?.() === 'mundo-agua') o.material.visible = v }); window.T = 30; Object.defineProperty(mundo.uni.uTempo, 'value', { get: () => window.T, set() {} }) })
+    const vista = async (x, z, alt) => { await p.evaluate(([x, z, alt]) => { mundo.ver(x, z, alt, 0) }, [x, z, alt]); await espera(400); await pronta(); await parada(); await espera(900) }
+    const tirar = async (t = 30) => { await p.evaluate((t) => { window.T = t }, t); await espera(350); return 'data:image/png;base64,' + (await p.screenshot()).toString('base64') }
+    // Square patches of a picture, `r` pixels to each side: brightness, colour and how much of it is white.
+    const ler = (img, pontos, r) => p.evaluate(async ([img, pontos, r]) => { const i = new Image(); i.src = img; await i.decode(); const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }); c.width = i.width; c.height = i.height; g.drawImage(i, 0, 0); return pontos.map(([x, y]) => { const d = g.getImageData(x - r, y - r, r * 2, r * 2).data, n = d.length / 4, cor = [0, 0, 0], px = []; let branco = 0; for (let k = 0; k < d.length; k += 4) { cor[0] += d[k] / n; cor[1] += d[k + 1] / n; cor[2] += d[k + 2] / n; px.push(d[k], d[k + 1], d[k + 2]); if (Math.min(d[k], d[k + 1], d[k + 2]) > 200) branco += 100 / n } return { cor, branco, px } }) }, [img, pontos, r])
+    const difere = (a, b) => a.px.reduce((s, v, k) => s + Math.abs(v - b.px[k]), 0) / a.px.length, mudados = (a, b) => { let n = 0; for (let k = 0; k < a.px.length; k += 3) if (Math.abs(a.px[k] - b.px[k]) + Math.abs(a.px[k + 1] - b.px[k + 1]) + Math.abs(a.px[k + 2] - b.px[k + 2]) > 18) n++; return (300 * n) / a.px.length }
+    // How far the pattern inside a patch travelled between two pictures, in pixels.
+    const andou = (a, b, [cx, cy], r) => p.evaluate(async ([fs, cx, cy, r]) => {
+      const M = 24, ls = []
+      for (const f of fs) { const i = new Image(); i.src = f; await i.decode(); const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }); c.width = i.width; c.height = i.height; g.drawImage(i, 0, 0); const q = g.getImageData(cx - r - M, cy - r - M, 2 * (r + M), 2 * (r + M)).data, w = 2 * (r + M), l = new Float32Array(w * w), o = new Float32Array(w * w); for (let k = 0; k < l.length; k++) l[k] = q[k * 4] * 0.3 + q[k * 4 + 1] * 0.6 + q[k * 4 + 2] * 0.1; for (let y = 5; y < w - 5; y++) for (let x = 5; x < w - 5; x++) { let s = 0; for (let v = -5; v <= 5; v += 5) for (let u = -5; u <= 5; u += 5) s += l[(y + v) * w + x + u]; o[y * w + x] = l[y * w + x] - s / 9 } ls.push(o) }
+      const [A, B] = ls, w = 2 * (r + M); let melhor = [0, 0], nota = -Infinity
+      for (let dy = -M + 5; dy <= M - 5; dy++) for (let dx = -M + 5; dx <= M - 5; dx++) { let s = 0; for (let y = M; y < w - M; y += 1) for (let x = M; x < w - M; x += 1) s += A[y * w + x] * B[(y + dy) * w + x + dx]; if (s > nota) { nota = s; melhor = [dx, dy] } }
+      return melhor
+    }, [[a, b], cx, cy, r])
+    const ponto = async (x, y, z) => (await naTela(p, x, y, z)).map(Math.round)
+
+    // --- the river: open water above the bridge, where nothing stands in it or shades it ---
+    const moinho = eng.terra.aguaPerto(362, -122, 25), acima = eng.terra.aguaPerto(350 - moinho.dir[0] * 11, -134 - moinho.dir[1] * 11, 25)
+    let rio = acima, lado = [-rio.dir[1], rio.dir[0]]
+    await vista(rio.x, rio.z, 8)
+    const meio = await ponto(rio.x, rio.nivel, rio.z), adiante = await ponto(rio.x + rio.dir[0], rio.nivel, rio.z + rio.dir[1])
+    const beiras = await Promise.all([-1, 1].map((k) => ponto(rio.x + lado[0] * k * (rio.meia - 0.3), rio.nivel, rio.z + lado[1] * k * (rio.meia - 0.3))))
+    // The mirrored bank stands still, as it should: the current is measured on the water itself, reflection aside (it has its own check below).
+    await p.evaluate(() => { mundo.uni.uReflete.value = 0 })
+    const a = await tirar(30), b = await tirar(30.25), d = await andou(a, b, meio, 40), rumo = [adiante[0] - meio[0], adiante[1] - meio[1]], ao = (d[0] * rumo[0] + d[1] * rumo[1]) / Math.hypot(...rumo)
+    conferir('a água do rio desce a corrente', 'o desenho anda 2 pontos ou mais rio abaixo', `${ao.toFixed(1)} pontos`, ao >= 2)
+    await p.evaluate(() => mostrarAgua(false)); const seco = await tirar(30); await p.evaluate(() => mostrarAgua(true))
+    const com = await ler(a, [meio, ...beiras], 8), sem = await ler(seco, [meio, ...beiras], 8), esconde = com.map((q, k) => difere(q, sem[k]))
+    conferir('no raso se vê o fundo', 'a água cobre a beira bem menos que o meio do rio', `beiras ${esconde[1].toFixed(0)} e ${esconde[2].toFixed(0)}, meio ${esconde[0].toFixed(0)}`, (esconde[1] + esconde[2]) / 2 < esconde[0] * 0.65)
+    await p.evaluate(() => { mundo.uni.uReflete.value = 1 })
+    // --- the pond ---
+    const lago = eng.terra.aguaPerto(383, -106, 5)
+    await vista(383, -106, 8)
+    const centro = await ponto(383, lago.nivel, -106), l1 = await tirar(30), l2 = await tirar(30.25), [c1] = await ler(l1, [centro], 40), [c2] = await ler(l2, [centro], 40)
+    await vista(rio.x, rio.z, 8); const [r1] = await ler(a, [meio], 40), [r2] = await ler(b, [meio], 40)
+    conferir('a água continua azul clara', 'mais azul que verde, mais verde que vermelho, clara', c1.cor.map(Math.round).join(' '), c1.cor[2] > c1.cor[1] && c1.cor[1] > c1.cor[0] && c1.cor[2] > 170)
+    conferir('o lago é mais calmo que o rio', 'muda menos de 0,7 do que o rio muda', `lago ${difere(c1, c2).toFixed(1)}, rio ${difere(r1, r2).toFixed(1)}`, difere(c1, c2) < difere(r1, r2) * 0.7)
+    // --- foam only where something makes it: the mill wheel and the pillar of the bridge against open water ---
+    rio = moinho; lado = [-rio.dir[1], rio.dir[0]]
+    const casa = eng.povo.lotesPerto.no(362, -134).lotes.find((t) => t.tipo === 'moinho d’água'), ponte = eng.povo.pontesPerto(350, -134, 4)[0]
+    const roda = [casa.x + Math.cos(casa.giro) * 3 + Math.sin(casa.giro) * 0.1, casa.z - Math.sin(casa.giro) * 3 + Math.cos(casa.giro) * 0.1]
+    await vista(rio.x, rio.z - 6, 8)
+    let f = await tirar(30)
+    const naRoda = await ponto(roda[0] + rio.dir[0] * 0.9, rio.nivel, roda[1] + rio.dir[1] * 0.9), noPilar = await ponto(ponte.x + rio.dir[0] * 1.9, ponte.nivel, ponte.z + rio.dir[1] * 1.9)
+    const [e1, e2] = await ler(f, [naRoda, noPilar], 22)
+    await vista(383, -106, 8); const [calma] = await ler(await tirar(30), [centro], 40)
+    conferir('espuma na roda do moinho e no pilar da ponte', 'branco em 3% ou mais dos pontos logo abaixo de cada um', `roda ${e1.branco.toFixed(1)}%, pilar ${e2.branco.toFixed(1)}%`, e1.branco >= 3 && e2.branco >= 3)
+    conferir('sem causa não há espuma: no meio do lago', 'menos de 1% branco', `${calma.branco.toFixed(2)}%`, calma.branco < 1)
+    // --- reflections: the willows and the mill show in the water at their feet ---
+    await vista(rio.x, rio.z, 11)
+    const amostras = await Promise.all([-4, -2, 0, 2, 4].flatMap((t) => [-0.6, 0, 0.6].map((k) => ponto(rio.x + rio.dir[0] * t + lado[0] * rio.meia * k, rio.nivel, rio.z + rio.dir[1] * t + lado[1] * rio.meia * k))))
+    const ligado = await ler(await tirar(30), amostras, 12)
+    await p.evaluate(() => { mundo.uni.uReflete.value = 0 }); const desligado = await ler(await tirar(30), amostras, 12); await p.evaluate(() => { mundo.uni.uReflete.value = 1 })
+    const refl = ligado.reduce((s, q, k) => s + mudados(q, desligado[k]), 0) / ligado.length
+    conferir('a água reflete o que está na beira', '4% ou mais dos pontos do rio mudam sem o reflexo', `${refl.toFixed(1)}%`, refl >= 4)
+    // --- the sea: waves arrive on the beach ---
+    let praia = 1729; while (eng.solo(-463, praia) < -0.35) praia -= 0.5; while (eng.solo(-463, praia) > -0.35) praia += 0.5
+    const marZ = Math.sign(eng.solo(-463, praia + 8) - eng.solo(-463, praia - 8)) || 1 // towards the land
+    await vista(-463, praia, 9)
+    const na = await ponto(-463, 0, praia), terra = await ponto(-463, 0, praia + marZ), m1 = await tirar(30), m2 = await tirar(30.5), dm = await andou(m1, m2, na, 45), t = [terra[0] - na[0], terra[1] - na[1]], chega = (dm[0] * t[0] + dm[1] * t[1]) / Math.hypot(...t)
+    conferir('as ondas chegam na praia', 'o desenho anda 2 pontos ou mais para a terra', `${chega.toFixed(1)} pontos`, chega >= 2)
+    await fim()
+  },
   // Each part of the world keeps within its share (see orcamento.mjs); going past it fails here.
   async desempenho() {
     const linhas = (feitas.desempenho = []), conferir = (o, esperado, obtido, ok) => { if (!ok) falhas++; linhas.push(`${ok ? 'ok   ' : 'FALHA'} desempenho: ${o} | esperado: ${esperado} | obtido: ${obtido}`) }
@@ -285,7 +353,7 @@ const CENAS = {
     await fim()
   },
 }
-const quais = process.argv.slice(2).length ? process.argv.slice(2) : ['uso', 'passeio', 'telefone', 'deitado', 'faixa', 'longe', 'sozinho', 'chao', 'obra', 'semGuardar']
+const quais = process.argv.slice(2).length ? process.argv.slice(2) : ['uso', 'passeio', 'telefone', 'deitado', 'faixa', 'longe', 'sozinho', 'chao', 'agua', 'obra', 'semGuardar']
 await Promise.all(quais.map((q) => CENAS[q]().catch((e) => { falhas++; console.log([...(feitas[q] ?? []), `FALHA ${q} parou: ${e.message.slice(0, 400)}`].join('\n')) })))
 await navegador.close()
 console.log(falhas ? `${falhas} falhas` : 'tudo certo')

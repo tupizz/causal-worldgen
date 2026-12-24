@@ -13,6 +13,7 @@ import { montar, juntarEsbocos } from './montar.js'
 export const N = 128, LADO = [32, 64, 128] // squares per side of a piece of land, and its size in metres for each distance
 const GRAUDAS = new Set(['moita', 'roseira', 'junco', 'toco', 'capimAlto', 'papoula', 'lavanda', 'dente', 'centaurea', 'margarida'])
 const CULTURA = { trigo: 1, horta: 2, flores: 3, pomar: 4, pasto: 5 }, V1 = N + 1, byte = (v, a, b) => Math.max(0, Math.min(255, Math.round(((v - a) / (b - a)) * 255)))
+const rochas = new Set(FICHAS.map((f, i) => (f.sp.startsWith('rochedo') ? i : -1)).filter((i) => i >= 0))
 const SOL = [-0.47, 1, 0.585].map((v, _, l) => v / Math.hypot(...l)) // the same sun as `cena/luz.js`
 export const DIST = [-3, 7] // range of the distances that travel in one byte
 
@@ -41,7 +42,7 @@ export function criarOficina() {
       const folga = 0.5 + passo * 1.6, n = noMar ? 0 : lago < folga ? P.oLago.nivel : rio < folga ? P.nivel : h < 0.6 ? 0 : -99
       if (n > -90) {
         agua[o] = n; prof[o] = n - h
-        if (!noMar && n === P.nivel && P.trecho) { const p = P.trecho.pts, e = p[P.k], g = p[P.k + 1], d = Math.hypot(g[0] - e[0], g[1] - e[1]) || 1, k = 1 - degrau(-0.5, 1.5, 0.6 - lago); fluxo[q] = ((g[0] - e[0]) / d) * 127 * k; fluxo[q + 1] = ((g[1] - e[1]) / d) * 127 * k; fluxo[q + 2] = Math.min(127, ((e[2] - g[2]) / d) * 500); fluxo[q + 3] = 127 }
+        if (!noMar && n === P.nivel && P.trecho) { const p = P.trecho.pts, e = p[P.k], g = p[P.k + 1], d = Math.hypot(g[0] - e[0], g[1] - e[1]) || 1, k = 1 - degrau(-0.5, 1.5, 0.6 - lago); fluxo[q] = ((g[0] - e[0]) / d) * 127 * k; fluxo[q + 1] = ((g[1] - e[1]) / d) * 127 * k; fluxo[q + 2] = Math.min(127, ((e[2] - g[2]) / d) * 500 + Math.max(0, 2.4 - P.meia) * 45); fluxo[q + 3] = 127 }
       }
     }
     for (let b = 0; b < V1; b++) for (let a = 0; a < V1; a++) { const o = a + 1 + (b + 1) * W, q = (a + b * V1) * 4, dx = alt[o - 1] - alt[o + 1], dz = alt[o - W] - alt[o + W], k = 127 / Math.hypot(dx, dz, 2 * passo); normal[q] = dx * k; normal[q + 1] = 2 * passo * k; normal[q + 2] = dz * k }
@@ -69,8 +70,33 @@ export function criarOficina() {
     // From a little further only bushes, reeds and stumps are worth their price.
     for (const p of m.mato.miudas(x0, z0, lado, nivel === 2)) if (nivel === 0 || GRAUDAS.has(p.sp)) por(p, p.sp)
     const r = { altura, normal, dist, clima, lavra, baixo, alto, plantas: Float32Array.from(plantas), grandes, vilas, obras: [...obras.values()].map((t) => ({ id: t.id, tipo: t.tipo, x: t.x, y: t.y, z: t.z, giro: t.giro, L: t.L ?? t.meia * 2, D: t.D ?? 3, raio: Math.hypot(t.L ?? t.meia * 2, t.D ?? 3) / 2 + 1, alto: ALTURA[t.tipo] })) }
-    if (molhado.length) r.agua = { nivel: agua, prof, fluxo, idx: Uint16Array.from(molhado) }
+    if (molhado.length) r.agua = { nivel: agua, prof, fluxo, causa: espumas(agua, fluxo, x0, z0, lado, plantas), idx: Uint16Array.from(molhado) }
     if (nivel === 2 && obras.size) r.esbocos = juntarEsbocos([...obras.values()].map((t) => ({ pecas: construir(t, m, { perto: false }), x: t.x - x0, y: t.y, z: t.z - z0, giro: t.giro })))
+    return r
+  }
+
+  // What stands in the water and makes it foam: pillars of bridges, mill wheels, piles of piers and rocks. One byte per point, trailing downstream.
+  function espumas(agua, fluxo, x0, z0, lado, plantas) {
+    const passo = lado / N, causas = [], meio = [x0 + lado / 2, z0 + lado / 2], por = (t, u, v, raio, forca) => { const c = Math.cos(t.giro), k = Math.sin(t.giro); causas.push([t.x + u * c + v * k, t.z - u * k + v * c, raio, forca]) }
+    for (const p of m.povo.pontesPerto(...meio, lado * 0.72 + 12)) for (const u of [0, -p.vao / 2 + 0.15, p.vao / 2 - 0.15]) for (const v of [-1, 0, 1]) por(p, u, v, u ? 0.55 : 0.75, p.tipo === 'ponte' ? 1 : 0.6)
+    for (let u = Math.floor((x0 - 8) / NO); u * NO < x0 + lado + 8; u++) for (let w = Math.floor((z0 - 8) / NO); w * NO < z0 + lado + 8; w++) for (const t of m.povo.lotesPerto.em(u, w).lotes) {
+      if (t.futuro) continue
+      if (t.tipo === 'moinho d’água') for (const v of [-0.9, 0, 0.9]) por(t, 3, v + 0.1, 0.95, 1)
+      if (t.tipo === 'cais') for (const u of [-0.5, 0.5]) for (const v of [0.1, 0.45]) por(t, u * (t.L ?? 3), v * (t.D ?? 1.6), 0.35, 0.55)
+    }
+    // Rocks already in the list of plants, at twice the height of the picture's size.
+    for (let k = 0; k < plantas.length; k += 8) { const x = x0 + plantas[k], z = z0 + plantas[k + 2], h = m.solo(x, z), n = m.P.lago < 0 ? m.P.oLago.nivel : m.P.rio < 0 ? m.P.nivel : h < 0 ? 0 : -99; if (n > h && rochas.has(plantas[k + 4] | 0)) causas.push([x, z, 0.35 + 0.45 * plantas[k + 3], 0.8]) }
+    const r = new Uint8Array(V1 * V1)
+    for (const [cx, cz, raio, forca] of causas) {
+      const a0 = Math.max(0, Math.floor((cx - x0 - 5) / passo)), a1 = Math.min(N, Math.ceil((cx - x0 + 5) / passo)), b0 = Math.max(0, Math.floor((cz - z0 - 5) / passo)), b1 = Math.min(N, Math.ceil((cz - z0 + 5) / passo))
+      for (let b = b0; b <= b1; b++) for (let a = a0; a <= a1; a++) {
+        const o = a + b * V1
+        if (agua[o] < -90) continue
+        const dx = x0 + a * passo - cx, dz = z0 + b * passo - cz, fx = fluxo[o * 4] / 127, fz = fluxo[o * 4 + 1] / 127, corre = Math.hypot(fx, fz), ao = corre > 0.1 ? (dx * fx + dz * fz) / corre : 0, de = Math.sqrt(Math.max(0, dx * dx + dz * dz - ao * ao))
+        const d = corre > 0.1 ? Math.hypot(ao > 0 ? ao / (1 + 2.6 * corre) : ao * 1.5, de) : Math.hypot(dx, dz) * 1.2, f = forca * (1 - degrau(raio * 0.4, raio * 1.6, d))
+        if (f * 255 > r[o]) r[o] = f * 255
+      }
+    }
     return r
   }
 
