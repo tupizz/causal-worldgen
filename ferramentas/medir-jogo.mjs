@@ -15,8 +15,9 @@ const dormir = (ms) => new Promise((r) => setTimeout(r, ms))
 
 // Runs before the page: adds up what each frame's callbacks take and what they ask the card to draw.
 function espiar() {
-  const nativo = window.requestAnimationFrame.bind(window), M = (window.__m = { quadros: null })
+  const nativo = window.requestAnimationFrame.bind(window), M = (window.__m = { quadros: null, parado: false })
   window.requestAnimationFrame = (cb) => nativo((t) => {
+    if (M.parado) { window.requestAnimationFrame(cb); return }
     const R = window.jogo?.renderer, info = R?.info
     if (!M.quadros || !info) return cb(t)
     info.autoReset = false; info.reset()
@@ -40,21 +41,31 @@ export async function abrirJogo(navegador, arquivo, momento, freio = 4) {
   await dormir(momento === 'pronta' ? 14000 : 2000)
   await p.evaluate(() => setInterval(() => jogo.robo(false), 400))
   if (freio > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: freio })
+  // Time the page's main thread actually ran: waiting for a core or for the card is someone else's work, not this game's.
+  await cdp.send('Performance.enable', { timeDomain: 'threadTicks' })
+  const rodou = async () => (await cdp.send('Performance.getMetrics')).metrics.find((x) => x.name === 'TaskDuration').value * 1000
+  // Frames of one second, against a fixed piece of work run right after them with the game held: the two share the
+  // processor's speed of that moment, whatever it is.
+  const rodada = async () => {
+    await p.evaluate(() => { __m.quadros = {} })
+    const a = await rodou(); await dormir(1000); const b = await rodou()
+    const l = await p.evaluate(() => { const l = Object.values(__m.quadros).filter((q) => q.chamadas > 0); __m.quadros = null; __m.parado = true; return l })
+    const c = await rodou()
+    await p.evaluate(() => { const v = new Float64Array(64); for (let k = 0; k < 5e5; k++) v[k & 63] = (v[k & 63] + Math.sqrt(k + v[(k + 7) & 63] % 9)) % 1e6; __m.sobra = v[3] })
+    const d = await rodou()
+    await p.evaluate(() => { __m.parado = false })
+    return { l, cargas: (b - a) / Math.max(1, l.length) / (d - c) }
+  }
   return {
     p, cdp, erros,
     estado: () => p.evaluate(() => ({ gente: jogo.estado.sim.bonecos.length, feito: Math.round((100 * jogo.estado.sim.colocadas) / jogo.estado.sim.total) })),
-    // Median frame of those that drew something.
-    medir: (quantos = 90) => p.evaluate(async (quantos) => {
-      __m.quadros = {}
-      const desenhados = () => Object.values(__m.quadros).filter((q) => q.chamadas > 0)
-      for (let n = 0; n < 1200 && desenhados().length < quantos; n++) await new Promise((r) => setTimeout(r, 100))
-      const l = desenhados(), meio = (k) => l.map((q) => q[k]).sort((a, b) => a - b)[l.length >> 1]
-      __m.quadros = null
-      // A fixed piece of work, timed in the same page under the same brake: a frame counted in these moves little with a busy machine.
-      const carga = () => { const t0 = performance.now(), v = new Float64Array(64); for (let k = 0; k < 1.5e5; k++) v[k & 63] += Math.sqrt(k + v[(k + 7) & 63] % 9); return performance.now() - t0 }
-      const reguas = []; for (let k = 0; k < 9; k++) { await new Promise((r) => setTimeout(r, 40)); reguas.push(carga()) }
-      return { ms: meio('ms'), chamadas: meio('chamadas'), tri: meio('tri'), quadros: l.length, regua: reguas.sort((a, b) => a - b)[4] }
-    }, quantos),
+    // Median frame of those that drew something. `cargas` is the processor time of a frame counted in pieces of the fixed
+    // work, the median of several short rounds, so a burst of someone else's work only spoils the rounds it falls on.
+    async medir(rodadas = 9) {
+      const r = []; for (let k = 0; k < rodadas; k++) r.push(await rodada())
+      const l = r.flatMap((x) => x.l), meio = (k) => quantil(l.map((q) => q[k]), 0.5)
+      return { ms: meio('ms'), chamadas: meio('chamadas'), tri: meio('tri'), quadros: l.length, cargas: quantil(r.map((x) => x.cargas), 0.5) }
+    },
     fechar: () => ctx.close(),
   }
 }
@@ -104,7 +115,7 @@ if (resolve(process.argv[1]) === new URL(import.meta.url).pathname) {
       console.log(`\n${MOMENTOS[m]} ${JSON.stringify(no)}`)
       for (const k of paginas.keys()) {
         const v = (c) => quantil(r[k].map((x) => x[c]), 0.5), contra = k ? ` (${Math.round(100 * quantil(r[k].map((x, n) => x.ms / r[0][n].ms), 0.5))}%)` : ''
-        console.log(`  ${paginas[k].split('/').pop().padEnd(22)} ${v('ms').toFixed(1).padStart(6)} ms por quadro${contra} | ${v('chamadas')} chamadas | ${(v('ms') / v('regua')).toFixed(2)} réguas | ${Math.round(v('tri') / 1000)} mil triângulos${jogos[k].erros.length ? ` | ERRO ${jogos[k].erros[0]}` : ''}`)
+        console.log(`  ${paginas[k].split('/').pop().padEnd(22)} ${v('ms').toFixed(1).padStart(6)} ms por quadro${contra} | ${v('chamadas')} chamadas | ${v('cargas').toFixed(3)} cargas | ${Math.round(v('tri') / 1000)} mil triângulos${jogos[k].erros.length ? ` | ERRO ${jogos[k].erros[0]}` : ''}`)
       }
       for (const j of jogos) await j.fechar()
     }

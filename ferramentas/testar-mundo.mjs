@@ -395,16 +395,16 @@ const CENAS = {
         const q = parte === 'total' ? c : c.partes[parte], mil = Math.round(q.tri / 1000)
         conferir(`${VISTAS[cena].nome}, ${parte}`, `até ${tri} mil triângulos e ${chamadas} chamadas`, `${mil} mil e ${q.chamadas}`, mil <= tri && q.chamadas <= chamadas)
       }
-      const t = await m.medir({ quadros: 90, partes: [] }), gpu = quantil(t.tempos[0].map((x) => x[0]), 0.1)
-      conferir(`${VISTAS[cena].nome}, tempo da placa`, `até ${TETO_GPU[cena]} ms`, `${gpu.toFixed(2)} ms`, gpu <= TETO_GPU[cena])
+      const { cargas: gpu, ms } = await m.emCargas()
+      conferir(`${VISTAS[cena].nome}, tempo da placa`, `quadro de até ${TETO_GPU[cena]} cargas fixas`, `${gpu.toFixed(2)} (${ms.toFixed(1)} ms)`, gpu <= TETO_GPU[cena])
     }
     conferir('sem erros no console', 0, m.erros.length, !m.erros.length)
     await m.fechar()
     // The builder's game, as a weak phone runs it.
     for (const [momento, o] of Object.entries(ORCAMENTO_JOGO)) {
-      const j = await abrirJogo(navegador, raiz + 'construtor.html', momento), q = await j.medir(), cargas = q.ms / q.regua, mil = Math.round(q.tri / 1000)
+      const j = await abrirJogo(navegador, raiz + 'construtor.html', momento), q = await j.medir(), mil = Math.round(q.tri / 1000)
       conferir(`construtor, ${MOMENTOS[momento]}, desenho`, `até ${o.tri} mil triângulos e ${o.chamadas} chamadas`, `${mil} mil e ${q.chamadas}`, mil <= o.tri && q.chamadas <= o.chamadas)
-      conferir(`construtor, ${MOMENTOS[momento]}, processador 4x mais lento`, `quadro de até ${o.cargas} cargas fixas`, `${cargas.toFixed(2)} (${q.ms.toFixed(1)} ms)`, cargas <= o.cargas)
+      conferir(`construtor, ${MOMENTOS[momento]}, processador 4x mais lento`, `quadro de até ${o.cargas} cargas fixas`, `${q.cargas.toFixed(3)} (${q.ms.toFixed(1)} ms)`, q.cargas <= o.cargas)
       conferir(`construtor, ${MOMENTOS[momento]}, sem erros`, 0, j.erros.length, !j.erros.length)
       await j.fechar()
     }
