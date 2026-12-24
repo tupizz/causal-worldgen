@@ -44,9 +44,9 @@ export function materialDoTerreno(uni) {
 
       // --- the causes ---
       // Water gathers in hollows and leaves the crests and the slopes that face the sun.
-      float u = clamp(umido + vCava * 0.30 - dot(vNor.xz, uSol.xz) * 0.35 + (m1 - 0.5) * 0.12, 0.0, 1.0);
+      float u = clamp(umido + vCava * 0.75 - dot(vNor.xz, uSol.xz) * 0.55 - smoothstep(6.0, 26.0, y) * 0.12 + (m1 - 0.5) * 0.34, 0.0, 1.0);
       // People wear the ground where they live and pass.
-      float m4 = fr(p, 4.3, 27.0), pisado = max(max(smoothstep(1.0, -0.2, lote + (m3 - 0.5) * 0.8 + (m4 - 0.5) * 0.9), smoothstep(0.35, -0.25, vLavra.w * 4.0 - 1.0 + (m3 - 0.5) * 0.7) * uCampos), smoothstep(1.3, 0.1, via + (m2 - 0.5) * 0.7 + (m4 - 0.5) * 0.8) * 0.72);
+      float m4 = fr(p, 4.3, 27.0), pisado = max(max(smoothstep(1.0, -0.2, lote + (m3 - 0.5) * 0.8 + (m4 - 0.5) * 0.9), smoothstep(0.35, -0.25, vLavra.w * 4.0 - 1.0 + (m3 - 0.5) * 0.7) * uCampos), smoothstep(0.7, -0.1, via + (m2 - 0.5) * 0.9 + (m4 - 0.5) * 1.1) * 0.55);
       float praia = smoothstep(1.15, 0.55, y + (m3 - 0.5) * 0.35 + (m2 - 0.5) * 0.5) * smoothstep(-0.2, 0.7, 2.4 - ladeira * 9.0);
       float submerso = smoothstep(0.08, -0.10, agua + (m3 - 0.5) * 0.14);
       float nua = smoothstep(0.13, 0.25, ladeira + (m3 - 0.5) * 0.10 + (m2 - 0.5) * 0.10 + (serra - 0.5) * 0.12 + smoothstep(20.0, 33.0, y + (m2 - 0.5) * 9.0) * 0.15) * smoothstep(0.05, 0.3, serra + (ladeira - 0.2) * 0.8);
@@ -59,11 +59,14 @@ export function materialDoTerreno(uni) {
       float peso[7];
       peso[0] = 0.62 * seco;
       peso[1] = 0.86 * smoothstep(0.62, 0.86, u + (m2 - 0.5) * 0.28) * (1.0 - sombra) * (1.0 - pisado) * seco;
-      peso[2] = max(max(pisado * 1.05, smoothstep(0.40, 0.14, u + (m2 - 0.5) * 0.3) * 0.74), max(corte * 1.2, smoothstep(0.55, 0.95, mata) * 0.45 + smoothstep(0.62, 0.9, m2 * 0.6 + m3 * 0.4) * (0.62 - 0.4 * u))) * seco;
+      peso[2] = max(max(pisado * 1.05, smoothstep(0.40, 0.14, u + (m2 - 0.5) * 0.3) * 0.74), max(corte * 1.2, smoothstep(0.7, 1.0, mata) * 0.25 + smoothstep(0.62, 0.9, m2 * 0.6 + m3 * 0.4) * (0.62 - 0.4 * u))) * seco;
       peso[3] = max(praia * 1.3, submerso * 0.8);
       peso[4] = smoothstep(0.85, 0.1, agua + (m2 - 0.5) * 0.5) * smoothstep(0.30, 0.6, u) * (1.0 - praia) * (1.0 - smoothstep(0.08, 0.22, ladeira)) * (1.2 - 0.6 * submerso);
       peso[5] = max(max(nua * 1.5, cascalho * 1.05), submerso * smoothstep(0.05, 0.95, m2 + serra * 0.4 + (m1 - 0.5) * 0.4) * 1.1);
-      peso[6] = smoothstep(0.20, 0.85, mata + (m2 - 0.5) * 0.5) * 1.02 * seco * (1.0 - pisado * 0.6);
+      float clareira = smoothstep(0.42, 0.72, fr(p, 0.28, 33.0));
+      peso[6] = smoothstep(0.30, 1.05, mata + (m2 - 0.5) * 0.7 + (m3 - 0.5) * 0.4) * 0.86 * seco * (1.0 - pisado * 0.6) * (1.0 - 0.45 * clareira);
+      // Moss and low weeds where the light comes through.
+      peso[1] = max(peso[1], sombra * (0.42 + 0.45 * clareira) * (1.0 - pisado) * seco);
       int c1 = 0, c2 = 0, c3 = 0; float w1 = -1.0, w2 = -1.0, w3 = -1.0;
       for (int i = 0; i < 7; i++) { float w = peso[i]; if (w > w1) { w3 = w2; c3 = c2; w2 = w1; c2 = c1; w1 = w; c1 = i; } else if (w > w2) { w3 = w2; c3 = c2; w2 = w; c2 = i; } else if (w > w3) { w3 = w; c3 = i; } }
       // The strongest meet by their own relief: the taller grains of one stand out of the others. A third is read
@@ -77,7 +80,10 @@ export function materialDoTerreno(uni) {
 
       // --- the colour of each ---
       vec3 rocha = rochaDe(serra, geo);
-      vec3 capim = mix(vec3(0.56, 0.47, 0.21), vec3(0.42, 0.49, 0.18), smoothstep(0.22, 0.52, u)); capim = mix(capim, vec3(0.245, 0.385, 0.105), smoothstep(0.55, 0.86, u));
+      vec3 capim = mix(vec3(0.56, 0.47, 0.21), vec3(0.42, 0.49, 0.18), smoothstep(0.22, 0.52, u)); capim = mix(capim, vec3(0.20, 0.34, 0.11), smoothstep(0.55, 0.86, u));
+      // Grazed and trodden near the houses and along the ways.
+      float gasto = max(smoothstep(9.0, 0.5, lote + (m2 - 0.5) * 5.0), smoothstep(4.0, 0.8, via + (m2 - 0.5) * 2.5)) * uCampos;
+      capim = mix(capim, vec3(0.56, 0.50, 0.25), gasto * (0.35 + 0.4 * smoothstep(0.35, 0.7, fr(p, 0.35, 9.0))));
       capim = mix(capim, vec3(0.45, 0.46, 0.29), smoothstep(17.0, 30.0, y + m2 * 5.0) * 0.75) * (0.93 + 0.14 * m1) * (0.90 + 0.2 * m3);
       vec3 pedra = vec3(0.0); float camada = 0.0;
       if (c1 == 5 || (c2 == 5 && fatia.y > 0.0) || (c3 == 5 && fatia.z > 0.0)) {
@@ -97,11 +103,11 @@ export function materialDoTerreno(uni) {
         else if (c == 3) { k = vec3(0.82, 0.72, 0.52) * (0.70 + 0.55 * tom) * (0.95 + 0.1 * m2); forca = 0.6; }
         else if (c == 4) { k = mix(vec3(0.36, 0.27, 0.17), vec3(0.27, 0.22, 0.155), smoothstep(0.35, 0.8, u)) * (0.72 + 0.66 * tom); molha += parte * smoothstep(0.36, 0.18, alto); forca = 0.8; }
         else if (c == 5) { k = pedra * (0.58 + 0.80 * tom); forca = 1.1; }
-        else { k = tom < 0.26 ? vec3(0.16, 0.14, 0.075) * (0.7 + 2.0 * tom) : mix(mix(vec3(0.27, 0.185, 0.095), vec3(0.41, 0.29, 0.125), smoothstep(0.3, 0.6, tom)), mix(vec3(0.53, 0.43, 0.19), vec3(0.27, 0.32, 0.11), smoothstep(0.75, 0.95, tom)), smoothstep(0.55, 0.78, tom)); k *= 0.62 + 0.55 * alto; }
+        else { k = tom < 0.26 ? vec3(0.24, 0.23, 0.11) * (0.7 + 1.8 * tom) : mix(mix(vec3(0.36, 0.27, 0.13), vec3(0.50, 0.38, 0.17), smoothstep(0.3, 0.6, tom)), mix(vec3(0.53, 0.43, 0.19), vec3(0.27, 0.32, 0.11), smoothstep(0.75, 0.95, tom)), smoothstep(0.55, 0.78, tom)); k *= 0.62 + 0.55 * alto; }
         cor += k * parte; relevo += (t.rg * 2.0 - 1.0) * parte * forca;
       }
       // Under the trees the ground is in their shade.
-      cor *= mix(1.0, 0.76, sombra * seco) * mix(1.0, 0.64, sombra * l * uMata);
+      cor *= mix(1.0, 0.86, sombra * seco) * mix(1.0, 0.80, sombra * l * uMata) * mix(1.0, 1.14, sombra * clareira);
 
       // Snow on the tops.
       float neve = smoothstep(38.0, 43.5, y + (ru(vec3(p * 0.035, 8.0)) - 0.5) * 9.0 + (m3 - 0.5) * 4.0 - smoothstep(0.06, 0.40, talude) * mix(17.0, 13.0, serrano) - (quebra - 1.5) * 3.2 * serrano);
@@ -129,7 +135,7 @@ export function materialDoTerreno(uni) {
       }
 
       // Roads: earth packed by wheels, grass left between the tracks; stone where a village begins.
-      float lado = via + (m3 - 0.5) * 0.45 + (0.5 - t1.a) * 0.22, estrada = smoothstep(0.22, -0.16, lado);
+      float lado = via + (m3 - 0.5) * 0.7 + (m4 - 0.5) * 0.35, estrada = smoothstep(0.55, -0.35, lado);
       if (estrada > 0.0 || via < 0.4) {
         float pedras = smoothstep(0.25, 0.75, vLavra.z + (m3 - 0.5) * 0.5) * uVias;
         vec4 chao = materia(2, p, dpx, dpy, lugar); vec3 barro = mix(vec3(0.63, 0.515, 0.355), vec3(0.52, 0.415, 0.28), m2) * (0.70 + 0.62 * chao.b);
