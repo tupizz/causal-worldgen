@@ -21,6 +21,23 @@ Only the grey towers keep a sun of their own.
 
 Call `amaciar(sun)` after changing the shadow camera or the size of the map, and pass a plain background colour through `revelada()`, because Three.js does not grade backgrounds.
 
+### The hour of the day
+
+Only the endless world changes with the hour; every other page stays at eleven in the morning.
+A day lasts twelve minutes of the world's clock, and the hours from first to last light pass slower than those of the dark.
+The page always opens by day: a clock left in the dark goes on to the next morning, and never back.
+Add `?hora=18.5` to the address to hold the light at one hour, so that a picture can be taken twice.
+
+- **Colours** are uniforms (`LUZES` in `cena/dia.js`) that every shader shares, so a new hour needs no new shader.
+- **The sun** moves in steps of about half a degree, and the shadow map is painted again only on a step.
+  The moon stands where the sun was at eleven.
+  One takes the place of the other while neither throws a shadow.
+- **Pictures** of plants are taken again a few per frame, and those of far houses three at a time, so they follow the light without stopping the page.
+- **Lamps** go out house by house (`mundo/lampadas.js`).
+  The panes carry the hours of their lamp, and so do the light on the ground and the glow seen from afar (`mundo/lumes.js`).
+- **Banks** of earth show no more relief under a low sun than at eleven.
+  Without that limit, a bank a hand high near a house became a long dark stain on the grass.
+
 ## Ground
 
 The land is one shared grid per square, coloured from what the engine knows about each point: climate, rock, road, field, shore.
@@ -56,7 +73,8 @@ stateDiagram-v2
 ```
 
 Near the village the camera only turns around a building, at one height, so the inside of its walls and most of what is under its roof never show.
-Once the view is complete, a worker looks at each building from 16 sides and from the sun (`mundo/avista.js`) and sends back a shorter list of triangles.
+Once the view is complete, a worker looks at each building from 16 sides and from ten places of the sun (`mundo/avista.js`) and sends back a shorter list of triangles.
+The shadows have one list for each stretch between two of those places, and a face needed in two stretches that follow each other is stored once.
 
 ## Plants
 
