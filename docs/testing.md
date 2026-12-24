@@ -46,10 +46,11 @@ npm run test:browser
 | `node ferramentas/testar-vila.mjs` | Uses the village page. |
 | `node ferramentas/testar-pagina.mjs` | Uses the tower page. |
 | `node ferramentas/testar-sombra.mjs` | Reads the edges of shadows on the picture, at 1, 2 and 3 points per pixel: ropes without gaps, no grain under trees, no flicker when the view moves. The world is read at dawn, at eleven and in the late afternoon. |
+| `node ferramentas/testar-materia.mjs` | Checks that contact shade darkens without touching the light of the sun. Give it an older page and it also compares how much each one sparkles as the view slides. |
 | `node ferramentas/testar-gente.mjs` | Measures the residents where the page puts them: variety, faces, feet, hands, tools. |
 | `node ferramentas/testar-lingua.mjs` | Uses the website in English and looks for Portuguese on screen, then checks that Portuguese is there where it should be. Run `npm run build` and `npm run build:site` first. |
 
-Scenarios that have a list of ways to fail are written from it: [people](../ferramentas/FALHAS-GENTE.md), [building sites](../ferramentas/FALHAS-OBRA.md) and [touch](../ferramentas/FALHAS-TOQUE.md).
+Scenarios that have a list of ways to fail are written from it: [people](../ferramentas/FALHAS-GENTE.md), [building sites](../ferramentas/FALHAS-OBRA.md) and [touch](../ferramentas/FALHAS-TOQUE.md), [matter and air](../ferramentas/FALHAS-MATERIA.md).
 
 Frame-rate checks are sensitive to whatever else the machine is doing.
 Run at most two groups of browser tests at a time.
@@ -67,6 +68,8 @@ node ferramentas/fotos-vila.mjs      # photos of the finished villages
 node ferramentas/video-jogo.mjs 3    # records a game
 npm run video                        # records the six towers
 node ferramentas/fotos-docs.mjs      # the pictures in docs/media
+node ferramentas/fotos-materia.mjs page.html folder   # one build of the world: near, village and far, at four hours
+node ferramentas/fotos-paginas.mjs pages folder       # the village, the game and the plants of one build
 ```
 
 The package has a script for each tool: `docs:pictures`, `photos:village`, `video:towers`, `video:game`, `measure:world` and `measure:game`, run with `npm run`.

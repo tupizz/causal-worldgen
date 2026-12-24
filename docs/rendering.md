@@ -42,6 +42,33 @@ The residents start at that hour too, and then go on with their day.
 - **Banks** of earth show no more relief under a low sun than at eleven.
   Without that limit, a bank a hand high near a house became a long dark stain on the grass.
 
+## Matter
+
+The same few functions roughen, stain and shade everything that is built or walked on.
+How each can go wrong is listed in [`ferramentas/FALHAS-MATERIA.md`](../ferramentas/FALHAS-MATERIA.md), and `ferramentas/testar-materia.mjs` counts the ones a picture can tell.
+
+- **Noise** lives in `cena/ruido.js`, for JavaScript and for the shaders.
+  Wear, damp and moss read the same three sizes of noise (`escalas`), so they gather in the same places on a wall and the table is read once for all three.
+  A detail smaller than a point of the screen fades out (`nit`), so it never flickers.
+- **Normal maps** are drawn when the page opens (`cena/pele.js`): broken stone, chiselled stone, plaster, fired clay, wood, thatch and cloth.
+  The slant of the surface is worked out from the drawing, in metres, so the relief is the same at any zoom and follows the sun at every hour.
+  The graphics card blurs the map with distance, so the relief lies down flat before it can sparkle.
+  Trunks of near plants and the ground of the village use the same maps; the ground of the endless world has its own, in `cena/solo.js`.
+- **Contact shade** darkens the light of the sky where things meet, and never the light of the sun.
+  Houses and work sites carry a small map of the ground around their feet, worked out in the worker that builds them (`mundo/rente.js`).
+  The page gathers those maps into one picture of the view, and stamps the feet of plants, barrels and people on it (`cena/contato.js`).
+  Walls darken towards the ground by a formula, and what lies between stones, under eaves and inside bushes comes from the models themselves.
+- **Light that goes in** is in `cena/luz-que-entra.js`.
+  Skin gets a narrow red band where light turns into shade, and ears and hands let some of the sun through.
+  Hung cloth shows the sun from its dark side, and grass, leaves and petals glow when they stand between the sun and the eye.
+  All of it is the sun's light, already dimmed by any shadow and multiplied by the colour of the thing, so every skin keeps its tone and nothing glows at night.
+  No candle or lamp shade is modelled: a lantern is only a glow, so there is no wax to light.
+
+Contact shade is a map of the ground and not a pass over the screen because the map cost less.
+On the graphics card, repainting it took 0.015 ms on the desktop view and 0.011 ms on the phone view, and only when something moved.
+A screen pass at half size needs the depth of buildings, plants and people drawn again and then eight readings per point: 0.197 ms and 0.228 ms in every frame, besides a second trip through all the draw calls.
+The map also knows what is hidden behind a house, so it leaves no halo around it.
+
 ## Ground
 
 The land is one shared grid per square, coloured from what the engine knows about each point: climate, rock, road, field, shore.

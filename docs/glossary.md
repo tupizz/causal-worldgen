@@ -25,6 +25,11 @@ These are the names you will meet.
 | `jogo/` | game |
 | `cena/` | scene |
 | `ferramentas/` | tools |
+| `cena/ruido.js` | noise |
+| `cena/pele.js` | skin, the relief of a material |
+| `cena/contato.js` | contact |
+| `cena/luz-que-entra.js` | light that goes in |
+| `mundo/rente.js` | close to, the shade at the foot of a house |
 
 ## Engine
 
@@ -69,6 +74,18 @@ These are the names you will meet.
 | `andaime` | scaffold |
 | `oficio` | trade |
 | `peça`, `peças` | piece, pieces |
+
+## Light and matter
+
+| Name | Meaning |
+| --- | --- |
+| `escalas`, `manchas` | scales, patches of noise |
+| `nit`, `fino` | how sharp a detail still is, fine noise |
+| `relevar` | give relief |
+| `talhada`, `reboco`, `barro`, `palha`, `pano` | chiselled, plaster, clay, thatch, cloth |
+| `rodapé` | foot of a wall |
+| `contraluz` | light from behind |
+| `carne` | flesh, how much light goes into skin |
 
 ## Verbs that start many names
 
