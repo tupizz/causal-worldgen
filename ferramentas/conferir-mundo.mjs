@@ -207,7 +207,7 @@ function conferirVida(m, v, exigir, conta, pontes) {
 const ABRE = segundoDe(11)
 const MOTIVOS = { forno: ['padeiro'], taberna: ['taberneiro'], pesca: ['pescador'], ronda: null } // who may give each reason; anybody may take the round
 function conferirNoite(r, lotes, futuros, exigir, quem) {
-  const PASSO = 3, ate = (Math.ceil(r.fim / DIA) + 1) * DIA, casas = new Map([...lotes, ...futuros].map((t) => [t.id, t])), v = r.v
+  const PASSO = 1.5, ate = (Math.ceil(r.fim / DIA) + 1) * DIA, casas = new Map([...lotes, ...futuros].map((t) => [t.id, t])), v = r.v
   const lista = r.gente.map((p) => ({ p, dorme: 0, saiu: null, voltou: null, dia: new Set(), noite: [], escuro: '', porta: '', antes: undefined }))
   let pior = 0, quando = '', demais = 0, vazia = 0, madrugadas = 0
   for (let t = ABRE; t < ate; t += PASSO) {
@@ -239,11 +239,11 @@ function conferirNoite(r, lotes, futuros, exigir, quem) {
     exigir(!sem, 'quem está fora à noite tem um motivo da noite', `${quem(q.p)}: ${sem?.[0].toFixed(1)}h ${sem?.[1].f}`)
     exigir(!q.escuro, 'quem anda no escuro leva uma luz', `${quem(q.p)}: ${q.escuro}`)
     exigir(!q.porta, 'quem estava em casa sai pela porta de casa', `${quem(q.p)}: ${q.porta}`)
-    exigir(q.dorme >= 75, 'todo mundo dorme', `${quem(q.p)}: ${q.dorme} s de ${DIA}`)
+    exigir(q.dorme >= DIA / 9.6, 'todo mundo dorme', `${quem(q.p)}: ${q.dorme} s de ${DIA}`)
   }
   // Out in the morning and home in the evening, but not all at the same moment.
-  const ativos = lista.filter((q) => q.saiu !== null)
-  for (const [nome, k] of [['saem', 'saiu'], ['voltam', 'voltou']]) { const l = ativos.map((q) => q[k]).sort((a, b) => a - b), juntos = Math.max(0, ...l.map((a) => l.filter((b) => b >= a && b < a + 8).length)); if (l.length >= 6) exigir(juntos <= l.length * 0.45, `de manhã saem e de tarde voltam aos poucos`, `${v.nome}: ${juntos} de ${l.length} ${nome} nos mesmos 8 s`) }
+  const ativos = lista.filter((q) => q.saiu !== null), QUARTO = segundoDe(12.25) - segundoDe(12)
+  for (const [nome, k] of [['saem', 'saiu'], ['voltam', 'voltou']]) { const l = ativos.map((q) => q[k]).sort((a, b) => a - b), juntos = Math.max(0, ...l.map((a) => l.filter((b) => b >= a && b < a + QUARTO).length)); if (l.length >= 6) exigir(juntos <= l.length * 0.45, `de manhã saem e de tarde voltam aos poucos`, `${v.nome}: ${juntos} de ${l.length} ${nome} no mesmo quarto de hora`) }
   const cedo = ativos.filter((q) => horaDe(q.saiu) < 11).length
   exigir(cedo >= ativos.length * 0.8, 'de manhã quase todos já saíram', `${v.nome}: ${cedo} de ${ativos.length} antes das 11h`)
 }

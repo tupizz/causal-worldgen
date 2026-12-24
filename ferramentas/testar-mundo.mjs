@@ -3,7 +3,7 @@
 import { RUMO_DO_SOL } from '../cena/sol.js'
 import { mkdirSync } from 'node:fs'
 import { criarEngine } from '../engine/engine.js'
-import { horaDe, segundoDe } from '../engine/hora.js'
+import { DIA, horaDe, segundoDe } from '../engine/hora.js'
 import { abrir, raiz } from './navegador.mjs'
 import { CENAS as VISTAS, abrirMedida, quantil } from './medidor.mjs'
 import { ORCAMENTO, ORCAMENTO_JOGO, TETO_GPU } from './orcamento.mjs'
@@ -188,7 +188,7 @@ const CENAS = {
     await p.evaluate((t) => mundo.relogio.por(t), o.t1 + 5); await espera(1500); await p.screenshot({ path: raiz + 'fotos/obra-pronta.png' })
     await p.evaluate((l) => mundo.perguntar(...l), await naTela(p, o.x, o.y + 1.5, o.z)); await espera(300); const pronto = (await ler()).cartao
     // The same site at midnight: the pieces wait, and the card says why nobody is there.
-    const meiaNoite = Math.floor(o.t0 / 720) * 720 + segundoDe(24)
+    const meiaNoite = Math.floor(o.t0 / DIA) * DIA + segundoDe(24)
     if (meiaNoite < o.t1) {
       await p.keyboard.press('Escape'); await p.evaluate((t) => mundo.relogio.por(t), meiaNoite); await espera(1200); const [q0, c] = [await pecas(), await tocar()]; await espera(6000); const q1 = await pecas()
       conferir('à noite a obra espera, e o cartão diz por quê', 'mesmas peças e uma frase', `${q0.dePe} -> ${q1.dePe}: ${c?.at(-2)}`, q0.dePe === q1.dePe && !!c?.some((t) => t.startsWith('Ninguém trabalha aqui no escuro')))
@@ -198,13 +198,13 @@ const CENAS = {
     await p.keyboard.press('Escape')
     // Nobody inside anybody.
     let colados = 0, olhados = 0
-    for (const h of [7, 8.5, 10, 11.5, 13, 14.5, 16, 17.5]) { await p.evaluate((t) => mundo.relogio.por(t), 720 + segundoDe(h)); await p.evaluate(([x, z]) => mundo.ver(x - 10, z - 10, 30), [o.x, o.z]); await espera(900); const r = await p.evaluate(() => { const g = mundo.gente(); let n = 0; for (let i = 0; i < g.length; i++) for (let j = i + 1; j < g.length; j++) if (Math.abs(g[i].y - g[j].y) < 0.6 && Math.hypot(g[i].x - g[j].x, g[i].z - g[j].z) < 0.25) n++; return [n, g.length] }); colados += r[0]; olhados += r[1] }
+    for (const h of [7, 8.5, 10, 11.5, 13, 14.5, 16, 17.5]) { await p.evaluate((t) => mundo.relogio.por(t), DIA + segundoDe(h)); await p.evaluate(([x, z]) => mundo.ver(x - 10, z - 10, 30), [o.x, o.z]); await espera(900); const r = await p.evaluate(() => { const g = mundo.gente(); let n = 0; for (let i = 0; i < g.length; i++) for (let j = i + 1; j < g.length; j++) if (Math.abs(g[i].y - g[j].y) < 0.6 && Math.hypot(g[i].x - g[j].x, g[i].z - g[j].z) < 0.25) n++; return [n, g.length] }); colados += r[0]; olhados += r[1] }
     conferir('duas pessoas não ocupam o mesmo lugar', 'quase nunca (até 2%)', `${colados} pares colados em ${olhados} pessoas vistas`, olhados > 40 && colados <= olhados * 0.02)
     // Away and back, then a reload: the work goes on from where the clock is.
-    await p.evaluate((t) => mundo.relogio.por(t), 420); await espera(800); const meio = await pecas()
+    await p.evaluate((t) => mundo.relogio.por(t), DIA + segundoDe(13)); await espera(800); const meio = await pecas()
     await p.evaluate(([x, z]) => mundo.ver(x + 700, z + 500, 40), [o.x, o.z]); await espera(2500); await pronta(); await p.evaluate(([x, z]) => mundo.ver(x, z, 12), [o.x, o.z]); await espera(2000)
     const volta = await pecas(), relogio = await p.evaluate(() => mundo.relogio.agora)
-    conferir('sair de perto e voltar não recomeça a obra', `pelo menos ${meio.dePe} peças`, `${volta.dePe} peças, relógio ${relogio.toFixed(0)} s`, volta.dePe >= meio.dePe && relogio > 424)
+    conferir('sair de perto e voltar não recomeça a obra', `pelo menos ${meio.dePe} peças`, `${volta.dePe} peças, relógio ${relogio.toFixed(0)} s`, volta.dePe >= meio.dePe && relogio > DIA + segundoDe(13) + 4)
     await p.reload(); await p.waitForSelector('html[data-pronto]', { timeout: 60000 }); await espiar(); await espera(1500)
     const depoisDeRecarregar = await p.evaluate(() => mundo.relogio.agora)
     conferir('recarregar a página guarda o andamento', `mais de ${relogio.toFixed(0)} s`, `${depoisDeRecarregar.toFixed(0)} s`, depoisDeRecarregar >= relogio - 4)
@@ -215,7 +215,7 @@ const CENAS = {
     conferir('duas vilas perto constroem ao mesmo tempo', 'duas com canteiro', await p.evaluate(() => [...mundo.canteiros.sitios.keys()].join(' ')), duas)
     await p.evaluate(() => { mundo.mundo.semente = 7; mundo.criar(true) }); await espera(800); await pronta()
     const outroMundo = await p.evaluate(() => mundo.relogio.agora)
-    conferir('outro mundo começa a própria obra do começo', 'menos de 260 s', `${outroMundo.toFixed(0)} s`, outroMundo < 260)
+    conferir('outro mundo começa a própria obra do começo', 'a segunda manhã', `${outroMundo.toFixed(0)} s`, outroMundo < DIA + segundoDe(13))
     await fim()
   },
   // The day goes by on its own: it opens by day, turns without a jump, and at night the water is blue and some windows are lit.
@@ -224,7 +224,7 @@ const CENAS = {
     const hora = () => p.evaluate(() => mundo.hora), agora = () => p.evaluate(() => mundo.relogio.agora)
     conferir('a primeira visita abre de dia', 'entre 10h e 12h', (await hora()).toFixed(1), (await hora()) > 10 && (await hora()) < 12)
     const h0 = await hora(); await espera(7000); conferir('o dia passa sozinho', 'a hora andou', `${h0.toFixed(2)} -> ${(await hora()).toFixed(2)}`, (await hora()) > h0)
-    for (const t of [560, 700, 1300]) {
+    for (const t of [DIA + 280, DIA + 350, DIA * 2 + 290]) {
       await p.evaluate((t) => mundo.relogio.por(t), t); await espera(200); const noite = await hora(); await p.reload(); await p.waitForSelector('html[data-pronto]', { timeout: 60000 })
       const h = await hora(), a = await agora(); conferir(`deixada às ${noite.toFixed(1)}h, volta a abrir de dia sem desfazer nada`, 'entre 7h30 e 17h30, relógio não volta', `${h.toFixed(1)}h, ${t} -> ${a.toFixed(0)} s`, h >= 7.5 && h <= 17.5 && a >= t)
     }
@@ -238,7 +238,7 @@ const CENAS = {
       return { hora: mundo.hora, luz: luz / (d.length / 4), acesa, rio }
     }, [b, ...rio]) }
     // Close together while the light turns, further apart when it stands still.
-    const dia = []; for (let t = 1440, h = 0; t < 2160; t += (h > 4 && h < 7) || (h > 17.8 && h < 21.2) ? 3 : 18) { dia.push(await ponto(t)); h = dia.at(-1).hora }
+    const dia = []; for (let t = 4 * DIA, h = 0; t < 5 * DIA; t += (h > 4 && h < 7) || (h > 17.8 && h < 21.2) ? 1.5 : 9) { dia.push(await ponto(t)); h = dia.at(-1).hora }
     const perto = (h) => dia.toSorted((a, b) => Math.abs(a.hora - h) - Math.abs(b.hora - h))[0], saltos = dia.slice(1).map((v, i) => Math.abs(v.luz - dia[i].luz)), maior = Math.max(...saltos), onde = dia[saltos.indexOf(maior) + 1].hora
     conferir('a luz muda sem salto', 'menos de 6% da claridade do dia de uma foto a outra', `${((100 * maior) / perto(11).luz).toFixed(1)}%, às ${onde.toFixed(1)}h`, maior < perto(11).luz * 0.06)
     conferir('a noite é mais escura que o dia', 'entre 25% e 70% da claridade', `${((100 * perto(23).luz) / perto(11).luz).toFixed(0)}%`, perto(23).luz > perto(11).luz * 0.25 && perto(23).luz < perto(11).luz * 0.7)
@@ -246,7 +246,7 @@ const CENAS = {
     const [cedo, tarde, fundo] = [20.4, 22.8, 2].map((h) => perto(h).acesa)
     conferir('as janelas acendem e vão apagando', 'muitas às 20h, menos às 23h, quase nenhuma às 2h', [cedo, tarde, fundo].join(' > '), cedo > 150 && tarde < cedo * 0.8 && fundo < cedo * 0.3)
     // The people of the same village, counted by the page: nearly all out by day, few in the dark, each with a lantern and a sentence of the night.
-    const na = async (dia, h) => { await p.evaluate((t) => mundo.relogio.por(t), dia * 720 + segundoDe(h)); await espera(350); return p.evaluate(() => mundo.gente().map((g) => ({ nome: g.nome, faz: g.faz, x: g.x, y: g.y, z: g.z }))) }
+    const na = async (dia, h) => { await p.evaluate((t) => mundo.relogio.por(t), dia * DIA + segundoDe(h)); await espera(350); return p.evaluate(() => mundo.gente().map((g) => ({ nome: g.nome, faz: g.faz, x: g.x, y: g.y, z: g.z }))) }
     await p.evaluate(() => mundo.ver(-307, -168, 44)); await parada(); await pronta()
     const conta = {}; for (const h of [5.6, 6.2, 6.8, 7.4, 8, 12, 14, 17, 18, 19, 20, 22, 23, 25, 27]) conta[h] = await na(3, h)
     const n = (h) => conta[h].length, muitos = Math.max(n(12), n(14))
