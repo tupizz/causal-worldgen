@@ -38,6 +38,12 @@ export function criarChao({ terra, povo, mato }, v) {
   const ponto = (c) => [x0 + (c % n) * PASSO, z0 + Math.floor(c / n) * PASSO]
   // Over a river or a lake, with no bridge underfoot.
   const molhado = (x, z) => (solo(x, z), Math.min(P.rio, P.lago) < 0 && !pontes.some((q) => distancia(q, x, z) < 0))
+  // The spot itself, or the nearest open ground when it lies in the water: the door of a mill can hang over its river.
+  function emSeco([x, z]) {
+    if (!molhado(x, z)) return [x, z]
+    for (let r = 0.3; r < 5; r += 0.3) for (let k = 0; k < 24; k++) { const q = [x + Math.cos((k * Math.PI) / 12) * r, z + Math.sin((k * Math.PI) / 12) * r]; if (pesar(...q)) return q }
+    return [x, z]
+  }
   // The nearest open cell.
   const perto = ([x, z]) => { const a = Math.round((x - x0) / PASSO), b = Math.round((z - z0) / PASSO); let m = -1, e = 1e9; for (let r = 1; r <= 7 && m < 0; r += 2) for (let j = b - r; j <= b + r; j++) for (let i = a - r; i <= a + r; i++) { if (i < 0 || j < 0 || i >= n || j >= n || !custo(i + j * n)) continue; const d = (x0 + i * PASSO - x) ** 2 + (z0 + j * PASSO - z) ** 2; if (d < e) { e = d; m = i + j * n } } return m }
   // Cheapest way between two cells, looking towards the goal first.
@@ -106,7 +112,7 @@ export function criarChao({ terra, povo, mato }, v) {
     rente = false
     return q
   }
-  return { n, x0, z0, custo, pesar, altura, caminho, contornar, molhado, perto, ponto, plano, troncos, pontes, reta,
+  return { n, x0, z0, custo, pesar, altura, caminho, contornar, molhado, emSeco, perto, ponto, plano, troncos, pontes, reta,
     // One bit per cell, for the page to keep people from pushing each other into a wall.
     mapa: () => ({ n, x0, z0, passo: PASSO, livre: Uint8Array.from({ length: n * n }, (_, c) => (contas[c] > 0 ? 1 : contas[c] === 0 ? 0 : 2)) }) }
 }
