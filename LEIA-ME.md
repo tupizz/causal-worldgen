@@ -33,9 +33,19 @@ mundo.vilas(x, z, 300).map(mundo.planta)   // vilas por perto e seus lotes
 - `regras.js`: o que uma vila pode ter, onde cada coisa gosta de ficar e por quê. Para ensinar algo novo ao motor, acrescente uma entrada ali.
 - `mundo/`: a página. O cálculo pesado roda em ajudantes separados (`oficina.js`), para a tela não travar.
 - Vista de longe: `mundo/retratos.js` fotografa cada construção pronta no ângulo da câmera e mostra a foto no lugar do modelo, com a distância de cada ponto guardada, para as árvores passarem na frente e atrás.
-  `mundo/ar.js` põe a sombra das nuvens e a névoa do fundo, que crescem conforme a câmera sobe.
+  `mundo/ar.js` diz onde há nuvem, põe a sombra delas no chão e a névoa do fundo, que crescem conforme a câmera sobe.
+- Nuvens: `mundo/nuvens.js` desenha o volume numa imagem pequena antes do mundo e a deita por cima como o último objeto da cena.
+  Trocar de alvo depois da imagem principal custa várias vezes mais na placa, então não mude essa ordem.
+  Perto do meio da vista elas encolhem em flocos, para a vila continuar à vista.
+- Chão: `cena/solo.js` calcula sete materiais (capim, trevo, terra, areia, lama, pedra, folhas) e `mundo/terreno.js` escolhe e mistura os três mais fortes de cada ponto.
+- Água: `mundo/aguas.js` dá cor pela profundidade, correnteza, brilho do sol e espuma onde há causa (pilar, roda, cais, pedra, praia).
+  `mundo/reflexo.js` fotografa casas e árvores de cabeça para baixo, só de perto e quando a vista muda.
+- Desempenho: `node ferramentas/medir-mundo.mjs antes.html mundo.html` compara duas versões cena por cena, em rodadas alternadas, com a placa e o processador 4x mais lento (`--rodadas`, `--cenas longe`, `--partes`).
+  Compare sempre assim, porque o tempo solto varia muito com a máquina cheia.
+  `ferramentas/orcamento.mjs` diz quanto cada parte do mundo pode custar.
 - `node ferramentas/conferir-mundo.mjs 12 500` confere 12 mundos a partir do número 500: rios, pontes, estradas, casas, moradores e os números das explicações.
-- `node ferramentas/testar-mundo.mjs` usa a página como uma pessoa usaria, também em tamanho de celular. Com `longe` confere só a vista de longe e com `fluidez` mede os quadros por segundo.
+- `node ferramentas/testar-mundo.mjs` usa a página como uma pessoa usaria, também em tamanho de celular.
+  Com `longe` confere só a vista de longe, com `chao`, `agua`, `nuvens` e `desempenho` só cada uma dessas partes, com `construtor` a sombra das nuvens no jogo, e com `fluidez` mede os quadros por segundo.
 
 ### Moradores e obras
 
@@ -56,7 +66,7 @@ mundo.vilas(x, z, 300).map(mundo.planta)   // vilas por perto e seus lotes
 `vila.html` abre com dois cliques e monta uma vila completa: igreja, dois moinhos, ponte, praça, casas, hortas e uma torre em ruínas.
 O botão Cinza tira a cor e Colorir devolve.
 O gerador está em `gerador/vila.js` (planta da vila e relevo), `gerador/obras.js` (construções), `gerador/oficios.js` (o trabalho de cada casa), `gerador/flora.js` (29 espécies de planta) e `gerador/materiais.js` (cores).
-O desenho está em `cena/mundo.js`, que junta `chao.js` (terra, grama e pedrinhas), `materia.js` (pedra, telha, madeira, palha, vidro), `plantas-vivas.js`, `agua.js` e `fumaca.js`.
+O desenho está em `cena/mundo.js`, que junta `chao.js` (terra, grama e pedrinhas), `materia.js` (pedra, telha, madeira, palha, vidro), `plantas-vivas.js`, `agua.js` e `fumaca.js`, e `nuvem.js` para quem pedir a sombra das nuvens.
 Nada disso usa imagem pronta: toda textura é calculada.
 
 `bancada.html` mostra cada planta de perto.
@@ -73,6 +83,8 @@ Nada disso usa imagem pronta: toda textura é calculada.
 
 `construtor.html` abre com dois cliques.
 Você anda pelo mapa, as obras sobem quando você chega perto, os vizinhos ajudam por 20 segundos e os contratados ficam para sempre.
+Sombras de nuvens passam pela vila.
+A câmera do jogo fica abaixo delas, então as nuvens em si não aparecem.
 
 ### No celular
 
