@@ -1,5 +1,5 @@
 // The body and what it wears, built around the person's own joints: one continuous surface from neck to ankle, clothes in layers over it.
-import { sombrear, misturar } from './forma.js'
+import { sombrear, misturar, FINA } from './forma.js'
 
 const PI = Math.PI, lerp = (a, b, t) => a + (b - a) * t, suave = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
 const LINHO = 0xe9e0cb, FERRO = 0x6a7076
@@ -49,7 +49,7 @@ export function corpo(F, r, m, nivel) {
     // --- hand: palm, curled fingers and a thumb around the grip ---
     const gx = wx - d * 0.008, gy = wy - 0.045, mao = 'mao' + s, dedos = 'dedos' + s
     F.anel([{ p: [wx, wy + 0.004, 0], rx: 0.02, rz: 0.025 }, { p: [wx + d * 0.006, wy - 0.022, 0], rx: 0.019, rz: 0.034 }, { p: [wx + d * 0.012, wy - 0.044, 0], rx: 0.0135, rz: 0.032 }], [10, 7, 4][nivel], { cor: luva, peso: mao, pontaB: true })
-    const arco = (z, raio, grossa, larga, de, ate, n) => F.anel(Array.from({ length: n }, (_, i) => { const g = lerp(de, ate, i / (n - 1)), cg = Math.cos(g) * d, sg = Math.sin(g); return { p: [gx + cg * raio, gy + sg * raio, z], rx: larga, rz: grossa * (i === n - 1 ? 0.75 : 1), u: [0, 0, 1], v: [cg, sg, 0] } }), [6, 5, 4][nivel], { cor: luva, peso: dedos, pontaA: true, pontaB: true })
+    const arco = (z, raio, grossa, larga, de, ate, n) => F.anel(Array.from({ length: n }, (_, i) => { const g = lerp(de, ate, i / (n - 1)), cg = Math.cos(g) * d, sg = Math.sin(g); return { p: [gx + cg * raio, gy + sg * raio, z], rx: larga, rz: grossa * (i === n - 1 ? 0.75 : 1), u: [0, 0, 1], v: [cg, sg, 0] } }), [6, 5, 4][nivel], { cor: r.luvas ? luva : pele | FINA, peso: dedos, pontaA: true, pontaB: true })
     if (nivel === 0) for (const [z, c] of [[-0.0225, 0.82], [-0.0075, 1], [0.0075, 1.04], [0.0222, 0.96]]) arco(z, 0.0225, 0.009, 0.0078, 0.25, -0.6 - 3.0 * c, 6)
     else if (nivel === 1) arco(0, 0.022, 0.0094, 0.031, 0.25, -3.4, 4)
     else F.bola([gx, gy - 0.008, 0], 0.03, 0.032, 0.032, luva, mao, 5, 3)

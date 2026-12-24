@@ -6,6 +6,7 @@ import { MATERIAS } from '../cena/solo.js'
 import { N, DIST } from './oficina.js'
 import { AR } from './ar.js'
 import { CONTATO } from '../cena/contato.js'
+import { CONTRALUZ } from '../cena/luz-que-entra.js'
 import { dividir } from './soltar.js'
 
 const V1 = N + 1, FAIXA = (DIST[1] - DIST[0]).toFixed(1), BASE = DIST[0].toFixed(1)
@@ -35,7 +36,7 @@ export function materialDoTerreno(uni) {
     s.vertexShader = 'attribute float altura; attribute vec4 nor, dist, clima, lavra, lume; varying vec3 vLume; varying vec3 vMundo, vNor; varying float vCava; varying vec4 vDist, vClima, vLavra;\n' + s.vertexShader
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0, 1.0, 0.0);')
       .replace('#include <begin_vertex>', `vec3 transformed = vec3(position.x, altura, position.z); vMundo = (modelMatrix * vec4(transformed, 1.0)).xyz; vNor = nor.xyz; vCava = nor.w; vDist = dist * ${FAIXA} + ${BASE}; vClima = clima; vLavra = lavra; vLume = lume.xyz;`)
-    s.fragmentShader = 'varying vec3 vLume; varying vec3 vMundo, vNor; varying float vCava; varying vec4 vDist, vClima, vLavra;\n' + PASSOS + LUZ_DA_HORA + RUIDO + MIUDO + AR + CONTATO + MATERIAS + COR + s.fragmentShader.replace(/gl_FragColor = [^;]+;/, `
+    s.fragmentShader = 'varying vec3 vLume; varying vec3 vMundo, vNor; varying float vCava; varying vec4 vDist, vClima, vLavra;\n' + PASSOS + LUZ_DA_HORA + RUIDO + MIUDO + AR + CONTATO + CONTRALUZ + MATERIAS + COR + s.fragmentShader.replace(/gl_FragColor = [^;]+;/, `
       vec2 p = vMundo.xz, dpx = dFdx(p), dpy = dFdy(p); float y = vMundo.y, via = vDist.x + (1.0 - uVias) * 12.0, agua = vDist.y, lote = vDist.z + (1.0 - uCampos) * 12.0, campo = vDist.w + (1.0 - uCampos) * 12.0;
       float umido = vClima.x, serra = vClima.y, geo = vClima.z * 2.0 - 1.0, mata = vClima.w;
       // Three sizes of chance, for edges and slow changes; none of them draws a patch by itself.
@@ -94,11 +95,11 @@ export function materialDoTerreno(uni) {
         pedra *= mix(1.0, (0.80 + 0.34 * mix(faixa, ru(vec3(floor(leitoY + 1.0) * 7.3, 1.0, 4.0)), smoothstep(0.55, 1.0, fract(leitoY)))) * (1.0 - 0.16 * junta * nit(1.6)), talho); pedra *= mix(1.10, 0.82, smoothstep(0.08, 0.42, ladeira));
         pedra = mix(pedra, rocha * (0.78 + 0.13 * quebra) * (0.90 + 0.2 * m2), serrano * 0.7);
       }
-      vec3 cor = vec3(0.0); vec2 relevo = vec2(0.0); float molha = 0.0;
+      vec3 cor = vec3(0.0); vec2 relevo = vec2(0.0); float molha = 0.0, relva = 0.0;
       for (int q = 0; q < 3; q++) {
         float parte = fatia[q]; if (parte <= 0.0) continue;
         int c = q == 0 ? c1 : q == 1 ? c2 : c3; vec4 t = q == 0 ? t1 : q == 1 ? t2 : t3; float tom = t.b, alto = t.a; vec3 k; float forca = 1.0;
-        if (c == 0) { k = capim * (0.42 + 1.18 * tom); k = mix(k, k * vec3(1.14, 1.08, 0.78), smoothstep(0.55, 0.9, tom)); forca = 0.8; }
+        if (c == 0) { k = capim * (0.42 + 1.18 * tom); k = mix(k, k * vec3(1.14, 1.08, 0.78), smoothstep(0.55, 0.9, tom)); forca = 0.8; relva += parte * tom; }
         else if (c == 1) { k = mix(capim, vec3(0.22, 0.40, 0.13), 0.6) * (0.55 + 0.92 * tom); forca = 0.7; }
         else if (c == 2) { vec3 barro = mix(vec3(0.52, 0.39, 0.24), vec3(0.37, 0.27, 0.17), smoothstep(0.3, 0.75, u)); k = mix(barro * (0.50 + 1.05 * tom), rocha * (0.7 + 0.5 * tom), smoothstep(0.70, 0.80, tom)); }
         else if (c == 3) { k = vec3(0.82, 0.72, 0.52) * (0.70 + 0.55 * tom) * (0.95 + 0.1 * m2); forca = 0.6; }
@@ -160,7 +161,9 @@ export function materialDoTerreno(uni) {
       // What stands close takes light of the sky away, never of the sun: from near its own map says how much, from afar the plot of the house does.
       float ab = min(1.0, mix(mix(0.62, 1.0, smoothstep(-0.15, 0.85, lote)), 1.0, uAreaContato.w)) * contato(p) * junto;
       vec3 base = cor;
-      cor *= uLuz * (uNaSombra * ab + (1.0 - uNaSombra) * sol * bate);
+      // Grass between the eye and a low sun glows at its tips.
+      relva *= (1.0 - neve) * (1.0 - dentro) * clamp(1.0 - estrada, 0.0, 1.0) * contraluz(uSol) * 0.55;
+      cor *= uLuz * (uNaSombra * ab + (1.0 - uNaSombra) * sol * (bate + relva * vec3(1.0, 1.05, 0.15)));
       // What the windows and the open doors throw on the ground around a house.
       cor += base * vec3(1.0, 0.56, 0.22) * aceso(vLume.yz) * 0.5 * vLume.x * (0.55 + 0.9 * m2);
       // Water standing in the hollows of the mud gives back a little of the sky.

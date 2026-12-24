@@ -6,6 +6,7 @@ import { texturaDoChao, LADRILHO, CLIVE } from './texturas.js'
 import { FUNDO, SOL } from './luz.js'
 import { NA_SOMBRA } from './dia.js'
 import { CONTATO } from './contato.js'
+import { CONTRALUZ } from './luz-que-entra.js'
 
 const N = 384, LADO = 46
 // What grows or lies at a point. `terra` holds worn earth, awake grass, wet soil and fallen leaves, painted by the plan of the village.
@@ -86,7 +87,7 @@ export function criarChao(uni, { leve = false } = {}) {
   matRelva.customProgramCacheKey = () => 'relva'
   matRelva.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uni, proprios)
-    s.vertexShader = 'attribute vec4 onde, jeito; varying vec3 vCorRelva;\n' + RUIDO + COR_DO_CHAO + s.vertexShader
+    s.vertexShader = 'attribute vec4 onde, jeito; uniform vec3 uSol; varying vec3 vCorRelva; varying float vAtraves;\n' + CONTRALUZ + RUIDO + COR_DO_CHAO + s.vertexShader
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0, 1.0, 0.0);')
       .replace('#include <begin_vertex>', `
         vec2 q = onde.xz; vec4 t = textureLod(uTerra, q / ${LADO.toFixed(1)} + 0.5, 0.0); float a = ru(vec3(q * 0.7, 1.0)), b = ru(vec3(q * 2.6, 5.0));
@@ -97,8 +98,8 @@ export function criarChao(uni, { leve = false } = {}) {
         float vento = (sin(uTempo * 1.7 + q.x * 0.9 + q.y * 0.6) + 0.5 * sin(uTempo * 3.3 + jeito.y * 6.28)) * 0.16 * position.y * position.y * h;
         vec3 transformed = onde.xyz + vec3(l.x * c + l.z * g + vento, l.y, -l.x * g + l.z * c + vento * 0.5);
         vCorRelva = relva(q, a, b) * mix(0.55, 1.5, position.y) * (0.86 + 0.28 * jeito.y); vCorRelva = mix(vCorRelva, vec3(0.80, 0.72, 0.42), step(0.93, jeito.y) * position.y * 0.7);
-        vCorRelva = mix(vCorRelva, uFundo * (0.72 + 0.2 * position.y), uCinza * 0.7);`)
-    s.fragmentShader = 'varying vec3 vCorRelva;\n' + s.fragmentShader.replace(/gl_FragColor = [^;]+;/, `gl_FragColor = vec4(vCorRelva * mix(${NA_SOMBRA}, vec3(1.0), getShadowMask()), 1.0);`)
+        vCorRelva = mix(vCorRelva, uFundo * (0.72 + 0.2 * position.y), uCinza * 0.7); vAtraves = position.y * contraluz(uSol) * 0.6; // the sun comes through the tip of a blade that stands before it`)
+    s.fragmentShader = 'varying vec3 vCorRelva; varying float vAtraves;\n' + s.fragmentShader.replace(/gl_FragColor = [^;]+;/, `gl_FragColor = vec4(vCorRelva * mix(${NA_SOMBRA}, vec3(1.0) + vAtraves * vec3(0.9, 1.0, 0.2), getShadowMask()), 1.0);`)
   }
   const relva = new THREE.Mesh(new THREE.InstancedBufferGeometry(), matRelva)
   relva.receiveShadow = true

@@ -6,6 +6,7 @@ import { PELES } from '../cena/pele.js'
 import { EM_VOLTA, LUZES, agora } from '../cena/dia.js'
 import { trechoDoSol } from '../cena/sol.js'
 import { ESC, ESC_FIO, PASSO, JANELA, volta, onde } from './montar.js'
+import { lambertCom, PANO, PANO_AO_SOL } from '../cena/luz-que-entra.js'
 import { AR } from './ar.js'
 
 // Pieces fall into place in the order somebody would lay them.
@@ -22,8 +23,9 @@ const CEDER = /* glsl */ `
 // While nothing throws a shadow, at dusk and dawn, the light comes from the whole glowing side of the sky. Kept as sharp as sunlight it
 // would pick out the ends of single stones on a wall it only grazes, next to others almost black: the shadow that hides them is gone.
 // So it fades over the turn of a face. What looks straight at the sun, or well away from it, keeps the light it had.
-const ROCAR = THREE.ShaderChunk.lights_lambert_pars_fragment.replace('float dotNL = saturate( dot( geometryNormal, directLight.direction ) );', `
-  float dNL = dot( geometryNormal, directLight.direction ), meio = 0.8 * (1.0 - uFirme), dotNL = abs(dNL) < meio ? (dNL + meio) * (dNL + meio) / (4.0 * meio) : saturate(dNL);`)
+const ROCAR = lambertCom(`
+  float dNL = dot( geometryNormal, directLight.direction ), meio = 0.8 * (1.0 - uFirme); vec3 dotNL = vec3(abs(dNL) < meio ? (dNL + meio) * (dNL + meio) / (4.0 * meio) : saturate(dNL));
+  if (abs(vMat - 7.0) < 0.5) dotNL += ${PANO};`)
 export function materiaisDePredio(uni) {
   const cede = new THREE.DataTexture(new Uint8Array(LUGARES * 512), LUGARES, 512, THREE.RedFormat, THREE.UnsignedByteType), vagas = Array.from({ length: 512 }, (_, i) => 511 - i)
   cede.needsUpdate = true
@@ -36,7 +38,7 @@ export function materiaisDePredio(uni) {
     solido.customProgramCacheKey = () => `mundo-predio-${esboco}`
     solido.onBeforeCompile = (s) => {
       base(false)(s)
-      s.vertexShader = 'attribute vec4 cor, dentro, meia; attribute float aberto; varying float vAberto; varying vec3 vN; varying vec3 vCor, vFio, vRep, vMundo, vQ; varying float vMat, vMusgo; varying vec3 vNoMundo; flat varying vec3 vMeia; flat varying vec2 vSorte;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvNoMundo = (modelMatrix * vec4(transformed, 1.0)).xyz;').replace('#include <color_vertex>', `
+      s.vertexShader = 'uniform vec3 uSol; attribute vec4 cor, dentro, meia; attribute float aberto; varying float vAberto; varying vec3 vN; varying vec3 vCor, vFio, vRep, vMundo, vQ; varying float vMat, vMusgo; varying vec3 vNoMundo; flat varying vec3 vMeia; flat varying vec2 vSorte;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvNoMundo = (modelMatrix * vec4(transformed, 1.0)).xyz;').replace('#include <shadowmap_vertex>', PANO_AO_SOL).replace('#include <color_vertex>', `
         float etiqueta = floor(cor.a * 255.0 + 0.5); vMat = mod(etiqueta, 16.0); vMusgo = floor(etiqueta / 16.0) / 15.0; vAberto = aberto; vN = normal;
         vQ = dentro.xyz; vMeia = meia.xyz * 1.275; vSorte = vec2(dentro.w * 0.5 + 0.5, meia.w); vCor = pow(cor.rgb, vec3(2.2)); vFio = fio.xyz * ${(32767 / ESC_FIO).toFixed(5)}; vRep = position ${esboco ? '' : `/ ${ESC.toFixed(1)}`}; vMundo = ${esboco ? 'vec3(vRep.x, 3.0, vRep.z)' : 'vRep'};${esboco ? '' : ' vRep.xz += fract(modelMatrix[3].xz * vec2(0.0731, 0.0517)) * 40.0; // two houses of one plan do not weather alike'}`)
       s.fragmentShader = 'varying float vAberto; varying vec3 vN, vNoMundo; uniform float uFirme;\n' + RUIDO + MIUDO + AR + EM_VOLTA + PELES + MATERIA + s.fragmentShader

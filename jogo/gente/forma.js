@@ -1,16 +1,19 @@
 // A small modeller: soft shapes made of rings, each corner tied to up to three bones. No Three.js here.
 import { O } from './corpo.js'
 
+// A colour also says, above its three numbers, whether light goes some way into it: skin does, and right through an ear or a finger.
+// Paint mostly made of skin (a blush, a shaded neck) is still skin.
+export const PELE = 1 << 24, FINA = 1 << 25
 const linear = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4), tintas = new Map()
-export const tinta = (hex) => { let t = tintas.get(hex); if (!t) tintas.set(hex, (t = [linear((hex >> 16) / 255), linear(((hex >> 8) & 255) / 255), linear((hex & 255) / 255)])); return t }
-export const misturar = (a, b, k) => [16, 8, 0].reduce((r, s) => r | (Math.round(((a >> s) & 255) * (1 - k) + ((b >> s) & 255) * k) << s), 0)
+export const tinta = (hex) => { let t = tintas.get(hex); if (!t) tintas.set(hex, (t = [linear(((hex >> 16) & 255) / 255), linear(((hex >> 8) & 255) / 255), linear((hex & 255) / 255)])); return t }
+export const misturar = (a, b, k) => [16, 8, 0].reduce((r, s) => r | (Math.round(((a >> s) & 255) * (1 - k) + ((b >> s) & 255) * k) << s), k < 0.6 ? a & (PELE | FINA) : 0)
 export const sombrear = (c, k) => (k < 1 ? misturar(c, 0x140c10, 1 - k) : misturar(c, 0xfff4e0, k - 1))
 
 export function criarForma() {
-  const pos = [], cor = [], osso = [], peso = [], idx = [], partes = {}
+  const pos = [], cor = [], carne = [], osso = [], peso = [], idx = [], partes = {}
   // `p` is a bone name or [a, b, weightOfA] or [a, b, c, wa, wb].
   function v(x, y, z, c, p) {
-    pos.push(x, y, z); const t = tinta(c); cor.push(t[0], t[1], t[2])
+    pos.push(x, y, z); const t = tinta(c); cor.push(t[0], t[1], t[2]); carne.push((c >> 24) & 3)
     if (typeof p === 'string') { osso.push(O[p], 0, 0); peso.push(1, 0, 0) } else if (p.length === 3) { osso.push(O[p[0]], O[p[1]], 0); peso.push(p[2], 1 - p[2], 0) } else { osso.push(O[p[0]], O[p[1]], O[p[2]]); peso.push(p[3], p[4], 1 - p[3] - p[4]) }
     return pos.length / 3 - 1
   }
@@ -68,7 +71,7 @@ export function criarForma() {
       for (const q of [a, b, c]) { nor[q] += x; nor[q + 1] += y; nor[q + 2] += z }
     }
     for (let i = 0; i < n * 3; i += 3) { const l = Math.hypot(nor[i], nor[i + 1], nor[i + 2]) || 1; nor[i] /= l; nor[i + 1] /= l; nor[i + 2] /= l }
-    return { n, partes, pos: Float32Array.from(pos), nor, cor: Float32Array.from(cor), osso: Float32Array.from(osso), peso: Float32Array.from(peso), idx: Uint32Array.from(idx) }
+    return { n, partes, pos: Float32Array.from(pos), nor, cor: Float32Array.from(cor), carne: Uint8Array.from(carne), osso: Float32Array.from(osso), peso: Float32Array.from(peso), idx: Uint32Array.from(idx) }
   }
   // Remembers which corners belong to a named piece of clothing, for the checks.
   const parte = (nome, fazer) => { const de = pos.length / 3; fazer(); for (let i = de; i < pos.length / 3; i++) (partes[nome] ??= []).push(i) }

@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import { pintar } from '../gerador/materiais.js'
 import { criarPlantas, materiaisDePlanta } from './plantas-vivas.js'
 import { ESPECIES } from '../gerador/flora.js'
+import { lambertCom, PANO, PANO_AO_SOL } from './luz-que-entra.js'
 import { RUIDO, MIUDO, OCUPA } from './glsl.js'
 import { PELES, PELE } from './pele.js'
 import { EM_VOLTA, LUZES, LUZ_DA_HORA } from './dia.js'
@@ -143,10 +144,11 @@ function materiais(uni) {
   solido.customProgramCacheKey = () => 'materia'
   solido.onBeforeCompile = (s) => {
     base(s)
-    s.vertexShader = 'attribute vec4 cor; attribute vec3 fio; attribute vec4 dentro, meia; varying vec3 vCor, vFio, vRep, vMundo, vQ; varying float vMat, vMusgo; flat varying vec3 vMeia; flat varying vec2 vSorte;\n' + s.vertexShader.replace('#include <color_vertex>', `
+    s.vertexShader = 'uniform vec3 uSol; attribute vec4 cor; attribute vec3 fio; attribute vec4 dentro, meia; varying vec3 vCor, vFio, vRep, vMundo, vQ; varying float vMat, vMusgo; flat varying vec3 vMeia; flat varying vec2 vSorte;\n' + s.vertexShader.replace('#include <shadowmap_vertex>', PANO_AO_SOL).replace('#include <color_vertex>', `
       float etiqueta = floor(cor.a * 255.0 + 0.5); vMat = mod(etiqueta, 16.0); vMusgo = floor(etiqueta / 16.0) / 15.0;
       vQ = dentro.xyz; vMeia = meia.xyz * 1.275; vSorte = vec2(dentro.w * 0.5 + 0.5, meia.w); vCor = pow(cor.rgb, vec3(2.2)); vFio = fio; vRep = position; vMundo = (modelMatrix * vec4(nascer(position), 1.0)).xyz;`)
     s.fragmentShader = RUIDO + MIUDO + OCUPA + EM_VOLTA + PELES + MATERIA + s.fragmentShader
+      .replace('#include <lights_lambert_pars_fragment>', lambertCom(`float dNL = dot( geometryNormal, directLight.direction ); vec3 dotNL = vec3(saturate(dNL)); if (abs(vMat - 7.0) < 0.5) dotNL += ${PANO};`))
       .replace('#include <color_fragment>', '')
       .replace('#include <normal_fragment_maps>', `
         vec3 nMundo = inverseTransformDirection(normal, viewMatrix); vec3 sobe, sobeR; float brilho, verniz;

@@ -1,5 +1,5 @@
 // Head, face, hair, beard and hats. Everything here sits on the head bone, measured from the middle of the head.
-import { sombrear, misturar } from './forma.js'
+import { sombrear, misturar, FINA } from './forma.js'
 import { CABECA } from './corpo.js'
 
 const PI = Math.PI, suave = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
@@ -121,8 +121,8 @@ export function cabeca(F, r, m, nivel) {
   const pano = r.chapeu === 'lenco' || r.chapeu === 'capuz'
   if (nivel < 2 && !pano) for (const d of [-1, 1]) {
     const q = [d * RX * LARGURA(0) * 0.99, hc - 0.002 * k, -0.01 * k], o = k * r.orelha
-    F.bola([q[0] + d * 0.004 * o, q[1], q[2]], 0.008 * o, 0.025 * o, 0.0155 * o, pele, 'cabeca', nivel ? 6 : 8, 4)
-    if (nivel === 0) F.bola([q[0] + d * 0.0105 * o, q[1] + 0.001, q[2] + 0.003], 0.003 * o, 0.015 * o, 0.0085 * o, sombrear(rosa, 0.85), 'cabeca', 6, 3)
+    F.bola([q[0] + d * 0.004 * o, q[1], q[2]], 0.008 * o, 0.025 * o, 0.0155 * o, pele | FINA, 'cabeca', nivel ? 6 : 8, 4)
+    if (nivel === 0) F.bola([q[0] + d * 0.0105 * o, q[1] + 0.001, q[2] + 0.003], 0.003 * o, 0.015 * o, 0.0085 * o, sombrear(rosa, 0.85) | FINA, 'cabeca', 6, 3)
   }
 
   // --- hair ---

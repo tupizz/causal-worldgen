@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { acinzar } from '../cena/glsl.js'
 import { vestir } from './gente/aparencia.js'
 import { malhaDe } from './gente/malha.js'
+import { LUZ_PELE } from '../cena/luz-que-entra.js'
 import { O, NB, ESCALA, medidas } from './gente/corpo.js'
 import { novoEstado, animar, sondar } from './gente/animar.js'
 
@@ -14,8 +15,9 @@ const MAX = 48
 const CABE = [[6144, 10000], [3072, 5200], [1280, 2000]], TROCA = [0.0165, 0.046]
 
 const OSSOS = `
-  uniform highp sampler2D uOssos; attribute float pessoa; attribute vec3 osso; attribute vec3 peso;
-  mat4 ossoDe(float i) { int x = int(i) * 3, y = int(pessoa); return transpose(mat4(texelFetch(uOssos, ivec2(x, y), 0), texelFetch(uOssos, ivec2(x + 1, y), 0), texelFetch(uOssos, ivec2(x + 2, y), 0), vec4(0.0, 0.0, 0.0, 1.0))); }
+  uniform highp sampler2D uOssos; attribute float pessoa; // whose bones, and above 64 whether this is skin, and thin skin above 128
+  attribute vec3 osso; attribute vec3 peso;
+  mat4 ossoDe(float i) { int x = int(i) * 3, y = int(pessoa) & 63; return transpose(mat4(texelFetch(uOssos, ivec2(x, y), 0), texelFetch(uOssos, ivec2(x + 1, y), 0), texelFetch(uOssos, ivec2(x + 2, y), 0), vec4(0.0, 0.0, 0.0, 1.0))); }
 `
 function ossudo(mat, textura, uni, sombra) {
   const antes = mat.onBeforeCompile, chave = mat.customProgramCacheKey()
@@ -27,6 +29,10 @@ function ossudo(mat, textura, uni, sombra) {
       .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = (doOsso * vec4(transformed, 1.0)).xyz;')
       // People look up their shade a little towards the sun, or every fold shades itself in trembling stripes.
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n' + (sombra ? '#ifdef USE_SHADOWMAP\nworldPosition.xyz += uSolB * 0.13;\n#endif' : ''))
+    if (sombra) {
+      s.vertexShader = 'varying vec2 vCarne;\n' + s.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\nvCarne = vec2(mod(floor(pessoa / 64.0), 2.0), step(128.0, pessoa));')
+      s.fragmentShader = s.fragmentShader.replace('#include <lights_lambert_pars_fragment>', LUZ_PELE)
+    }
   }
   mat.customProgramCacheKey = () => `osso-${sombra ? 1 : 0}-${chave}`
   return mat
@@ -60,7 +66,7 @@ function criarNivel(nivel, uni) {
     for (let k = 0; k < f.n * 3; k++) { attr.normal.array[de * 3 + k] = Math.round(f.nor[k] * 127); attr.color.array[de * 3 + k] = Math.round(f.cor[k] * 65535); attr.osso.array[de * 3 + k] = f.osso[k]; attr.peso.array[de * 3 + k] = Math.round(f.peso[k] * 255) }
     // The three weights must add up to exactly one: a part in 255 short moves a corner by metres far from the origin.
     for (let k = de * 3; k < (de + f.n) * 3; k += 3) { const p = attr.peso.array, resto = 255 - p[k] - p[k + 1] - p[k + 2], m = p[k] >= p[k + 1] && p[k] >= p[k + 2] ? k : p[k + 1] >= p[k + 2] ? k + 1 : k + 2; p[m] += resto }
-    attr.pessoa.array.fill(i, de, de + f.n)
+    for (let k = 0; k < f.n; k++) attr.pessoa.array[de + k] = i | (f.carne[k] << 6)
     lugares[i].faces = f.idx.map((k) => de + k); lugares[i].versao = ++versoes
     for (const [n, a] of Object.entries(attr)) if (n !== 'index') { a.addUpdateRange(i * V * a.itemSize, f.n * a.itemSize); a.needsUpdate = true }
   }
