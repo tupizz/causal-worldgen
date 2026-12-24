@@ -5,8 +5,9 @@ import { paraFora, metros, portaDoCampo } from './povo.js'
 import { criarChao, porta } from './andar.js'
 
 export const DIA = 240 // seconds a whole day takes
-const NOMES = { padeiro: ['Padeiro'], ferreiro: ['Ferreiro'], carpinteiro: ['Carpinteiro'], pescador: ['Pescador'], taberneiro: ['Taberneiro'], oleiro: ['Oleiro'], tecela: ['Tecelã', 1], lavrador: ['Lavrador'], apicultora: ['Apicultora', 1], pedreiro: ['Pedreiro'], lenhador: ['Lenhador'] }
-const nome = (papel, fem, idade) => (idade === 'crianca' ? (fem ? 'Menina' : 'Menino') : idade === 'idoso' ? (fem ? 'Avó' : 'Avô') : NOMES[papel]?.[0] ?? (fem ? 'Moradora' : 'Morador'))
+// Each trade as it is said of a man and of a woman.
+const NOMES = { padeiro: ['Padeiro', 'Padeira'], ferreiro: ['Ferreiro', 'Ferreira'], carpinteiro: ['Carpinteiro', 'Carpinteira'], pescador: ['Pescador', 'Pescadora'], taberneiro: ['Taberneiro', 'Taberneira'], oleiro: ['Oleiro', 'Oleira'], tecela: ['Tecelão', 'Tecelã'], lavrador: ['Lavrador', 'Lavradora'], apicultora: ['Apicultor', 'Apicultora'], pedreiro: ['Pedreiro', 'Pedreira'], lenhador: ['Lenhador', 'Lenhadora'] }
+const nome = (papel, fem, idade) => (idade === 'crianca' ? (fem ? 'Menina' : 'Menino') : idade === 'idoso' ? (fem ? 'Avó' : 'Avô') : NOMES[papel]?.[fem ? 1 : 0] ?? (fem ? 'Moradora' : 'Morador'))
 export const andamento = (p) => 1.2 * p.vel * (p.idade === 'crianca' ? 1.1 : p.idade === 'idoso' ? 0.7 : 1)
 
 // A way as [x, y, z] corners, measured from the middle of the village.
@@ -45,8 +46,10 @@ export function criarGente({ semente, terra, povo, mato }) {
     // --- who lives where ---
     const gente = []
     let semOficio = 0
+    // Men and women in every trade, drawn apart so that nothing else about the village changes.
+    const sg = sorteioEm(semente, 67, v.i, v.j)
     const morar = (t, desde) => {
-      const id = () => Math.floor(s.r() * 1e6), papel = t.oficio ?? ['pedreiro', 'lenhador', 'morador'][Math.min(2, semOficio++)], fem = t.oficio || semOficio < 3 ? !!NOMES[papel]?.[1] : s.chance(0.6)
+      const id = () => Math.floor(s.r() * 1e6), papel = t.oficio ?? ['pedreiro', 'lenhador', 'morador'][Math.min(2, semOficio++)], fem = t.oficio || semOficio < 3 ? sg.chance(0.5) : s.chance(0.6)
       gente.push({ id: id(), papel, fem, idade: 'adulto', casa: t, desde, vel: s.entre(0.9, 1.12) })
       const q = s.r()
       if (q < 0.55) { const idade = q < 0.34 ? 'crianca' : 'idoso', f = s.chance(0.5); gente.push({ id: id(), papel: idade, fem: f, idade, casa: t, desde, vel: s.entre(0.9, 1.1) }) }
