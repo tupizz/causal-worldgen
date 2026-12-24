@@ -57,15 +57,17 @@ export function materiaisDePredio(uni) {
   }
 }
 
-function dirigir(m, giro) {
-  const g = m.geometry, { inicio, sol } = g.userData.faces
-  m.onBeforeRender = (r, c, camera) => {
+// The hooks belong to the class: a function of its own on every mesh slows down the loops of Three.js for all of them.
+class Predio extends THREE.Mesh {
+  constructor(g, mat, faces, giro) { super(g, mat); this.faces = faces; this.giro = giro }
+  onBeforeRender(r, c, camera) {
+    const g = this.geometry
     // Seen from below the water, other faces show: draw them all.
-    if (camera.userData.espelho) return g.setDrawRange(0, Infinity)
-    const e = camera.matrixWorld.elements, az = Math.atan2(e[8], e[10]) - giro, a = Math.floor((az - JANELA) / PASSO), b = Math.floor((az + JANELA) / PASSO), s = volta(a), de = inicio[onde(s)]
+    if (!this.faces || camera.userData.espelho) return g.setDrawRange(0, Infinity)
+    const { inicio } = this.faces, e = camera.matrixWorld.elements, az = Math.atan2(e[8], e[10]) - this.giro, a = Math.floor((az - JANELA) / PASSO), b = Math.floor((az + JANELA) / PASSO), s = volta(a), de = inicio[onde(s)]
     g.setDrawRange(de, inicio[onde(s + b - a) + 1] - de)
   }
-  m.onBeforeShadow = () => g.setDrawRange(sol[0], sol[1])
+  onBeforeShadow() { if (this.faces) this.geometry.setDrawRange(this.faces.sol[0], this.faces.sol[1]) }
 }
 
 function geometria(p, esboco) {
@@ -82,8 +84,7 @@ function geometria(p, esboco) {
 export function malhaDePredio(partes, mats, t) {
   const grupo = new THREE.Group(), rodas = [], malhas = [], fixas = []
   for (const p of partes) {
-    const g = geometria(p), m = new THREE.Mesh(g, mats.pronto.solido)
-    if (p.faces) { g.userData.faces = p.faces; dirigir(m, t.giro) }
+    const g = geometria(p), m = new Predio(g, mats.pronto.solido, p.faces, t.giro)
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), p.raio * ESC + 1500)
     m.customDepthMaterial = mats.pronto.sombra
     m.castShadow = m.receiveShadow = true
