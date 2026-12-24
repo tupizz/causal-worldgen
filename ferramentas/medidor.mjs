@@ -44,11 +44,11 @@ function instrumentar() {
   }
   M.repete = 1
   M.fila = []; M.sem = null; M.medindo = false
-  // A frame is the picture of the world from the eye plus whatever other passes follow it (clouds, the mirrored view of the water).
+  // A frame is the picture of the world from the eye plus the other passes around it (clouds before, the mirrored view of the water after).
   const nuvensDesligadas = !!mundo.nuvens?.desligadas
   R.render = function (cena, camera) {
     const principal = cena === mundo.cena && !camera.userData.espelho
-    if (principal) { M.camera = camera; if (mundo.nuvens) mundo.nuvens.desligadas = nuvensDesligadas || (M.medindo && M.sem === 'nuvens') }
+    if (principal) M.camera = camera
     if (!M.medindo) return render.call(this, cena, camera)
     const escondidos = []
     if (M.sem === 'sombras') R.shadowMap.needsUpdate = false
@@ -57,10 +57,10 @@ function instrumentar() {
     const q = gl.createQuery(), vezes = M.repete, sombra = R.shadowMap.needsUpdate
     const antes = [info.render.triangles, info.render.calls]
     gl.beginQuery(ext.TIME_ELAPSED_EXT, q)
-    for (let v = 0; v < vezes; v++) { if (principal) info.reset(); R.shadowMap.needsUpdate = sombra; render.call(this, cena, camera) }
+    for (let v = 0; v < vezes; v++) { R.shadowMap.needsUpdate = sombra; render.call(this, cena, camera) }
     gl.endQuery(ext.TIME_ELAPSED_EXT)
-    // The counts of a later pass are those of one time through it.
-    if (!principal) { info.render.triangles = antes[0] + (info.render.triangles - antes[0]) / vezes; info.render.calls = antes[1] + (info.render.calls - antes[1]) / vezes }
+    // The counts of each pass are those of one time through it.
+    info.render.triangles = antes[0] + (info.render.triangles - antes[0]) / vezes; info.render.calls = antes[1] + (info.render.calls - antes[1]) / vezes
     M.fila.push({ q, vezes, quadro: M.quadro })
     for (const o of escondidos) o.visible = true
   }
@@ -81,7 +81,7 @@ function instrumentar() {
   }
   // Triangles and draw calls of each part, the same on every machine: one frame drawn several times with nothing moving in between.
   M.contar = () => {
-    const passo = (sem, sombra) => { const s = M.sem, r = M.repete; M.sem = sem; M.repete = 1; M.medindo = true; R.shadowMap.needsUpdate = sombra; info.reset(); R.render(mundo.cena, M.camera); mundo.nuvens?.desenhar(M.camera, mundo.vista); M.medindo = false; M.sem = s; M.repete = r; return [info.render.triangles, info.render.calls] }
+    const passo = (sem, sombra) => { const s = M.sem, r = M.repete; M.sem = sem; M.repete = 1; M.medindo = true; R.shadowMap.needsUpdate = sombra; info.reset(); if (mundo.nuvens) mundo.nuvens.desligadas = nuvensDesligadas || sem === 'nuvens'; mundo.nuvens?.preparar(M.camera, mundo.vista); R.render(mundo.cena, M.camera); if (mundo.nuvens) mundo.nuvens.desligadas = nuvensDesligadas; M.medindo = false; M.sem = s; M.repete = r; return [info.render.triangles, info.render.calls] }
     const tudo = passo(null, false), comSombra = passo(null, true), partes = { sombras: { tri: comSombra[0] - tudo[0], chamadas: comSombra[1] - tudo[1] } }
     for (const p of ['terreno', 'agua', 'plantas', 'predios', 'pessoas', 'nuvens']) { const sem = passo(p, false); partes[p] = { tri: tudo[0] - sem[0], chamadas: tudo[1] - sem[1] } }
     M.fila.forEach(({ q }) => gl.deleteQuery(q)); M.fila = []; R.shadowMap.needsUpdate = true
@@ -94,7 +94,8 @@ function instrumentar() {
     M.medindo = true; M.fila = []
     await new Promise((fim) => {
       M.antes = () => {
-        M.quadro = k; M.sem = configs[k % configs.length]
+        M.quadro = k; M.sem = configs[k % configs.length]; info.reset()
+        if (mundo.nuvens) mundo.nuvens.desligadas = nuvensDesligadas || M.sem === 'nuvens'
         if (anda) { mundo.alvo.x += 0.25 * (Math.floor(k / 120) % 2 ? -1 : 1); mundo.alvo.z += 0.12 * (Math.floor(k / 120) % 2 ? -1 : 1) }
         if (gira) mundo.alvo.giro += 0.012
       }
@@ -107,6 +108,7 @@ function instrumentar() {
       }
     })
     M.medindo = false; M.sem = null
+    if (mundo.nuvens) mundo.nuvens.desligadas = nuvensDesligadas
     const esperar = async (g, q) => { for (let n = 0; n < 600 && !g.getQueryParameter(q, g.QUERY_RESULT_AVAILABLE); n++) await nativo(); return g.getQueryParameter(q, g.QUERY_RESULT) / 1e6 }
     const porQuadro = new Map()
     for (const { q, vezes, quadro } of M.fila) { porQuadro.set(quadro, (porQuadro.get(quadro) ?? 0) + (await esperar(gl, q)) / vezes); gl.deleteQuery(q) }

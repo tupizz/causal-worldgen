@@ -356,7 +356,24 @@ const CENAS = {
     await vista(base.x, base.z, 110)
     const com = await tirar(), sem = await tirar({ sem: true }), nuvem = await mascara(com, sem), cobre = parte(nuvem)
     conferir('de longe há nuvens, sem esconder o mundo', 'de 6% a 55% da imagem', `${cobre.toFixed(1)}%`, cobre > 6 && cobre < 55)
-    const sombra = await mascara(sem, await tirar({ sem: true, lisa: true }), true)
+    const lisa = await tirar({ sem: true, lisa: true }), sombra = await mascara(sem, lisa, true)
+    // Looked at point by point: how much of each cloud hides the ground, how dark its shadow.
+    const miudo = await p.evaluate(async (fs) => {
+      const d = []
+      for (const f of fs) { const i = new Image(); i.src = f; await i.decode(); const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }); c.width = i.width; c.height = i.height; g.drawImage(i, 0, 0); d.push(g.getImageData(0, 0, c.width, c.height).data) }
+      const [C, S, L] = d, W = 1280, luz = (A, k) => A[k] * 0.3 + A[k + 1] * 0.59 + A[k + 2] * 0.11, muda = (k) => Math.abs(C[k] - S[k]) + Math.abs(C[k + 1] - S[k + 1]) + Math.abs(C[k + 2] - S[k + 2])
+      let tocadas = 0, cheias = 0; const escuro = []
+      for (let y = 2; y < 638; y++) for (let x = 2; x < W - 2; x++) {
+        const k = (y * W + x) * 4, m = muda(k)
+        if (m > 30) tocadas++
+        if (m > 100) cheias++
+        const q = 1 - luz(S, k) / Math.max(1, luz(L, k)); if (q > 0.05) escuro.push(q)
+      }
+      escuro.sort((a, b) => a - b)
+      return { cheias: (100 * cheias) / Math.max(1, tocadas), sombra: 100 * (escuro[Math.floor(escuro.length * 0.75)] ?? 0) }
+    }, [com, sem, lisa])
+    conferir('a nuvem que se vê é cheia, não um véu de vapor', 'mais de 65% do que ela toca fica bem escondido', `${miudo.cheias.toFixed(0)}%`, miudo.cheias > 65)
+    conferir('a sombra de cada nuvem se vê no chão', 'o quarto mais sombreado perde 14% da luz ou mais', `${miudo.sombra.toFixed(1)}%`, miudo.sombra > 14)
     // A cloud at its height and its shadow on the ground, seen on the screen: apart by what the sun and the camera say.
     const sol = [-0.47, 1, 0.585], alto = await p.evaluate(() => mundo.nuvens.altura), de = await naTela(p, base.x, alto, base.z), ate = await naTela(p, base.x - (sol[0] / sol[1]) * alto, 0, base.z - (sol[2] / sol[1]) * alto), esperado = [(ate[0] - de[0]) / 4, (ate[1] - de[1]) / 4].map(Math.round)
     const casa = deslizar(nuvem, sombra, esperado, 24), erro = Math.hypot(casa.d[0] - esperado[0], casa.d[1] - esperado[1])

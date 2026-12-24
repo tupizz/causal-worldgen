@@ -45,6 +45,7 @@ const contorno = new Line2(new LineGeometry(), new LineMaterial({ color: 0xf2a81
 const bonecos = criarBonecos(uni), fumaca = criarFumaca(uni); cena.add(bonecos.grupo, fumaca.malha)
 const retratos = criarRetratos(renderer, uni, { pequeno, semAr: ar.semAr }); cena.add(retratos.malha)
 const reflexo = criarReflexo(renderer, uni, { pequeno }), nuvens = criarNuvens(renderer, uni, { pequeno })
+cena.add(nuvens.manto)
 const moradores = criarMoradores(), canteiros = criarCanteiros({ cena, matPredio, uni })
 for (const m of new Set(bonecos.grupo.children.map((o) => o.material))) comNevoa(m, uni)
 
@@ -430,8 +431,8 @@ function quadro(agora) {
   semSombraHa++
   const novo = sombraVelha
   if (iluminar() || sombraVelha || (sombraViva && semSombraHa >= 2)) { renderer.shadowMap.needsUpdate = true; sombraVelha = sombraViva = false; semSombraHa = 0 }
+  nuvens.preparar(camera, vista)
   renderer.render(cena, camera)
-  nuvens.desenhar(camera, vista)
   // After the picture, so it is taken with shadows already up to date; the water shows it from the next frame on.
   reflexo.atualizar(cena, camera, vista, uni.uAguas.value > 0 ? visiveis.flatMap((p) => p.grupo.visible ? p.grupo.children.filter((m) => m.userData.agua) : []) : [], novo)
   porNomes()
