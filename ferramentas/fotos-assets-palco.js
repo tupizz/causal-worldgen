@@ -982,9 +982,12 @@ Object.assign(window.cenas, {
         Object.defineProperties(ctx, { state: { value: 'running' }, currentTime: { value: 0.08 }, resume: { value: () => {} } })
         return ctx
       }
-      const som = criarSom()
+      const som = criarSom(), acaso = Math.random
       som.abrir()
+      // A landing is pitched by chance: held still here, so the picture is the same every time.
+      Math.random = () => 0.5
       tocar[k][1](som)
+      Math.random = acaso
       const onda = (await ctx.startRendering()).getChannelData(0), x0 = (k % 2) * 800 + 40, y0 = Math.floor(k / 2) * 250 + 110
       g.strokeStyle = '#3d6b7d'
       g.lineWidth = 2
