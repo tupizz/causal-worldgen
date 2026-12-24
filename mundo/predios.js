@@ -18,6 +18,11 @@ const CEDER = /* glsl */ `
   attribute vec4 fio; uniform float uNasce; uniform highp sampler2D uCede;
   vec3 cair(vec3 p) { int q = int(fio.w * 32767.0 + 0.5); return texelFetch(uCede, ivec2(q % 64, q / 64), 0).r * 255.0 > LIMITE ? vec3(0.0) : vec3(p.x, p.y * uNasce, p.z); }
 `
+// While nothing throws a shadow, at dusk and dawn, the light comes from the whole glowing side of the sky. Kept as sharp as sunlight it
+// would pick out the ends of single stones on a wall it only grazes, next to others almost black: the shadow that hides them is gone.
+// So it fades over the turn of a face. What looks straight at the sun, or well away from it, keeps the light it had.
+const ROCAR = THREE.ShaderChunk.lights_lambert_pars_fragment.replace('float dotNL = saturate( dot( geometryNormal, directLight.direction ) );', `
+  float dNL = dot( geometryNormal, directLight.direction ), meio = 0.8 * (1.0 - uFirme), dotNL = abs(dNL) < meio ? (dNL + meio) * (dNL + meio) / (4.0 * meio) : saturate(dNL);`)
 export function materiaisDePredio(uni) {
   const cede = new THREE.DataTexture(new Uint8Array(LUGARES * 512), LUGARES, 512, THREE.RedFormat, THREE.UnsignedByteType), vagas = Array.from({ length: 512 }, (_, i) => 511 - i)
   cede.needsUpdate = true
@@ -33,7 +38,8 @@ export function materiaisDePredio(uni) {
       s.vertexShader = 'attribute vec4 cor, dentro, meia; attribute float aberto; varying float vAberto; varying vec3 vN; varying vec3 vCor, vFio, vRep, vMundo, vQ; varying float vMat, vMusgo; varying vec3 vNoMundo; flat varying vec3 vMeia; flat varying vec2 vSorte;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvNoMundo = (modelMatrix * vec4(transformed, 1.0)).xyz;').replace('#include <color_vertex>', `
         float etiqueta = floor(cor.a * 255.0 + 0.5); vMat = mod(etiqueta, 16.0); vMusgo = floor(etiqueta / 16.0) / 15.0; vAberto = aberto; vN = normal;
         vQ = dentro.xyz; vMeia = meia.xyz * 1.275; vSorte = vec2(dentro.w * 0.5 + 0.5, meia.w); vCor = pow(cor.rgb, vec3(2.2)); vFio = fio.xyz * ${(32767 / ESC_FIO).toFixed(5)}; vRep = position ${esboco ? '' : `/ ${ESC.toFixed(1)}`}; vMundo = ${esboco ? 'vec3(vRep.x, 3.0, vRep.z)' : 'vRep'};`)
-      s.fragmentShader = 'varying float vAberto; varying vec3 vN, vNoMundo;\n' + RUIDO + AR + EM_VOLTA + MATERIA + s.fragmentShader
+      s.fragmentShader = 'varying float vAberto; varying vec3 vN, vNoMundo; uniform float uFirme;\n' + RUIDO + AR + EM_VOLTA + MATERIA + s.fragmentShader
+        .replace('#include <lights_lambert_pars_fragment>', ROCAR)
         .replace('#include <color_fragment>', '')
         .replace('#include <normal_fragment_maps>', `
           float alt, brilho, verniz; diffuseColor.rgb = materia(normalize(vN), alt, brilho, verniz);${esboco ? ' diffuseColor.rgb *= vMat > 1.5 && vMat < 4.5 ? vec3(0.62, 0.52, 0.50) : vec3(0.82);' : ''} // a flat roof is brighter than one of tiles, each with its own shade

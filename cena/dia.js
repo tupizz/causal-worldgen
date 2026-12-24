@@ -23,9 +23,9 @@ const NOMES = Object.keys(PARTES.dia), CURVAS = Object.fromEntries(NOMES.map((k)
 const LAMPADAS = [[5, 1], [6.8, 0], [17.6, 0], [19.8, 1]]
 
 // The light at this moment, for every page: eleven in the morning unless `porHora` says otherwise, as only the endless world does.
-// The shaders hold these same objects, so a change reaches all of them. `uLume`: how much the lamps show, and how far into the night it is.
+// The shaders hold these same objects, so a change reaches all of them. `uLume`: how much the lamps show, and how far into the night it is. `uFirme`: how much of the shadows shows.
 export const agora = { hora: 11, firme: 1 } // `firme`: how much of the shadows shows
-export const LUZES = { uLuz: { value: new THREE.Vector3() }, uNaSombra: { value: new THREE.Vector3() }, uLuzAgua: { value: new THREE.Vector3() }, uCorDoAr: { value: new THREE.Vector3() }, uLuzNuvem: { value: new THREE.Vector3() }, uLume: { value: new THREE.Vector2() } }
+export const LUZES = { uLuz: { value: new THREE.Vector3() }, uNaSombra: { value: new THREE.Vector3() }, uLuzAgua: { value: new THREE.Vector3() }, uCorDoAr: { value: new THREE.Vector3() }, uLuzNuvem: { value: new THREE.Vector3() }, uLume: { value: new THREE.Vector2() }, uFirme: { value: 1 } }
 // What the sun leaves of a colour in its own shadow is `uNaSombra`: ground, blades of grass, pictures of plants.
 export const LUZ_DA_HORA = /* glsl */ `
   uniform vec3 uLuz, uNaSombra; uniform vec2 uLume;
@@ -35,7 +35,7 @@ export const LUZ_DA_HORA = /* glsl */ `
 // Puts every shader and `SOL` at hour `h`. Whoever has lamps of its own dresses them after with `vestir`.
 export function porHora(h) {
   for (const k of NOMES) agora[k] = seguir(CURVAS[k], h)
-  agora.hora = h; agora.firme = forcaDaSombra(h)
+  agora.hora = h; LUZES.uFirme.value = agora.firme = forcaDaSombra(h)
   SOL.fromArray(rumoDoSol(h))
   for (const [u, k] of [['uLuz', 'luz'], ['uNaSombra', 'sombra'], ['uLuzAgua', 'agua'], ['uCorDoAr', 'ar'], ['uLuzNuvem', 'nuvem']]) LUZES[u].value.fromArray(agora[k])
   LUZES.uLume.value.set(seguir(LAMPADAS, h), noiteEm(h))
