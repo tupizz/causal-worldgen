@@ -1,5 +1,5 @@
 // The people, measured where the page puts them. The scenarios and limits come from FALHAS-GENTE.md.
-//   node ferramentas/testar-gente.mjs [variedade] [andar] [gestos] [ladeira]
+//   node ferramentas/testar-gente.mjs [variedade] [pano] [andar] [gestos] [ladeira]
 // Writes fotos/testar-gente.json with the commit, every scenario, what was expected and what came out.
 import { writeFileSync, mkdirSync } from 'node:fs'
 import { execSync } from 'node:child_process'
@@ -48,6 +48,59 @@ if (quer('variedade')) {
   const faixa = (l) => Math.max(...l) - Math.min(...l)
   conferir('corpos adultos variam de altura e de largura', 'faixa de 0,15 e 0,35 ou mais', `${faixa(alturas).toFixed(2)} e ${faixa(larguras).toFixed(2)}`, faixa(alturas) >= 0.15 && faixa(larguras) >= 0.35)
   conferir('nenhuma criança de barba', '0', `${criancaBarba}`, criancaBarba === 0)
+}
+
+if (quer('pano')) {
+  const { navegador, pagina, erros } = await abrirPalco()
+  await pagina.evaluate(PRONTOS)
+  // Every trade, child and elder, in every pose the world puts people in, far from the world's origin as most of the map is.
+  const r = await pagina.evaluate((oficios) => {
+    const poses = [{ anda: 1.2 }, { gesto: 'conversar' }, { gesto: 'abaixar' }, { gesto: 'sentar' }, { gesto: 'cavar' }, { gesto: 'misturar' }, { gesto: 'martelar' }, { gesto: 'serrar' }, { gesto: 'colher' }, { gesto: 'varrer' }, { gesto: 'tirar' }, { gesto: 'fiar' }, { carga: 'pedra', anda: 1.2 }, { carga: 'tabua', anda: 1.2 }, { carga: 'balde', anda: 1.2 }, { gesto: 'brincar', anda: 1.3 }, {}]
+    const quem = [...oficios.map((oficio, i) => ({ id: 100 + i * 7, oficio, fem: i % 2 === 0 })), ...oficios.map((oficio, i) => ({ id: 900 + i * 13, oficio, fem: i % 2 === 1 })), { id: 41, oficio: 'morador', idade: 'crianca', fem: true }, { id: 42, oficio: 'morador', idade: 'crianca', fem: false }, { id: 43, oficio: 'morador', idade: 'idoso', fem: true }, { id: 44, oficio: 'morador', idade: 'idoso', fem: false }]
+    const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], vet = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], esc = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], tam = (a) => Math.hypot(...a)
+    // Does the line from p along d meet the triangle within `ate`?
+    const fura = (p, d, a, b, c, ate) => { const e1 = sub(b, a), e2 = sub(c, a), h = vet(d, e2), k = esc(e1, h); if (Math.abs(k) < 1e-9) return false; const s = sub(p, a), u = esc(s, h) / k; if (u < 0 || u > 1) return false; const q = vet(s, e1), v = esc(d, q) / k; if (v < 0 || u + v > 1) return false; const t = esc(e2, q) / k; return t > 0.004 && t < ate }
+    const nota = { estica: 0, onde: '', aventais: 0, cantos: 0, dentro: 0, pior: '', medidos: 0 }
+    const longe = [3170, -2410]
+    for (let n = 0; n < quem.length; n += 8) {
+      const gente = quem.slice(n, n + 8).map((o, i) => fazer({ ...o, ang: 0.7, x: longe[0] + i * 2, z: longe[1] }))
+      palco.vestirGrupo(gente); palco.por(gente); palco.olhar({ x: longe[0] + 7, z: longe[1], alt: 4 })
+      let t = 10
+      for (const pose of poses) {
+        for (const b of gente) Object.assign(b, { gesto: pose.gesto ?? null, trabalhando: !!pose.gesto, carga: pose.carga ?? null })
+        for (let f = 0; f < 150; f++, t += 1 / 30) {
+          for (const b of gente) { b.andando = !!pose.anda; if (pose.anda) { b.x += Math.sin(b.ang) * pose.anda / 30; b.z += Math.cos(b.ang) * pose.anda / 30; b.andou += pose.anda / 30 } }
+          palco.quadro(t)
+          if (f < 45 || f % 9) continue
+          for (const b of gente) {
+            const s = palco.bonecos.pele(b), nome = `${b.oficio} ${pose.gesto ?? pose.carga ?? (pose.anda ? 'andando' : 'parado')}`
+            nota.medidos++
+            for (const tri of s.faces) for (let e = 0; e < 3; e++) {
+              const i = tri[e], j = tri[(e + 1) % 3], antes = tam(sub(s.antes[i], s.antes[j])) * s.escala, depois = tam(sub(s.depois[i], s.depois[j]))
+              if (depois - antes > nota.estica) { nota.estica = depois - antes; nota.onde = nome }
+            }
+            const av = s.partes.avental ?? [], saia = new Set(s.partes.saia ?? [])
+            if (av.length && saia.size) {
+              const pano = s.faces.filter((f) => f.every((i) => saia.has(i))).map((f) => f.map((i) => s.depois[i]))
+              let dentro = 0
+              for (const i of av) {
+                let fora = s.foras[i]; const l = tam(fora) || 1
+                fora = fora.map((v) => v / l)
+                if (pano.some((f) => fura(s.depois[i], fora, ...f, 0.14 * s.escala))) dentro++
+              }
+              nota.aventais++; nota.cantos += av.length
+              if (dentro / av.length > nota.dentro) { nota.dentro = dentro / av.length; nota.pior = nome }
+            }
+          }
+        }
+      }
+    }
+    return nota
+  }, ['padeiro', 'ferreiro', 'carpinteiro', 'pescador', 'taberneiro', 'oleiro', 'tecela', 'lavrador', 'apicultora', 'pedreiro', 'lenhador', 'morador'])
+  conferir('pano em todas as poses, longe da origem: quanto uma aresta cresce', 'até 8 cm', `${cm(r.estica)} (${r.onde}; ${r.medidos} corpos medidos)`, r.medidos > 0 && r.estica <= 0.08)
+  conferir('avental por fora da saia: parte dos cantos do avental que fica por dentro', 'até 2%', `${(r.dentro * 100).toFixed(0)}% no pior caso (${r.pior}; ${r.aventais} aventais medidos)`, r.aventais > 0 && r.dentro <= 0.02)
+  conferir('sem erros no console do palco (pano)', '0', `${erros.length}${erros.length ? ': ' + erros[0] : ''}`, !erros.length)
+  await navegador.close()
 }
 
 if (['andar', 'gestos', 'ladeira'].some(quer)) {
@@ -100,7 +153,7 @@ if (['andar', 'gestos', 'ladeira'].some(quer)) {
 
   if (quer('andar')) {
     limites('andar reto (criança a idoso, com e sem carga)', await pagina.evaluate(`filme(gente(${quemAnda}), 6, (b, t, dt) => seguir(b, b.idade === 'idoso' ? 0.8 : 1.2, dt))`))
-    limites('andar, parar, virar 90 e 180 graus, correr', await pagina.evaluate(`filme(gente(${quemAnda}), 16, (b, t, dt) => { if (t > 4 && t < 4 + dt) b.ang = Math.PI / 2; if (t > 9 && t < 9 + dt) b.ang = -Math.PI / 2; seguir(b, t > 6.5 && t < 8 ? 0 : t > 11 && t < 13 ? 3.4 : t > 14 ? 0 : 1.2, dt) })`))
+    limites('andar, parar, virar 90 e 180 graus, correr', await pagina.evaluate(`filme(gente(${quemAnda}), 16, (b, t, dt) => { if (t > 4 && t < 4 + dt) b.ang = Math.PI / 2; if (t > 9 && t < 9 + dt) b.ang = -Math.PI / 2; seguir(b, t > 6.5 && t < 8 ? 0 : t > 11 && t < 13 ? (b.idade === 'crianca' || b.idade === 'idoso' ? 1.8 : 3.4) : t > 14 ? 0 : 1.2, dt) })`))
   }
   if (quer('ladeira')) {
     const n = await pagina.evaluate(`filme(gente(${quemAnda}).map((b) => ({ ...b, ang: Math.PI / 2, rampaX: 0 })).map((b, i) => Object.assign(b, { rampaX: 0.22, x: 0, z: i * 1.5 })), 9, (b, t, dt) => { if (t > 4.5 && t < 4.5 + dt) b.ang = -Math.PI / 2; seguir(b, 1.0, dt) }, 0.22)`)

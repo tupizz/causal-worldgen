@@ -58,6 +58,8 @@ function criarNivel(nivel, uni) {
     const de = i * V
     attr.position.array.set(f.pos, de * 3)
     for (let k = 0; k < f.n * 3; k++) { attr.normal.array[de * 3 + k] = Math.round(f.nor[k] * 127); attr.color.array[de * 3 + k] = Math.round(f.cor[k] * 65535); attr.osso.array[de * 3 + k] = f.osso[k]; attr.peso.array[de * 3 + k] = Math.round(f.peso[k] * 255) }
+    // The three weights must add up to exactly one: a part in 255 short moves a corner by metres far from the origin.
+    for (let k = de * 3; k < (de + f.n) * 3; k += 3) { const p = attr.peso.array, resto = 255 - p[k] - p[k + 1] - p[k + 2], m = p[k] >= p[k + 1] && p[k] >= p[k + 2] ? k : p[k + 1] >= p[k + 2] ? k + 1 : k + 2; p[m] += resto }
     attr.pessoa.array.fill(i, de, de + f.n)
     const q = attr.index.array, ini = i * T * 3
     for (let k = 0; k < T * 3; k++) q[ini + k] = de + (k < f.idx.length ? f.idx[k] : 0)
@@ -90,7 +92,7 @@ export function criarBonecos(uni) {
     // The player is always first.
     const ordem = gente.length > MAX || gente.some((b, i) => i && b.tipo === 'voce') ? [...gente].sort((a, b) => (b.tipo === 'voce') - (a.tipo === 'voce')).slice(0, MAX) : gente
     const px = uni.uPixel?.value ?? 0.01, n = niveis[px < TROCA[0] ? 0 : px < TROCA[1] ? 1 : 2]
-    if (ordem.length && (Math.abs(ordem[0].x - origem[0]) > 400 || Math.abs(ordem[0].z - origem[1]) > 400)) { origem[0] = Math.round(ordem[0].x / 64) * 64; origem[1] = Math.round(ordem[0].z / 64) * 64 }
+    if (ordem.length && (Math.abs(ordem[0].x - origem[0]) > 96 || Math.abs(ordem[0].z - origem[1]) > 96)) { origem[0] = Math.round(ordem[0].x / 64) * 64; origem[1] = Math.round(ordem[0].z / 64) * 64 }
     const inicio = performance.now()
     let novos = 0, ultimo = -1, temVoce = false
     for (const b of ordem) {
@@ -104,7 +106,8 @@ export function criarBonecos(uni) {
       if (l.chave !== quer.chave || l.r !== r) {
         // Building a body takes a moment: a few per frame, so nobody makes the picture stutter.
         if (novos > 1 && performance.now() - inicio > 5) { n.dados.fill(0, i * NB * 12, (i + 1) * NB * 12); l.visto = quadro; ultimo = Math.max(ultimo, i); continue }
-        n.gravar(i, malhaDe(r, n.nivel, quer)); l.chave = quer.chave; l.r = r; novos++
+        const malha = malhaDe(r, n.nivel, quer)
+        n.gravar(i, malha); l.partes = malha.partes; l.chave = quer.chave; l.r = r; novos++
       }
       l.visto = quadro; ultimo = Math.max(ultimo, i)
       if (b.tipo === 'voce') temVoce = true
@@ -124,5 +127,28 @@ export function criarBonecos(uni) {
   }
   // Where somebody's joints, feet, hands and tool are in the world: the checks read this.
   const sonda = (b) => (b.boneco ? sondar(b.boneco) : null)
-  return { grupo, silhueta, posar, sonda }
+  // Somebody's mesh as the graphics card will draw it, worked out from the very same buffers, for the checks of the cloth.
+  function pele(b) {
+    const n = niveis.find((q) => q.malha.visible), i = n?.donos.get(b)
+    if (i === undefined) return null
+    const g = n.malha.geometry, a = g.attributes, de = i * n.V, faces = [], usados = new Map(), antes = [], depois = [], foras = []
+    for (let k = i * n.T * 3; k < (i + 1) * n.T * 3; k += 3) {
+      const t = [0, 1, 2].map((q) => g.index.array[k + q])
+      if (t[0] === t[1]) continue
+      faces.push(t.map((v) => {
+        let w = usados.get(v)
+        if (w !== undefined) return w
+        const p = [a.position.array[v * 3], a.position.array[v * 3 + 1], a.position.array[v * 3 + 2]], m = new Float64Array(12)
+        for (let q = 0; q < 3; q++) { const o = i * NB * 12 + a.osso.array[v * 3 + q] * 12, peso = a.peso.array[v * 3 + q] / 255; for (let e = 0; e < 12; e++) m[e] += n.dados[o + e] * peso }
+        w = antes.length; usados.set(v, w); antes.push(p)
+        depois.push([0, 4, 8].map((l, e) => m[l] * p[0] + m[l + 1] * p[1] + m[l + 2] * p[2] + m[l + 3] + (e === 0 ? origem[0] : e === 2 ? origem[1] : 0)))
+        // The way out from the body, as it was built, carried along by the same bones.
+        foras.push([0, 4, 8].map((l) => m[l] * p[0] + m[l + 2] * p[2]))
+        return w
+      }))
+    }
+    const partes = Object.fromEntries(Object.entries(n.lugares[i].partes ?? {}).map(([nome, l]) => [nome, l.map((v) => usados.get(de + v)).filter((v) => v !== undefined)]))
+    return { antes, depois, foras, faces, partes, escala: b.boneco.k }
+  }
+  return { grupo, silhueta, posar, sonda, pele }
 }

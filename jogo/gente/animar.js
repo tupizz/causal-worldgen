@@ -239,8 +239,8 @@ function solver(e, ctx, g, obj, dt, anda, k, chao, tempo) {
   const v = st.v, mola = (i, alvo, k2, amort) => { const x = e.solto[i], vx = e.solto[i + 1], h2 = Math.min(0.033, dt), a = (alvo - x) * k2 - vx * amort; e.solto[i + 1] = vx + a * h2; e.solto[i] = limitar(x + e.solto[i + 1] * h2, -0.6, 0.6) }
   mola(0, limitar(v * 0.07 + st.acc * 0.035, -0.25, 0.45), 70, 7); mola(2, limitar(-st.curva * v * 0.05, -0.25, 0.25), 55, 6)
   const a0 = e.info.perna0, a1 = e.info.perna1, solto = e.solto[0]
-  filho(W, P, O.saiaF, O.quadril, -Math.max(0, a0 - C[PEL + 3], a1 - C[PEL + 3]) * 0.95 + solto * 0.12, 0, e.solto[2] * 0.3)
-  filho(W, P, O.saiaT, O.quadril, -Math.min(0, a0, a1) * 0.95 + solto * 0.55, 0, e.solto[2] * 0.5)
+  filho(W, P, O.saiaF, O.quadril, -Math.max(0, a0 - C[PEL + 3], a1 - C[PEL + 3]) * 0.82 + solto * 0.12, 0, e.solto[2] * 0.3)
+  filho(W, P, O.saiaT, O.quadril, -Math.min(0, a0, a1) * 0.82 + solto * 0.45, 0, e.solto[2] * 0.5)
   filho(W, P, O.cabelo, O.cabeca, solto * 0.9 - Math.min(0, h[1]) * 0.6 + Math.max(0, h[1] + C[CIN] + C[PEI]) * -0.5, 0, e.solto[2] - C[CAB + 2])
   if (obj !== 'bengala' && e.b) {
     const passo = (st.fase ?? 0) * Math.PI * 2, pula = anda ? Math.cos(passo * 2) * 0.007 : 0
