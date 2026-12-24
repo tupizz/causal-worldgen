@@ -4,7 +4,8 @@ import { mkdirSync } from 'node:fs'
 import { criarEngine } from '../engine/engine.js'
 import { abrir, raiz } from './navegador.mjs'
 import { CENAS as VISTAS, abrirMedida, quantil } from './medidor.mjs'
-import { ORCAMENTO, TETO_GPU } from './orcamento.mjs'
+import { ORCAMENTO, ORCAMENTO_JOGO, TETO_GPU } from './orcamento.mjs'
+import { MOMENTOS, abrirJogo } from './medir-jogo.mjs'
 mkdirSync(raiz + 'fotos', { recursive: true })
 const { navegador } = await abrir({ arquivo: 'mundo.html' })
 let falhas = 0
@@ -398,7 +399,16 @@ const CENAS = {
       conferir(`${VISTAS[cena].nome}, tempo da placa`, `até ${TETO_GPU[cena]} ms`, `${gpu.toFixed(2)} ms`, gpu <= TETO_GPU[cena])
     }
     conferir('sem erros no console', 0, m.erros.length, !m.erros.length)
-    await m.fechar(); console.log(linhas.join('\n'))
+    await m.fechar()
+    // The builder's game, as a weak phone runs it.
+    for (const [momento, o] of Object.entries(ORCAMENTO_JOGO)) {
+      const j = await abrirJogo(navegador, raiz + 'construtor.html', momento), q = await j.medir(), cargas = q.ms / q.regua, mil = Math.round(q.tri / 1000)
+      conferir(`construtor, ${MOMENTOS[momento]}, desenho`, `até ${o.tri} mil triângulos e ${o.chamadas} chamadas`, `${mil} mil e ${q.chamadas}`, mil <= o.tri && q.chamadas <= o.chamadas)
+      conferir(`construtor, ${MOMENTOS[momento]}, processador 4x mais lento`, `quadro de até ${o.cargas} cargas fixas`, `${cargas.toFixed(2)} (${q.ms.toFixed(1)} ms)`, cargas <= o.cargas)
+      conferir(`construtor, ${MOMENTOS[momento]}, sem erros`, 0, j.erros.length, !j.erros.length)
+      await j.fechar()
+    }
+    console.log(linhas.join('\n'))
   },
   async fluidez() {
     const { p, conferir, pronta, fim } = await abrirPagina('fluidez', '#m=2', { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 })
