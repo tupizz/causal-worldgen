@@ -106,9 +106,9 @@ export function criarForma() {
   const rumo = (x, y, z, alto) => { const h = Math.max(0, y - alto), l = Math.hypot(x, h, z) || 1; return [[0, y - h, 0], [x / l, h / l, z / l], l] }
   // A point near the body moved to just outside those pieces.
   function sobre(P, [x, y, z], folga, alto) { const [o, d] = rumo(x, y, z, alto), t = longe(P, o, d) + folga; return [o[0] + d[0] * t, o[1] + d[1] * t, o[2] + d[2] * t] }
-  // How far back those pieces reach straight behind (x, y), and how high they come straight above (x, z).
+  // How far those pieces reach straight behind and straight in front of the middle at (x, y).
   const fundo = (P, x, y) => -longe(P, [x, y, 0], [0, 0, -1])
-  const topo = (P, x, z) => longe(P, [x, 0, z], [0, 1, 0])
+  const frente = (P, x, y) => longe(P, [x, y, 0], [0, 0, 1])
   // Builds a layer and lets it out wherever something under it would come through: its own corners first, then its faces over the corners below.
   function vestirSobre(nome, nomes, folga, alto, fazer) {
     const P = pano(nomes), v0 = pos.length / 3, i0 = idx.length
@@ -170,5 +170,5 @@ export function criarForma() {
     })
     return r.map((p, i) => [x, p[1] + solta[i][0], p[2] + solta[i][1]])
   }
-  return { v, tri, anel, bola, haste, caixa, parte, pano, sobre, fundo, topo, vestirSobre, tira, porCima, fechar, get n() { return pos.length / 3 } }
+  return { v, tri, anel, bola, haste, caixa, parte, pano, sobre, fundo, frente, vestirSobre, tira, porCima, fechar, get n() { return pos.length / 3 } }
 }
