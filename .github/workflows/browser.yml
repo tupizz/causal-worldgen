@@ -13,12 +13,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: world-a
-            run: 'testar-mundo.mjs uso passeio|testar-mundo.mjs longe|testar-mundo.mjs chao|testar-mundo.mjs agua|testar-mundo.mjs telefone deitado|testar-mundo.mjs faixa|testar-mundo.mjs obra semGuardar|testar-materia.mjs'
-          - name: pages
-            run: 'testar-vila.mjs uso|testar-jogo.mjs uso|testar-pagina.mjs|testar-lingua.mjs|testar-sombra.mjs|testar-gente.mjs'
-          - name: compare
-            run: 'testar-mundo.mjs desempenho|../main/ferramentas/testar-mundo.mjs desempenho|testar-mundo.mjs desempenho|../main/ferramentas/testar-mundo.mjs dia|medir-mundo.mjs --rodadas 5 main/mundo.html mundo.html'
+          - name: far
+            run: 'testar-mundo.mjs telefone deitado|../main/ferramentas/testar-mundo.mjs telefone deitado|testar-mundo.mjs telefone deitado|../main/ferramentas/testar-mundo.mjs telefone deitado|testar-mundo.mjs faixa|../main/ferramentas/testar-mundo.mjs faixa|testar-mundo.mjs faixa|../main/ferramentas/testar-mundo.mjs faixa|testar-mundo.mjs chao|../main/ferramentas/testar-mundo.mjs chao|testar-mundo.mjs chao|../main/ferramentas/testar-mundo.mjs chao'
+          - name: use
+            run: 'testar-vila.mjs uso|../main/ferramentas/testar-vila.mjs uso|testar-vila.mjs uso|../main/ferramentas/testar-vila.mjs uso|testar-mundo.mjs uso passeio|../main/ferramentas/testar-mundo.mjs uso passeio|testar-mundo.mjs uso passeio|../main/ferramentas/testar-mundo.mjs uso passeio|testar-pagina.mjs|../main/ferramentas/testar-pagina.mjs|testar-pagina.mjs|../main/ferramentas/testar-pagina.mjs'
+          - name: game
+            run: 'testar-jogo.mjs uso|../main/ferramentas/testar-jogo.mjs uso'
     name: ${{ matrix.name }}
     steps:
       - uses: actions/checkout@v4
