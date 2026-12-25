@@ -1,6 +1,6 @@
 // Uses the page the way a person does and prints expected vs. actual for each step.
 import { mkdirSync } from 'node:fs'
-import { abrir, raiz } from './navegador.mjs'
+import { abrir, raiz, fotoDosIcones } from './navegador.mjs'
 mkdirSync(raiz + 'fotos', { recursive: true })
 const { navegador, novaPagina } = await abrir({ largura: 1440, altura: 900, escala: 2 })
 let falhas = 0
@@ -14,9 +14,9 @@ const uso = async () => {
   const a = await ler(p)
   conferir('montando logo ao abrir', '0 < n < total', `${a.n}/${a.total}`, a.n > 0 && a.n < a.total)
   conferir('lista soma o total de peças', a.total, a.soma)
-  const pisca = new Set()
-  for (let i = 0; i < 25; i++) { for (const t of await p.evaluate(() => [...document.querySelectorAll('.pisca')].map((l) => l.dataset.tipo))) pisca.add(t); await espera(60) }
-  conferir('ícones piscam ao montar', '>= 3 tipos', [...pisca].join(), pisca.size >= 3)
+  const icones = new Set()
+  for (let i = 0; i < 25; i++) { icones.add(await fotoDosIcones(p)); await espera(60) }
+  conferir('ícones não mudam enquanto a torre é montada', 1, icones.size)
   await espera(700)
   const b = await ler(p)
   conferir('torre completa', b.total, b.n)

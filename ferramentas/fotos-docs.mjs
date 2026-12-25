@@ -231,8 +231,6 @@ const CENAS = {
   // --- the single village, the towers and the plant bench ---
   async vila() {
     const p = await abrir('vila.html', 'torre=1', { escala: 1.5 })
-    // The list of pieces flashes white as each one is placed, which in a still reads as a missing picture.
-    await p.addStyleTag({ content: '.pisca .cheio { opacity: 1 !important } .pisca .branco { opacity: 0 !important }' })
     await p.evaluate(() => ruina.quadro(899, 4))
     await foto(p, 'village.webp')
     await p.context().close()
