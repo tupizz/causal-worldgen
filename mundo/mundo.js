@@ -13,6 +13,7 @@ import { criarRetratos } from './retratos.js'
 import { criarAr } from './ar.js'
 import { soltar } from './soltar.js'
 import { Firme } from './firme.js'
+import { criarFloreiras } from './floreiras.js'
 import { criarEngine } from '../engine/engine.js'
 import { criarBonecos, vestir } from '../jogo/bonecos.js'
 import { criarMoradores, criarRelogio } from './moradores.js'
@@ -59,6 +60,7 @@ const contato = criarContato(renderer, uni, { pequeno, camadas: pequeno ? 56 : 1
 const contorno = new Line2(new LineGeometry(), new LineMaterial({ color: 0xf2a81d, linewidth: 2.5, depthTest: false, transparent: true })); contorno.renderOrder = 9; contorno.visible = false; contorno.frustumCulled = false; cena.add(contorno)
 const bonecos = criarBonecos(uni), fumaca = criarFumaca(uni); cena.add(bonecos.grupo, fumaca.malha)
 const retratos = criarRetratos(renderer, uni, { pequeno, semAr: ar.semAr }); cena.add(retratos.malha)
+const floreiras = criarFloreiras(figuras, cena)
 const reflexo = criarReflexo(renderer, uni, { pequeno }), nuvens = criarNuvens(renderer, uni, { pequeno })
 cena.add(nuvens.manto)
 const poeira = criarPoeira(uni, { pequeno, calmo: matchMedia('(prefers-reduced-motion: reduce)').matches }); cena.add(poeira.malha)
@@ -232,7 +234,7 @@ function receberObra(p, r) {
   m.grupo.add((o.flora = new THREE.Group()))
   // Flowers of the building stand in the world, because pictures always face the camera.
   const c = Math.cos(p.giro), k = Math.sin(p.giro), lugar = (f) => [f.x * c + f.z * k, f.y, f.z * c - f.x * k]
-  if (flor.length) { const d = new Float32Array(flor.length * 8); flor.forEach((f, i) => d.set([...lugar(f), f.k ?? 1, f.ficha, f.tom ?? 0, i, f.brilho ?? 1], i * 8)); const s = figuras.malha(d, { comSombra: false }); s.rotation.y = -p.giro; o.flora.add(s); o.flores = s }
+  if (flor.length) { const d = new Float32Array(flor.length * 8); flor.forEach((f, i) => d.set([...lugar(f), f.k ?? 1, f.ficha, f.tom ?? 0, i, f.brilho ?? 1], i * 8)); o.flora.add((o.flores = floreiras.guardar(d, p.giro))) }
   for (const h of r.plantas) if (h.ficha < 0) { const a = FICHAS.findIndex((f) => f.sp === 'hera' && f.v === (h.v ?? 0) % 4), q = figuras.malhas[a]; if (!q) continue; const e = new THREE.InstancedMesh(q.geometry, figuras.vivos.folha, 1); e.setMatrixAt(0, new THREE.Matrix4().compose(new THREE.Vector3(h.x, h.y, h.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), h.giro ?? 0), new THREE.Vector3().setScalar(h.k ?? 1))); e.receiveShadow = true; o.flora.add(e) }
   if (captura || calmo || nivel === 2) o.nasce = -1e9
   else m.vestir(o.roupa = matPredio.nascendo())
@@ -542,6 +544,7 @@ function quadro(agora) {
   anoitecer()
   ar.respirar(vista, nuvens.semSombra); ar.enevoar(horaVista, vista, pedacos.values())
   if (nivel === 2 || vista.alt > TROCA[1] * 0.75) vestirObras()
+  floreiras.juntar(obras.values())
   viver(dt); fumegar(); alumiar()
   // People and wheels move a little at a time: their shadows are redrawn every other frame, everything else at once.
   semSombraHa++

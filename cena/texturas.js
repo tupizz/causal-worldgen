@@ -26,7 +26,8 @@ export function emCamadas(dados, n, quantas) {
   if (dados) t.needsUpdate = true
   return t
 }
-export function chegou(t, dados) { t.image.data = dados; t.needsUpdate = true }
+// Once on the card they are not read again, and there are megabytes of them.
+export function chegou(t, dados) { t.image.data = dados; t.needsUpdate = true; t.onUpdate = () => { t.image.data = null; t.onUpdate = null } }
 
 // The ground seen from above, 2.56 m wide and seamless: pebbles (height, tone), blades of grass, fallen leaves. With it goes its normal
 // map: how the pebbles climb and how the blades do, two numbers each, up to `CLIVE` metres a metre.
