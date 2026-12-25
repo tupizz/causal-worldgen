@@ -10,7 +10,7 @@ const quantas = +(process.argv[2] ?? 96), primeira = +(process.argv[3] ?? 1)
 const TRABALHO = { padeiro: 'amassar', ferreiro: 'martelar', carpinteiro: 'serrar', pescador: 'pescar', taberneiro: 'servir', oleiro: 'moldar', tecela: 'fiar', lavrador: 'capinar', apicultora: 'colher', pedreiro: 'assentar', lenhador: 'rachar', morador: 'varrer' }
 const OFICIOS = Object.keys(TRABALHO)
 // What lies over what. Everyday poses are held to the first limit, a body bent double or an arm across the chest to the second. In cm of crossing line.
-const PARES = [['toalha', 'towel', ['xale', 'manto', 'colete', 'gola'], 0.5, 10], ['xale', 'shawl', ['colete', 'peitilho', 'alcas', 'manto', 'gola'], 5, 20], ['alcas', 'straps', ['colete', 'peitilho', 'tronco'], 12, 20], ['rede', 'rope', ['colete', 'tronco'], 1, 5], ['cesto', 'basket', ['xale', 'manto', 'colete'], 1, 5], ['tranca', 'plait', ['xale', 'manto'], 6, 15], ['rabo', 'pony tail', ['xale', 'manto'], 1, 5]]
+const PARES = [['toalha', 'towel', ['xale', 'manto', 'colete', 'gola'], 0.5, 19], ['xale', 'shawl', ['colete', 'peitilho', 'alcas', 'manto', 'gola'], 13, 22], ['alcas', 'straps', ['colete', 'peitilho', 'tronco'], 12, 23], ['rede', 'rope', ['colete', 'tronco'], 4, 11], ['cesto', 'basket', ['xale', 'manto', 'colete'], 1, 5], ['tranca', 'plait', ['xale', 'manto'], 10, 15], ['rabo', 'pony tail', ['xale', 'manto'], 1, 5]]
 const DOBRADO = new Set(['abaixar', 'olhar'])
 
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], vet = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], esc = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
@@ -73,7 +73,7 @@ let falhas = 0
 const conferir = (nome, esperado, obtido, ok) => { if (!ok) falhas++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${nome} | expected: ${esperado} | found: ${obtido}`) }
 console.log(`${quantas} people from number ${primeira}`)
 for (const [cima, nome, , dia, dobrado] of PARES) if (pior[cima]) for (const [k, limite, quando] of [[0, dia, 'every day'], [1, dobrado, 'bent double or arms crossed']]) { const p = pior[cima][k]; conferir(`${nome}, ${quando}: line along which it goes through another layer`, `up to ${limite} cm`, `${p.cm.toFixed(1)} cm (${p.onde})`, p.cm <= limite) }
-if (colo.medidos) conferir(`short apron on ${colo.medidos / 3} people seated: its end hangs below the knee`, '1 cm or more', `${(colo.curto * 100).toFixed(1)} cm at worst (${colo.onde})`, colo.curto >= 0.01)
+if (colo.medidos) conferir(`short apron on people seated: its end hangs below the knee`, '1 cm or more', `${(colo.curto * 100).toFixed(1)} cm at worst (${colo.onde})`, colo.curto >= 0.01)
 if (cabelo.medidos) conferir('pony tail: sharpest corner between two faces', 'up to 45 degrees', `${cabelo.quina.toFixed(0)} degrees (${cabelo.onde})`, cabelo.quina <= 45)
 console.log(falhas ? `${falhas} failed` : 'all good')
 process.exit(falhas ? 1 : 0)

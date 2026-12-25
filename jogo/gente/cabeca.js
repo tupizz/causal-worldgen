@@ -149,16 +149,20 @@ export function cabeca(F, r, m, nivel) {
   const livre = (y, raio) => Math.min(...[-0.05, 0, 0.05].map((x) => F.fundo(costas, x, y) - raio - 0.014)), cestoAlto = r.cesto || r.mochila ? m.ombroY + 0.05 : 0
   if (p === 'coque') { F.bola([0, hc + 0.035 * k, atras - 0.012], 0.058 * k, 0.055 * k, 0.047 * k, hair, 'cabeca', [10, 7, 5][nivel], [6, 4, 3][nivel]); if (nivel === 0) F.bola([0, hc + 0.035 * k, atras - 0.052], 0.022, 0.022, 0.012, sombrear(hair, 0.75), 'cabeca', 6, 3) }
   // One plait: a single soft cord that swells and leans to a side with every turn, not a string of beads.
-  const tranca = (x, y0, z0, comp, peso0, z1 = z0) => {
+  const tranca = (x, y0, z0, comp, peso0, z1 = z0, chega = 1) => {
     const voltas = [6, 4, 2][nivel], n = voltas * 2 + 1
     F.parte('tranca', () => F.anel(Array.from({ length: n }, (_, i) => {
       const t = i / (n - 1), cheia = i & 1, lado = cheia ? ((i >> 1) & 1 ? 1 : -1) : 0, raio = 0.032 * k * (1 - t * 0.45) * (cheia ? 1 : i === 0 || i === n - 1 ? 0.55 : 0.86)
-      return { p: [x * (1 + t * 0.15) + lado * 0.005 * k, y0 + 0.02 * k - (comp + 0.02 * k) * t, z0 + (z1 - z0) * t - 0.018 * Math.sin(t * PI)], rx: raio, rz: raio * 0.84, cor: sombrear(hair, cheia ? ((i >> 1) & 1 ? 1.08 : 0.98) : 0.82), peso: queda(peso0 * (1 - t)) }
+      return { p: [x * (1 + t * 0.15) + lado * 0.005 * k, y0 + 0.02 * k - (comp + 0.02 * k) * t, z0 + (z1 - z0) * Math.min(1, t / chega) - (z1 > z0 ? 0 : 0.018) * Math.sin(t * PI)], rx: raio, rz: raio * 0.84, cor: sombrear(hair, cheia ? ((i >> 1) & 1 ? 1.08 : 0.98) : 0.82), peso: queda(peso0 * (1 - t)) }
     }), [9, 6, 5][nivel], { pontaA: true, pontaB: true }))
     F.bola([x * 1.16, y0 - comp - 0.006, z1], 0.012, 0.016, 0.012, r.faixa, queda(0), [8, 6, 4][nivel], [4, 3, 2][nivel])
   }
   if (p === 'tranca') { const y0 = hc - 0.03 * k, comp = Math.min(0.2 * k, y0 - cestoAlto); tranca(0, y0, atras - 0.004, comp, 0.85, Math.min(atras - 0.004, livre(y0 - comp, 0.02 * k))) }
-  if (p === 'duasTrancas') for (const d of [-1, 1]) tranca(d * RX * 0.86, hc - 0.05 * k, -0.02, 0.17 * k, 0.8)
+  // One at each side falls forward over the shoulder and lies on the chest.
+  if (p === 'duasTrancas') for (const d of [-1, 1]) {
+    const x = d * RX * 0.86, y0 = hc - 0.05 * k, comp = 0.17 * k, z = (t, r) => Math.max(...[-0.02, 0, 0.02].map((q) => F.frente(costas, x * (1 + t * 0.15) + q, y0 - comp * t))) + r * k + 0.017
+    tranca(x, y0, -0.02, comp, 0.8, Math.max(z(1, 0.018), z(0.8, 0.022), z(0.6, 0.026)), 0.62)
+  }
   if (p === 'rabo') {
     // Gathered in a band, it swells, bends down under its own weight and thins out to a soft round tip.
     F.bola([0, hc + 0.012, atras - 0.004], 0.022 * k, 0.021 * k, 0.018 * k, r.faixa, 'cabeca', [9, 6, 4][nivel], [4, 3, 2][nivel])
