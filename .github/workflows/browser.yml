@@ -13,8 +13,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: builder
-            run: 'medir-jogo.mjs --rodadas 7 main/construtor.html construtor.html|medir-jogo.mjs --rodadas 7 construtor.html main/construtor.html'
+          - name: farview
+            run: 'far-view.mjs'
     name: ${{ matrix.name }}
     steps:
       - uses: actions/checkout@v4
