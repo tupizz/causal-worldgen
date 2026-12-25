@@ -6,45 +6,58 @@ const FOLGA = 1.7, FATIAS = 32, FAIXAS = 16, LONGES = [0.14, 0.3, 0.55, 0.95, 1.
 const altura = (k) => 0.07 * k * (1 + k * 0.1), fatiaDe = (y) => Math.min(FATIAS - 1, Math.max(0, Math.floor((-1 + Math.sqrt(1 + (0.4 * y) / 0.07)) / 0.2)))
 // Seen from a point of the ground, slice `k` at each distance hides these bands of the sky, all worth the same light.
 const TAPA = LONGES.map((d) => Array.from({ length: FATIAS }, (_, k) => { const alto = (y) => (y * y) / (y * y + d * d), a = alto(altura(k)), b = alto(altura(k + 1)); let m = 0; for (let i = 0; i < FAIXAS; i++) { const c = (i + 0.5) / FAIXAS; if (c >= a && c < b) m |= 1 << i } return m }))
-const bits = (v) => { let n = 0; for (; v; v &= v - 1) n++; return n }
+const faixa = (a, b) => (b === 31 ? 0xffffffff : (1 << (b + 1)) - 1) & ~((1 << a) - 1) // the bits of slices `a` to `b`
+// The same for any mix of slices at once: eight of them at a time, for each distance.
+const TAPADAS = TAPA.map((t) => Uint32Array.from({ length: 1024 }, (_, i) => { let m = 0; for (let k = 0; k < 8; k++) if ((i >> k) & 1) m |= t[(i >> 8) * 8 + k]; return m }))
+const BITS = Uint8Array.from({ length: 1 << FAIXAS }, (_, v) => { let n = 0; for (; v; v &= v - 1) n++; return n })
 
 // `pecas` in metres around the middle of the plot, whose ground is at zero. Returns the light left at each square, 0 to 255,
 // and how far the grid reaches to each side.
 export function sombraRente(pecas, L, D) {
-  const mx = L / 2 + FOLGA, mz = D / 2 + FOLGA, cx = (2 * mx) / RENTE, cz = (2 * mz) / RENTE, cheio = new Uint32Array(RENTE * RENTE), visto = new Int32Array(RENTE * RENTE).fill(-1), baixo = new Float32Array(RENTE * RENTE), alto = new Float32Array(RENTE * RENTE)
-  let n = 0
-  for (const p of pecas) for (const f of p.gira ? [] : p.solidos ?? []) {
+  const T = RENTE * RENTE, mx = L / 2 + FOLGA, mz = D / 2 + FOLGA, cx = (2 * mx) / RENTE, cz = (2 * mz) / RENTE, malha = Math.min(cx, cz) * 0.9, cheio = new Uint32Array(T), visto = new Int32Array(T).fill(-1), baixo = new Float32Array(T), alto = new Float32Array(T), tocadas = new Uint32Array(T)
+  let id = 0, n = 0
+  const por = (x, y, z) => {
+    const i = (x + mx) / cx, j = (z + mz) / cz
+    if (!(i >= 0 && j >= 0 && i < RENTE && j < RENTE)) return -1
+    const o = (i | 0) + (j | 0) * RENTE
+    if (visto[o] !== id) { visto[o] = id; baixo[o] = alto[o] = y; tocadas[n++] = o } else { baixo[o] = Math.min(baixo[o], y); alto[o] = Math.max(alto[o], y) }
+    return o
+  }
+  for (const p of pecas) if (!p.gira && p.solidos) for (const f of p.solidos) {
     // The squares a solid stands over and, in each, from what height to what height.
-    const tocadas = [], id = n++
-    const por = (x, y, z) => {
-      const i = Math.floor((x + mx) / cx), j = Math.floor((z + mz) / cz)
-      if (i < 0 || j < 0 || i >= RENTE || j >= RENTE) return
-      const o = i + j * RENTE
-      if (visto[o] !== id) { visto[o] = id; baixo[o] = alto[o] = y; tocadas.push(o) } else if (y < baixo[o]) baixo[o] = y; else if (y > alto[o]) alto[o] = y
-    }
-    for (const q of f) for (let k = 1; k < q.length - 1; k++) {
-      const [a, b, c] = [q[0], q[k], q[k + 1]], m = Math.max(1, Math.min(160, Math.ceil(Math.max(Math.hypot(b[0] - a[0], b[2] - a[2]), Math.hypot(c[0] - a[0], c[2] - a[2]), Math.hypot(c[0] - b[0], c[2] - b[2])) / (Math.min(cx, cz) * 0.9))))
-      for (let u = 0; u <= m; u++) for (let v = 0; v <= m - u; v++) { const s = u / m, t = v / m, r = 1 - s - t; por(a[0] * r + b[0] * s + c[0] * t, a[1] * r + b[1] * s + c[1] * t, a[2] * r + b[2] * s + c[2] * t) }
-    }
-    for (const o of tocadas) { if (alto[o] <= 0.02) continue; const a = fatiaDe(Math.max(0, baixo[o])), b = fatiaDe(alto[o]); cheio[o] |= (b === 31 ? 0xffffffff : (1 << (b + 1)) - 1) & ~((1 << a) - 1) }
-  }
-  const passos = RUMOS.map(([x, z]) => LONGES.map((d) => [Math.round((x * d) / cx), Math.round((z * d) / cz)])), cru = new Float32Array(RENTE * RENTE)
-  for (let j = 0; j < RENTE; j++) for (let i = 0; i < RENTE; i++) {
-    let some = 0
-    for (const rumo of passos) {
-      let m = 0
-      for (let d = 0; d < rumo.length; d++) {
-        const a = i + rumo[d][0], b = j + rumo[d][1]
-        if (a < 0 || b < 0 || a >= RENTE || b >= RENTE) break
-        for (let c = cheio[a + b * RENTE]; c; c &= c - 1) m |= TAPA[d][31 - Math.clz32(c & -c)]
+    n = 0
+    for (const q of f) {
+      const a = q[0], ax = a[0], ay = a[1], az = a[2]
+      for (let k = 1; k < q.length - 1; k++) {
+        const b = q[k], c = q[k + 1], bx = b[0], by = b[1], bz = b[2], dx = c[0], dy = c[1], dz = c[2]
+        const ab = (bx - ax) * (bx - ax) + (bz - az) * (bz - az), ac = (dx - ax) * (dx - ax) + (dz - az) * (dz - az), bc = (dx - bx) * (dx - bx) + (dz - bz) * (dz - bz), m = Math.max(1, Math.min(160, Math.ceil(Math.sqrt(Math.max(ab, ac, bc)) / malha)))
+        // Most pieces are smaller than a square: their corners are enough.
+        if (m === 1) { if (k === 1) { por(ax, ay, az); por(bx, by, bz) } por(dx, dy, dz); continue }
+        // Points as close together as the squares, in rows along the shortest edge: a beam is long and thin, and a row that starts and
+        // ends in one square has its highest and its lowest point at its ends.
+        const lado = ac <= ab && ac <= bc ? 0 : ab <= bc ? 1 : 2
+        for (let w = 0; w <= m; w++) {
+          const e = m - w
+          for (let i = 0; i <= e; i++) {
+            const s = (lado === 0 ? w : i) / m, t = (lado === 0 ? i : lado === 1 ? w : e - i) / m, r = 1 - s - t, o = por(ax * r + bx * s + dx * t, ay * r + by * s + dy * t, az * r + bz * s + dz * t)
+            if (i === 0 && e > 1) { const s = (lado === 0 ? w : e) / m, t = (lado === 0 ? e : lado === 1 ? w : 0) / m, r = 1 - s - t; if (por(ax * r + bx * s + dx * t, ay * r + by * s + dy * t, az * r + bz * s + dz * t) === o && o >= 0) break }
+          }
+        }
       }
-      some += bits(m)
     }
-    // At the rim of the grid nothing is left of it, or its square would show on the land.
-    const borda = Math.min(1, Math.min(i, j, RENTE - 1 - i, RENTE - 1 - j) / 10)
-    cru[i + j * RENTE] = 1 - (0.92 * borda * some) / (FAIXAS * RUMOS.length)
+    for (let k = 0; k < n; k++) { const o = tocadas[k]; if (alto[o] <= 0.02) continue; const a = fatiaDe(Math.max(0, baixo[o])), b = fatiaDe(alto[o]); cheio[o] |= faixa(a, b) }
+    id++
   }
-  const r = new Uint8Array(RENTE * RENTE)
+  // What each slice hides at each distance, on a grid with an empty border as wide as the farthest look, so no look has to ask where it lands.
+  const B = Math.ceil(LONGES.at(-1) / Math.min(cx, cz)) + 1, W = RENTE + 2 * B, some = new Uint8Array(T)
+  const tapa = TAPADAS.map((t) => { const m = new Uint16Array(W * W); for (let o = 0; o < T; o++) { const c = cheio[o]; if (c) m[(((o / RENTE) | 0) + B) * W + (o % RENTE) + B] = t[c & 255] | t[256 | ((c >>> 8) & 255)] | t[512 | ((c >>> 16) & 255)] | t[768 | (c >>> 24)] } return m }), [t0, t1, t2, t3, t4] = tapa
+  for (const [x, z] of RUMOS) {
+    const [p0, p1, p2, p3, p4] = LONGES.map((d) => Math.round((x * d) / cx) + Math.round((z * d) / cz) * W)
+    for (let j = 0, o = 0; j < RENTE; j++) for (let i = 0, q = (j + B) * W + B; i < RENTE; i++, o++, q++) some[o] += BITS[t0[q + p0] | t1[q + p1] | t2[q + p2] | t3[q + p3] | t4[q + p4]]
+  }
+  // At the rim of the grid nothing is left of it, or its square would show on the land.
+  const cru = new Float32Array(T), r = new Uint8Array(T)
+  for (let j = 0; j < RENTE; j++) for (let i = 0; i < RENTE; i++) cru[i + j * RENTE] = 1 - (0.92 * Math.min(1, Math.min(i, j, RENTE - 1 - i, RENTE - 1 - j) / 10) * some[i + j * RENTE]) / (FAIXAS * RUMOS.length)
   for (let j = 0; j < RENTE; j++) for (let i = 0; i < RENTE; i++) { let s = 0, t = 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const x = i + a, z = j + b; if (x < 0 || z < 0 || x >= RENTE || z >= RENTE) continue; const w = (2 - Math.abs(a)) * (2 - Math.abs(b)); s += cru[x + z * RENTE] * w; t += w } r[i + j * RENTE] = Math.round((s / t) * 255) }
   return { luz: r, mx, mz }
 }
