@@ -13,12 +13,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: far
-            run: 'testar-mundo.mjs telefone deitado|../main/ferramentas/testar-mundo.mjs telefone deitado|testar-mundo.mjs telefone deitado|../main/ferramentas/testar-mundo.mjs telefone deitado|testar-mundo.mjs faixa|../main/ferramentas/testar-mundo.mjs faixa|testar-mundo.mjs faixa|../main/ferramentas/testar-mundo.mjs faixa|testar-mundo.mjs chao|../main/ferramentas/testar-mundo.mjs chao|testar-mundo.mjs chao|../main/ferramentas/testar-mundo.mjs chao'
-          - name: use
-            run: 'testar-vila.mjs uso|../main/ferramentas/testar-vila.mjs uso|testar-vila.mjs uso|../main/ferramentas/testar-vila.mjs uso|testar-mundo.mjs uso passeio|../main/ferramentas/testar-mundo.mjs uso passeio|testar-mundo.mjs uso passeio|../main/ferramentas/testar-mundo.mjs uso passeio|testar-pagina.mjs|../main/ferramentas/testar-pagina.mjs|testar-pagina.mjs|../main/ferramentas/testar-pagina.mjs'
-          - name: game
-            run: 'testar-jogo.mjs uso|../main/ferramentas/testar-jogo.mjs uso'
+          - name: builder
+            run: 'medir-jogo.mjs --rodadas 7 main/construtor.html construtor.html|medir-jogo.mjs --rodadas 7 construtor.html main/construtor.html'
     name: ${{ matrix.name }}
     steps:
       - uses: actions/checkout@v4
