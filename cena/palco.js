@@ -50,38 +50,30 @@ function desenharIcones() {
   piso.receiveShadow = true
   c.add(piso)
   const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100)
-  const branco = { solido: new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }), planta: new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }) }
   const kit = amostras()
   for (const tipo of TIPOS) {
-    const imagens = [mat, branco].map((m) => {
-      let malha
-      if (colorida) {
-        malha = criarMundoDePecas([kit[tipo]], { ...mundo.uni, uTempo: tempo, uRelogio: { value: 9 }, uPixel: { value: 0.01 }, uFolhas: { value: 1 }, uCinza: { value: 0 }, uSol: { value: SOL } })
-        malha.nascer(0, 0)
-        c.overrideMaterial = m === branco ? branco.solido : null
-        // The override would paint the ground that only takes the shadow, and the whole icon with it.
-        piso.visible = m !== branco
-      } else {
-        malha = montarMalhas([kit[tipo]], { ...mat, ...m })
-        malha.mostrar(1)
-      }
-      c.add(malha.grupo)
-      const caixa = new THREE.Box3().setFromObject(malha.grupo), centro = caixa.getCenter(new THREE.Vector3())
-      const raio = caixa.getSize(new THREE.Vector3()).length() * (tipo === 'planta' ? 0.52 : 0.7)
-      cam.left = cam.bottom = -raio
-      cam.right = cam.top = raio
-      cam.position.copy(centro).add(new THREE.Vector3(1, 1, 1).multiplyScalar(20))
-      cam.lookAt(centro)
-      cam.updateProjectionMatrix()
-      r.render(c, cam)
-      c.remove(malha.grupo)
-      malha.liberar()
-      return r.domElement.toDataURL()
-    })
+    let malha
+    if (colorida) {
+      malha = criarMundoDePecas([kit[tipo]], { ...mundo.uni, uTempo: tempo, uRelogio: { value: 9 }, uPixel: { value: 0.01 }, uFolhas: { value: 1 }, uCinza: { value: 0 }, uSol: { value: SOL } })
+      malha.nascer(0, 0)
+    } else {
+      malha = montarMalhas([kit[tipo]], mat)
+      malha.mostrar(1)
+    }
+    c.add(malha.grupo)
+    const caixa = new THREE.Box3().setFromObject(malha.grupo), centro = caixa.getCenter(new THREE.Vector3())
+    const raio = caixa.getSize(new THREE.Vector3()).length() * (tipo === 'planta' ? 0.52 : 0.7)
+    cam.left = cam.bottom = -raio
+    cam.right = cam.top = raio
+    cam.position.copy(centro).add(new THREE.Vector3(1, 1, 1).multiplyScalar(20))
+    cam.lookAt(centro)
+    cam.updateProjectionMatrix()
+    r.render(c, cam)
+    c.remove(malha.grupo)
+    malha.liberar()
     const item = document.createElement('li')
-    item.innerHTML = `<span class="icone"><img class="cheio" alt=""><img class="branco" alt=""></span><b></b>`
-    item.querySelector('.cheio').src = imagens[0]
-    item.querySelector('.branco').src = imagens[1]
+    item.innerHTML = `<span class="icone"><img alt=""></span><b></b>`
+    item.querySelector('img').src = r.domElement.toDataURL()
     item.dataset.tipo = tipo
     $('pecas').append(item)
   }
@@ -124,7 +116,6 @@ function carregar(receita, contador) {
     const n = estado.torre.total[li.dataset.tipo]
     li.hidden = !n
     li.querySelector('b').textContent = `×${n}`
-    li.classList.remove('pisca')
   }
   enquadrar()
 }
@@ -176,9 +167,6 @@ function enquadrar() {
 
 function mostrarAte(n) {
   if (n === estado.mostradas) return
-  const novas = new Set(estado.torre.pecas.slice(Math.max(0, estado.mostradas), n).map((p) => p.tipo))
-  if (estado.mostradas < 0) novas.clear()
-  for (const li of $('pecas').children) li.classList.toggle('pisca', novas.has(li.dataset.tipo))
   if (mundo) {
     // Each piece is born at its own moment, so going back means starting over.
     if (n < estado.mostradas || estado.mostradas < 0) { mundo.pecas.esquecer(); estado.mostradas = 0 }
@@ -192,7 +180,6 @@ function desenhar() {
   const { montar } = RITMOS[estado.ritmo]
   const total = estado.torre.pecas.length
   mostrarAte(Math.round(total * Math.min(1, estado.quadro / montar)))
-  if (estado.quadro > montar) for (const li of $('pecas').children) li.classList.remove('pisca')
   if (mundo) {
     relogio.value = estado.quadro / 60
     mundo.uni.uOnda.value = estado.quadro >= montar ? 99 : 4 + (estado.quadro / montar) * 34

@@ -1,6 +1,6 @@
 // Uses the village page the way a person does and prints expected vs. actual for each step.
 import { mkdirSync } from 'node:fs'
-import { abrir, raiz } from './navegador.mjs'
+import { abrir, raiz, fotoDosIcones } from './navegador.mjs'
 mkdirSync(raiz + 'fotos', { recursive: true })
 const { navegador, novaPagina } = await abrir({ largura: 1440, altura: 900, escala: 2, arquivo: 'vila.html' })
 let falhas = 0
@@ -89,6 +89,32 @@ const celular = async () => {
   const z1 = (await ler(p)).zoom
   conferir('celular: afastar dois dedos aproxima', '2.5x', `${(z1 / z0).toFixed(2)}x`, Math.abs(z1 / z0 - 2.5) < 0.15)
 }
+// The list of pieces shows the same material and shadow in every frame: a piece being laid must not turn its icon white.
+const icones = async () => {
+  for (const [onde, tela] of [['computador', { width: 1440, height: 900 }], ['celular', { width: 390, height: 844 }]]) {
+    const p = await novaPagina('torre=1&captura')
+    await p.setViewportSize(tela)
+    // Captures hide the buttons, so they are clicked from inside the page.
+    const clicar = (id) => p.evaluate((id) => document.getElementById(id).click(), id)
+    const em = async (q) => { await p.evaluate((q) => ruina.quadro(q), q); return fotoDosIcones(p) }
+    const pronta = await em(899)
+    // How much of each icon is nearly white: a plain silhouette is nearly all of it.
+    const brancos = await p.evaluate(() => [...document.querySelectorAll('#pecas li:not([hidden]) img')].map((img) => { const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = img.naturalWidth; c.height = img.naturalHeight; g.drawImage(img, 0, 0); const d = g.getImageData(0, 0, c.width, c.height).data; let n = 0, b = 0; for (let k = 0; k < d.length; k += 4) if (d[k + 3] === 255) { n++; if (Math.min(d[k], d[k + 1], d[k + 2]) > 235) b++ } return Math.round((100 * b) / n) }))
+    conferir(`${onde}: ícones com o material de verdade`, 'menos de 50% branco em cada um', `${brancos.join()}%`, brancos.length > 0 && brancos.every((v) => v < 50))
+    const mudados = []
+    const varrer = async (passo) => { for (let q = 0; q <= 560; q += 20) if ((await em(q)) !== pronta) mudados.push(`${passo} ${q}`) }
+    await varrer('montando')
+    // Paused halfway, right after pieces were laid.
+    await clicar('repetir'); await em(200); await em(203); await clicar('pausa')
+    if ((await fotoDosIcones(p)) !== pronta) mudados.push('pausa')
+    await clicar('repetir'); await varrer('montar de novo')
+    await clicar('cor'); await clicar('repetir'); await varrer('cinza'); await clicar('cor')
+    await clicar('nova'); await varrer('outra vila')
+    conferir(`${onde}: nenhum ícone muda em nenhum quadro`, '', mudados.slice(0, 6).join(', '))
+    limpos(p, `ícones, ${onde}`)
+    await p.close()
+  }
+}
 const memoria = async () => {
   const p = await novaPagina('captura')
   // Villages have different plants, so only coming back to the same one can be compared.
@@ -97,7 +123,7 @@ const memoria = async () => {
 }
 // `uso` runs only the steps, `fluidez` only the frame rate, so suites can share the machine without spoiling the measurement.
 const parte = process.argv[2]
-if (parte !== 'fluidez') await Promise.all([uso(), camera(), semente(), parada(), celular(), memoria()])
+if (parte !== 'fluidez') await Promise.all([uso(), camera(), semente(), parada(), celular(), icones(), memoria()])
 if (parte === 'uso') { await navegador.close(); process.exit(falhas ? 1 : 0) }
 // Alone, so the other pages do not steal the graphics card.
 for (const c of navegador.contexts()) await c.close()

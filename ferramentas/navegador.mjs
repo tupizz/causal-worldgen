@@ -13,3 +13,8 @@ export async function abrir({ largura = 1920, altura = 1200, busca = "captura", 
   }
   return { navegador, novaPagina }
 }
+// The icons of the list of pieces as a person sees them, without the scene behind nor the numbers, which change from one village to the next.
+export async function fotoDosIcones(pagina) {
+  const foto = await pagina.screenshot({ clip: await pagina.locator('#pecas').boundingBox(), style: '#cena, #pecas b { visibility: hidden }' })
+  return foto.toString('base64')
+}
