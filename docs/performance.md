@@ -94,6 +94,8 @@ Waiting for a free core does not count there, so on a busy machine a page and it
 - Repainting shadows, reflection and the marks of feet on the same frame made that frame the slowest. Feet and reflection now wait for a frame without shadows.
 - A wall turned away from the sun gets nothing from it, so its shadow is not read (`sombraOnde` in `cena/luz-que-entra.js`). The same goes for a second or third ground material too weak to show, and for wear whose weight is zero. Every point keeps its colour, and the graphics card went from 106% to about 101% of the version before matter and air.
 - In code that runs for every corner or every step, a small list each time is the main cost. Flat number arrays took the shade at the foot of a building to 56% of its cost, and the ways of the residents to 85%.
+- A function that runs for every corner should always receive the same kinds of list. The far sketches gave `cena/gravar.js` plain lists while the buildings gave it number arrays, and from the first sketch on each building took 72 ms to make in place of 43.
+  Timing buildings alone hid it, so measure a worker with the orders of a real visit, in their order.
 - Checking that a solid is closed by joining numbers into text took a third of the time of making another village (`fechado` in `cena/empe.js`). Whole numbers do the same.
 - To know how wide a plant is from any height, only the outline of its corners matters: a thousand points in place of 800 thousand.
 - The shadow map keeps a colour picture next to its depth because Three.js asks for one, and nobody reads it. With one byte for each point instead of four, the computer frees 48 MB of the graphics card and a phone 12 MB.
