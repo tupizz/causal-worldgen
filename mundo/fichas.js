@@ -42,9 +42,21 @@ export { ESPECIES }
 
 // Turned around the upright axis, a model reaches only as far as the outer rim of its corners, each taken as how far from the axis and
 // how high. Seen from any height, the edges of its picture come from that rim: a dozen points instead of tens of thousands of corners.
+const LADO_R = Float64Array.from({ length: 8 }, (_, k) => Math.sin((k / 7) * Math.PI)), LADO_H = Float64Array.from({ length: 8 }, (_, k) => -Math.cos((k / 7) * Math.PI))
 export function contornoDe(pos) {
-  const n = pos.length / 3, r = new Float64Array(n), ordem = new Uint32Array(n), rim = []
-  for (let i = 0; i < n; i++) { r[i] = Math.hypot(pos[i * 3], pos[i * 3 + 2]); ordem[i] = i }
+  const n = pos.length / 3, r = new Float64Array(n), rim = [], pontas = new Int32Array(8), longe = new Float64Array(8).fill(-Infinity)
+  for (let i = 0; i < n; i++) {
+    const x = pos[i * 3], z = pos[i * 3 + 2], h = pos[i * 3 + 1], q = (r[i] = Math.hypot(x, z))
+    for (let k = 0; k < 8; k++) { const v = q * LADO_R[k] + h * LADO_H[k]; if (v > longe[k]) { longe[k] = v; pontas[k] = i } }
+  }
+  // Whatever lies inside the lines between the farthest points of eight directions is not on the rim, and that is nearly all of it.
+  const ordem = []
+  for (let i = 0; i < n; i++) {
+    const h = pos[i * 3 + 1]
+    let dentro = true
+    for (let k = 0; k < 7 && dentro; k++) { const a = pontas[k], b = pontas[k + 1], ax = r[a], ay = pos[a * 3 + 1]; dentro = a === b || (r[b] - ax) * (h - ay) - (pos[b * 3 + 1] - ay) * (r[i] - ax) > 1e-9 }
+    if (!dentro) ordem.push(i)
+  }
   ordem.sort((i, j) => pos[i * 3 + 1] - pos[j * 3 + 1] || r[i] - r[j])
   for (const i of ordem) {
     const h = pos[i * 3 + 1]
