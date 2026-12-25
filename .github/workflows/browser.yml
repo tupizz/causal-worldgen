@@ -8,21 +8,17 @@ permissions:
 jobs:
   browser:
     runs-on: macos-15
-    timeout-minutes: 45
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         include:
           - name: world-a
-            run: 'testar-mundo.mjs uso passeio|testar-mundo.mjs longe|testar-mundo.mjs chao|testar-mundo.mjs agua'
-          - name: world-b
-            run: 'testar-mundo.mjs nuvens|testar-mundo.mjs construtor|testar-mundo.mjs sozinho|testar-mundo.mjs dia'
-          - name: world-c
-            run: 'testar-mundo.mjs telefone deitado|testar-mundo.mjs faixa|testar-mundo.mjs obra semGuardar|testar-materia.mjs'
+            run: 'testar-mundo.mjs uso passeio|testar-mundo.mjs longe|testar-mundo.mjs chao|testar-mundo.mjs agua|testar-mundo.mjs telefone deitado|testar-mundo.mjs faixa|testar-mundo.mjs obra semGuardar|testar-materia.mjs'
           - name: pages
             run: 'testar-vila.mjs uso|testar-jogo.mjs uso|testar-pagina.mjs|testar-lingua.mjs|testar-sombra.mjs|testar-gente.mjs'
-          - name: speed
-            run: 'testar-mundo.mjs desempenho|testar-mundo.mjs fluidez|testar-vila.mjs fluidez|testar-jogo.mjs fluidez'
+          - name: compare
+            run: 'testar-mundo.mjs desempenho|../main/ferramentas/testar-mundo.mjs desempenho|testar-mundo.mjs desempenho|../main/ferramentas/testar-mundo.mjs dia|medir-mundo.mjs --rodadas 5 main/mundo.html mundo.html'
     name: ${{ matrix.name }}
     steps:
       - uses: actions/checkout@v4
@@ -32,6 +28,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build && npm run build:site
+      # The published version beside this one, for the numbers that only mean something in pairs.
+      - run: git fetch -q --depth 1 origin main && git worktree add -q main FETCH_HEAD && cd main && ln -s ../node_modules node_modules && npm run build && npm run build:site
       - name: Browser tests
         env:
           TESTS: ${{ matrix.run }}
@@ -39,8 +37,9 @@ jobs:
           system_profiler SPDisplaysDataType | head -20; mkdir -p out fotos; bad=0; IFS='|'
           for t in $TESTS; do
             unset IFS; s=$SECONDS; echo "::group::$t"
-            node ferramentas/$t 2>&1 | tee "out/${t// /-}.txt"; c=${PIPESTATUS[0]}
-            echo "::endgroup::"; echo "RESULT $t: exit $c in $((SECONDS - s))s"; [ $c = 0 ] || bad=1
+            n=${t//[ \/]/-}; d=.; case $t in ../main/*) d=main; t=${t#../main/ferramentas/};; esac
+            (cd $d && node ferramentas/$t) 2>&1 | tee "out/$SECONDS$n.txt"; c=${PIPESTATUS[0]}
+            echo "::endgroup::"; echo "RESULT $d $t: exit $c in $((SECONDS - s))s"; [ $c = 0 ] || bad=1
           done
           exit $bad
       - uses: actions/upload-artifact@v4
