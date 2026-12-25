@@ -81,6 +81,7 @@ Wait for `mundo.apurando` to reach zero before counting triangles, as the shorte
 - Dust sends the card one line of numbers for each puff and is not drawn at all when nothing is in the air.
 - Shade where things meet the ground is a small map of the view, repainted when something moves. It cost a fifteenth of the least that a screen pass could.
 - Even a tiny pass costs the processor a whole set-up. Repainting the marks of feet in the builder game on every frame took the frame of a weak phone to 122% halfway through a game; on every other frame it takes 104%, and a copy of the old page gave 97%.
+  In the endless world it takes one frame in four, which cut its share of a phone frame by a third and of a large screen's by half.
 - The page draws fewer pixels on a slow machine, so two pages compared on a busy one may not be drawing the same picture. Hold `mundo.escala` while comparing.
 - Order the faces of buildings in the workers (`mundo/montar.js`), where it does not hold up the page.
 
