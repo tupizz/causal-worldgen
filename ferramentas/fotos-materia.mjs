@@ -22,8 +22,10 @@ for (const m of mundos) {
     await p.waitForTimeout(300); await p.waitForFunction(() => mundo.cheio(), null, { timeout: 120000 })
     for (const h of horas) {
       await p.evaluate((t) => mundo.relogio.por(t), 2 * DIA + segundoDe(h))
-      // The pictures of plants and houses follow the light a few per frame.
-      await p.waitForTimeout(900)
+      // The pictures of plants follow the light a few per frame, first their outlines for the shadows and then their colours: a jump of
+      // hours needs both rounds, and until the last one the far woods still show the light of the hour before.
+      await p.evaluate(() => { const f = mundo.figuras; f.vezes = 0; f.contada ??= (f.acompanhar = ((era) => (...x) => { f.vezes++; return era(...x) })(f.acompanhar), true) })
+      await p.waitForFunction(() => mundo.figuras.vezes > 2 * Math.ceil(mundo.figuras.malhas.length / 7) + 6, null, { timeout: 120000 })
       await p.screenshot({ path: `${pasta}/m${m}-${v}-${h}${celular ? '-celular' : ''}.jpg`, type: 'jpeg', quality: 92 })
     }
   }
