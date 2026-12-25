@@ -96,6 +96,7 @@ Waiting for a free core does not count there, so on a busy machine a page and it
 - In code that runs for every corner or every step, a small list each time is the main cost. Flat number arrays took the shade at the foot of a building to 56% of its cost, and the ways of the residents to 85%.
 - Checking that a solid is closed by joining numbers into text took a third of the time of making another village (`fechado` in `cena/empe.js`). Whole numbers do the same.
 - To know how wide a plant is from any height, only the outline of its corners matters: a thousand points in place of 800 thousand.
+- The shadow map keeps a colour picture next to its depth because Three.js asks for one, and nobody reads it. With one byte for each point instead of four, the computer frees 48 MB of the graphics card and a phone 12 MB.
 - What did not help: skipping solids already covered in the shade at the foot of a building. Only 18% could be skipped, and finding out which cost as much.
 - Order the faces of buildings in the workers (`mundo/montar.js`), where it does not hold up the page.
 
