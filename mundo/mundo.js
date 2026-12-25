@@ -472,7 +472,7 @@ function alumiar() {
   lumes.por(casas, LUZES.uLume.value.x > 0 && uni.uCasas.value > 0.9 ? moradores.lanternas(relogio.agora) : [], vista)
 }
 // Where houses, trunks and feet meet the ground. From afar it is smaller than a point of the picture and the plot of the house stands for it.
-let comPlantas = true, arrumar = 0, semPes = 0, devePes = false
+let comPlantas = true, arrumar = 0, semPes = 0, devePes = false, pisados = 0
 function encostar(mexeu, mudaram) {
   const H = vista.alt, forca = nivel < 2 ? 1 - THREE.MathUtils.smoothstep(H, TROCA[1] * 0.55, TROCA[1] * 0.92) : 0, casas = uni.uCasas.value, need = Math.hypot(H * camera.aspecto, H / SE) * 1.05 + 1, lado = 2 * 1.2 ** Math.ceil(Math.log(need) / Math.log(1.2)), plantas = uni.uMata.value > 0.5
   // The list of houses is only gone over when one came, went or grew, and now and then for the building sites.
@@ -485,16 +485,18 @@ function encostar(mexeu, mudaram) {
     if (casas > 0.9) for (const s of canteiros.sitios.values()) if (s.rente && relogio.agora > s.obra.t0) lista.push({ ...s.obra.lote, rente: s.rente, forca: Math.round(limitar((relogio.agora - s.obra.t0) / (s.obra.t1 - s.obra.t0), 0, 1) * 20) / 20 })
     contato.casas(lista)
   }
-  let n = 0
-  // Feet on a scaffold or a bridge are not on the ground.
-  if (forca > 0 && H < 40) for (const b of aVista) if (!b.alto && Math.abs(b.y - (alturaEm(b.x, b.z) ?? b.y)) < 0.35) n = pisadas(b, pes, n)
-  // A foot on the ground stays where it is and a lifted one hardly marks it, so every fourth frame is enough: each painting is a whole pass to the processor.
+  // A foot on the ground stays where it is and a lifted one hardly marks it, so every fourth frame is enough, both to look where the feet
+  // are and to paint them: each painting is a whole pass to the processor.
   semPes++; devePes ||= mexeu
   const pisa = devePes && semPes >= 4
-  if (pisa) { semPes = 0; devePes = false }
-  contato.preparar(vista.x, vista.z, lado, forca, pes, n, pisa)
+  if (pisa) {
+    semPes = 0; devePes = false; pisados = 0
+    // Feet on a scaffold or a bridge are not on the ground.
+    if (forca > 0 && H < 40) for (const b of aVista) if (!b.alto && Math.abs(b.y - (alturaEm(b.x, b.z) ?? b.y)) < 0.35) pisados = pisadas(b, pes, pisados)
+  }
+  contato.preparar(vista.x, vista.z, lado, forca, pes, H < 40 ? pisados : 0, pisa)
 }
-let antes = performance.now(), lento = 0, rapido = 0, contar = 0, giroVisto = null
+let antes = performance.now(), lento = 0, rapido = 0, contar = 0, giroVisto = null, olhada = false
 function quadro(agora) {
   const dt = Math.min(0.1, (agora - antes) / 1000), bruta = agora - antes; antes = agora
   if (!captura) uni.uTempo.value += dt
@@ -527,7 +529,8 @@ function quadro(agora) {
   const novo = sombraVelha
   if (iluminar() || sombraVelha || (sombraViva && semSombraHa >= 2)) { renderer.shadowMap.needsUpdate = true; sombraVelha = sombraViva = false; semSombraHa = 0 }
   encostar(renderer.shadowMap.needsUpdate, novo)
-  if (vista.alt < 30) poeira.seguir(aVista, secura)
+  // A step or a stroke lasts many frames, and what is looked for is the change since the last look.
+  if (vista.alt < 30 && (olhada = !olhada)) poeira.seguir(aVista, secura)
   poeira.preparar(vista.x, vista.y, vista.z, uni.uCasas.value > 0.9 ? vista.alt : 99)
   nuvens.preparar(camera, vista)
   renderer.render(cena, camera)
