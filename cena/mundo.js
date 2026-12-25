@@ -47,19 +47,19 @@ export function criarMundo({ cena, renderer, tempo, relogio = tempo, cinza = fal
   sombras.render = (luzes, c, camera) => { if (c === cena && sombras.needsUpdate) m.pecas?.passar(SOMBRA); desenharSombras.call(sombras, luzes, c, camera) }
   // Everything is placed once for the two or three passes of a frame.
   cena.matrixWorldAutoUpdate = false
-  let brotos = [], raizes = null, dePe = -1, vez = 0
+  let brotos = [], raizes = null, dePe = -1, vez = 0, pisados = 0
   function encostar(pronta) {
     if (vez++ % 20 === 0 || dePe < 0) {
       const l = brotos.filter((b) => pronta(undefined, b.i))
       if (l.length !== dePe) { dePe = l.length; if (raizes) contato.tirar(raizes); raizes = l.length ? contato.marcas(Float32Array.from(l.flatMap((b) => b.marca))) : null }
     }
-    let n = 0
-    for (const b of m.gente) if (b.boneco && Math.abs((b.boneco.y ?? 0) - m.vila.relevo(b.x, b.z)) < 0.3) n = pisadas(b, pes, n)
-    // Feet move less than a point of that map in one frame: every other frame is enough.
-    contato.preparar(0, 0, 46, 1, pes, n, vez % 2 === 0)
+    // A foot on the ground stays where it is and a lifted one hardly marks it: every fourth frame is enough to look for them and to paint them.
+    const pisa = vez % 4 === 1
+    if (pisa) { pisados = 0; for (const b of m.gente) if (b.boneco && Math.abs((b.boneco.y ?? 0) - m.vila.relevo(b.x, b.z)) < 0.3) pisados = pisadas(b, pes, pisados) }
+    contato.preparar(0, 0, 46, 1, pes, pisados, pisa)
     // The square is paved; the worn earth of the streets and yards is what `chao` painted.
     const { x, z, r } = m.vila.praca
-    poeira.seguir(m.gente, (a, b) => (Math.hypot(a - x, b - z) < r + 0.4 ? 0 : chao.seca(a, b)))
+    if (vez % 2) poeira.seguir(m.gente, (a, b) => (Math.hypot(a - x, b - z) < r + 0.4 ? 0 : chao.seca(a, b)))
     poeira.preparar(0, 0, 0, 99)
   }
   const m = {
