@@ -77,7 +77,7 @@ let sombraViva = false, semSombraHa = 0
 let versao = 0, bruto = null // `bruto` only knows the big shapes; good enough to guess which squares are in sight
 const vista = { x: 0, z: 0, y: 0, alt: 40, giro: Math.PI / 4 }, alvo = { ...vista }
 const pedacos = new Map(), obras = new Map(), oficiais = criarOficiais({ sozinho: url.has('sozinho') })
-let nivel = 1, quer = 1, visiveis = [], obrasVistas = [], modelosFaltando = [...FICHAS.keys()], pinturas = [['uSolos', { faz: 'solos', lado: LADO_DO_SOLO }], ['uPele', { faz: 'pele' }]], pintadas = 0, comeco = null, sombraVelha = true, passo = 5
+let nivel = 1, quer = 1, visiveis = [], folhas = [], obrasVistas = [], modelosFaltando = [...FICHAS.keys()], pinturas = [['uSolos', { faz: 'solos', lado: LADO_DO_SOLO }], ['uPele', { faz: 'pele' }]], pintadas = 0, comeco = null, sombraVelha = true, passo = 5
 const PINTURAS = pinturas.length, chave = (n, i, j) => `${n}/${i}/${j}`
 
 // --- what the camera sees ---
@@ -117,6 +117,7 @@ function planejar() {
   const agora = new Set(vistos.map((p) => p.k))
   for (const [k, p] of pedacos) if (p.r && pintadas === PINTURAS && p.grupo.visible !== agora.has(k)) { p.grupo.visible = agora.has(k); if (p.marcas) contato.sujar(); sombraVelha = true }
   visiveis = vistos.map((p) => pedacos.get(p.k)).filter((p) => p?.r)
+  folhas = visiveis.flatMap((p) => (p.grupo.visible ? p.grupo.children.filter((m) => m.userData.agua) : []))
   // Squares of the detail that is still arriving count as used, or a wide view would throw them away before showing them.
   const t = (plano = performance.now()); for (const p of visiveis) p.usado = t; for (const { k } of lista) { const p = pedacos.get(k); if (p) p.usado = t }
   // The life of each village in sight, and the houses its people have begun.
@@ -259,7 +260,7 @@ function criar(leva) {
   for (const o of obras.values()) if (o.malha) soltarObra(o)
   pedacos.clear(); obras.clear(); ar.outraTerra(); faixas.clear(); visiveis = []; obrasVistas = []; pedidos = []
   vivos = []; moradores.limpar(); for (const s of canteiros.sitios.values()) contato.devolver(s.rente); canteiros.limpar(); pedidas.clear(); relogio.abrir()
-  for (const n of nomes.values()) n.el.remove(); nomes.clear()
+  for (const n of nomes.values()) n.el.remove(); nomes.clear(); emOrdem = null; folhas = []
   fecharCartao()
   bruto = criarEngine(mundo)
   comeco = leva ? null : { fica: true }
@@ -272,11 +273,17 @@ function chegar(c) { comeco = c; vista.x = alvo.x = c.x; vista.z = alvo.z = c.z;
 
 // --- names of the villages ---
 const nomes = new Map(), v3 = new THREE.Vector3()
-function nomear(v) { if (nomes.has(v.id)) return; const el = document.createElement('button'); el.className = 'nome'; el.innerHTML = `<b></b>`; el.firstChild.textContent = v.nome; el.onclick = () => irPara(v); $('nomes').append(el); nomes.set(v.id, { ...v, el, on: null }) }
+function nomear(v) { if (nomes.has(v.id)) return; const el = document.createElement('button'); el.className = 'nome'; el.innerHTML = `<b></b>`; el.firstChild.textContent = v.nome; el.onclick = () => irPara(v); $('nomes').append(el); nomes.set(v.id, { ...v, el, on: null }); emOrdem = null }
 function irPara(v) { alvo.x = v.x; alvo.z = v.z; if (alvo.alt > TROCA[1] * 0.8) alvo.alt = TROCA[1] * 0.45 }
+let emOrdem = null
+const nomesVistos = new Float64Array(8)
 function porNomes() {
-  const W = innerWidth, H = innerHeight, postos = []
-  for (const n of [...nomes.values()].sort((a, b) => b.casas - a.casas)) {
+  const W = innerWidth, H = innerHeight, postos = [], agora = [vista.x, vista.y, vista.z, vista.alt, vista.giro, W, H, passo]
+  // A name moves only when the view does: by more than a thirtieth of a point of the screen.
+  if (emOrdem && agora.every((v, i) => Math.abs(v - nomesVistos[i]) <= (i < 3 ? vista.alt * 1e-4 : i < 5 ? 1e-5 : 0))) return
+  nomesVistos.set(agora)
+  emOrdem ??= [...nomes.values()].sort((a, b) => b.casas - a.casas)
+  for (const n of emOrdem) {
     v3.set(n.x, n.y + 11, n.z).project(camera)
     const x = (v3.x * 0.5 + 0.5) * W, y = (0.5 - v3.y * 0.5) * H, larg = n.nome.length * 7.3 + 20, on = passo > 2 && vista.alt > 15 && x > larg / 2 && x < W - larg / 2 && y > 60 && y < H - 70 && !postos.some(([a, b, l]) => Math.abs(a - x) < (l + larg) / 2 + 4 && Math.abs(b - y) < 30)
     if (on) { postos.push([x, y, larg]); n.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)` }
@@ -339,7 +346,7 @@ function tracar(q) { const o = [q[0], q[1], q[2]]; contorno.position.set(...o); 
 function fecharCartao() { $('cartao').hidden = true; contorno.visible = false; resposta = null; seguido = null; olhado = null }
 
 // --- layers, one cause after the other ---
-const CAMADAS = [{ uRelevo: 1, uClima: 0, uAguas: 0, uVias: 0, uCampos: 0, uCasas: 0, uMata: 0 }, { uAguas: 1 }, { uRelevo: 0, uClima: 1 }, { uClima: 0, uVias: 1 }, { uCampos: 1, uCasas: 1 }, { uMata: 1 }].reduce((l, c) => [...l, { ...l.at(-1), ...c }], []).slice(0)
+const CAMADAS = [{ uRelevo: 1, uClima: 0, uAguas: 0, uVias: 0, uCampos: 0, uCasas: 0, uMata: 0 }, { uAguas: 1 }, { uRelevo: 0, uClima: 1 }, { uClima: 0, uVias: 1 }, { uCampos: 1, uCasas: 1 }, { uMata: 1 }].reduce((l, c) => [...l, { ...l.at(-1), ...c }], []).map(Object.entries)
 const botoes = [...$('camadas').children]
 function mostrar(k) { passo = k; botoes.forEach((b, i) => { b.setAttribute('aria-pressed', i === k); b.classList.toggle('feita', i < k) }) }
 botoes.forEach((b, i) => (b.onclick = () => mostrar(i)))
@@ -461,19 +468,25 @@ function escondido(b) {
   return false
 }
 function quemEsta(px, py) { let m = null, e = matchMedia('(pointer: coarse)').matches ? 24 : 15; for (const b of aVista) { if (escondido(b)) continue; v3.set(b.x, b.y + 0.8, b.z).project(camera); const d = Math.hypot((v3.x * 0.5 + 0.5) * innerWidth - px, (0.5 - v3.y * 0.5) * innerHeight - py); if (d < e) { e = d; m = b } } return m }
-let bocas = ''
+let fumam = []
 function fumegar() {
-  const l = []
-  if (uni.uCasas.value > 0.9) for (const o of obras.values()) if (o.malha && (o.malha.grupo.visible || o.com) && !o.roupa) for (const b of o.bocas) { const c = Math.cos(o.giro), k = Math.sin(o.giro); l.push({ obra: o.id, x: o.x + b[0] * c + b[2] * k, y: o.y + b[1], z: o.z + b[2] * c - b[0] * k }) }
+  const casas = uni.uCasas.value > 0.9
+  let n = 0, outros = false
+  const conta = (id, lista) => { if (lista.length) { if (fumam[n] !== id) { outros = true; fumam[n] = id } n++ } }
+  if (casas) for (const o of obras.values()) if (o.malha && (o.malha.grupo.visible || o.com) && !o.roupa) conta(o.id, o.bocas)
   // New houses smoke once somebody has moved in.
-  if (uni.uCasas.value > 0.9 && nivel < 2) for (const [chave, s] of canteiros.sitios) if (relogio.agora >= s.obra.t1) for (const b of s.bocas) { const o = s.obra.lote, c = Math.cos(o.giro), k = Math.sin(o.giro); l.push({ obra: chave, x: o.x + b[0] * c + b[2] * k, y: o.y + b[1], z: o.z + b[2] * c - b[0] * k }) }
-  const c = l.map((b) => b.obra).join()
-  if (c !== bocas) { bocas = c; fumaca.moldar(l.slice(0, 60)); fumaca.atualizar(() => true, uni.uTempo.value, true) }
+  if (casas && nivel < 2) for (const [chave, s] of canteiros.sitios) if (relogio.agora >= s.obra.t1) conta(chave, s.bocas)
+  if (!outros && n === fumam.length) return
+  fumam.length = n
+  const l = []
+  for (const id of fumam) { const o = obras.get(id) ?? canteiros.sitios.get(id), { x, y, z, giro } = o.obra?.lote ?? o, c = Math.cos(giro), k = Math.sin(giro); for (const b of o.bocas) l.push({ obra: id, x: x + b[0] * c + b[2] * k, y: y + b[1], z: z + b[2] * c - b[0] * k }) }
+  fumaca.moldar(l.slice(0, 60)); fumaca.atualizar(() => true, uni.uTempo.value, true)
 }
 function alumiar() {
+  if (LUZES.uLume.value.x <= 0) { lumes.malha.visible = false; return }
   const casas = uni.uCasas.value > 0.9 ? [...obras.values()].filter((o) => o.lampada && !o.roupa && (o.com || o.malha.grupo.visible)) : []
   if (uni.uCasas.value > 0.9 && nivel < 2) for (const [id, s] of canteiros.sitios) if (s.lampada && relogio.agora >= s.obra.t1) casas.push({ ...s.obra.lote, id, janelas: s.janelas, lampada: s.lampada })
-  lumes.por(casas, LUZES.uLume.value.x > 0 && uni.uCasas.value > 0.9 ? moradores.lanternas(relogio.agora) : [], vista)
+  lumes.por(casas, uni.uCasas.value > 0.9 ? moradores.lanternas(relogio.agora) : [], vista)
 }
 // Where houses, trunks and feet meet the ground. From afar it is smaller than a point of the picture and the plot of the house stands for it.
 let comPlantas = true, arrumar = 0, semPes = 0, devePes = false, pisados = 0
@@ -512,7 +525,7 @@ function quadro(agora) {
   if (Math.abs(alvo.giro - vista.giro) < 1e-3) vista.giro = alvo.giro
   if (Math.abs(ant[0] - vista.x) + Math.abs(ant[1] - vista.z) + Math.abs(ant[2] - vista.y) + Math.abs(ant[3] - vista.alt) + Math.abs(ant[4] - vista.giro) > 1e-4) mudou = true
   // Layers fade in one after the other.
-  for (const [k, v] of Object.entries(CAMADAS[passo])) { const u = uni[k], d = v - u.value; if (d) { u.value = captura || calmo || Math.abs(d) < 0.004 ? v : u.value + Math.sign(d) * Math.min(Math.abs(d), dt * (k === 'uMata' || k === 'uCasas' ? 1.1 : 2.2)); if (k === 'uMata' || k === 'uCasas') sombraVelha = true } }
+  for (const [k, v] of CAMADAS[passo]) { const u = uni[k], d = v - u.value; if (d) { u.value = captura || calmo || Math.abs(d) < 0.004 ? v : u.value + Math.sign(d) * Math.min(Math.abs(d), dt * (k === 'uMata' || k === 'uCasas' ? 1.1 : 2.2)); if (k === 'uMata' || k === 'uCasas') sombraVelha = true } }
   if (bruto && mudou && (comeco || !visiveis.length)) { mudou = false; if (comeco) planejar() }
   enquadrar()
   // Buildings rise once, and mills turn.
@@ -539,7 +552,7 @@ function quadro(agora) {
   nuvens.preparar(camera, vista)
   renderer.render(cena, camera)
   // After the picture, so it is taken with shadows already up to date; the water shows it from the next frame on.
-  reflexo.atualizar(cena, camera, vista, uni.uAguas.value > 0 ? visiveis.flatMap((p) => p.grupo.visible ? p.grupo.children.filter((m) => m.userData.agua) : []) : [], novo)
+  reflexo.atualizar(cena, camera, vista, uni.uAguas.value > 0 ? folhas : [], novo)
   porNomes()
   // Slow machines draw fewer pixels.
   if (!captura && document.visibilityState === 'visible' && bruta < 300) { if (bruta > 26) lento++; else if (bruta < 18) rapido++; if (++contar === 90) { if (lento > 55 && escala > 0.6) { escala -= 0.15; medir() } lento = rapido = contar = 0 } }
