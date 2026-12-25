@@ -23,6 +23,11 @@ Here each thing is there because of something else: the mill needs a current, th
 No texture, model or sound file is loaded, so every shape and surface is computed in the browser.
 The story and the principles are in [the idea](docs/idea.md).
 
+In the endless world a day passes in six minutes, and people live by it.
+At night most of them sleep, lamps go out house by house, and whoever is still outside carries a lantern.
+
+![The same village at dawn, at eleven in the morning, in the late afternoon and at ten in the evening](docs/media/world-hours.webp)
+
 ## How it works
 
 The engine takes one seed and four dials (water, mountains, forest, people) and answers questions about any point of an endless plane.
@@ -85,7 +90,7 @@ mundo.ler(0, 0)                 // water, road, lot, climate and rock at that po
 mundo.porque(0, 0)              // what is there and why
 for (const v of mundo.vilas(0, 0, 300)) mundo.planta(v).lotes   // villages nearby and their lots
 mundo.mato.arvores(0, 0, 64)    // trees of a 64 m square
-mundo.gente(mundo.vilas(0, 0, 700)[0])   // who lives in a village and how their day goes
+mundo.gente(mundo.vilas(0, 0, 700)[0])   // who lives in a village and how their day and night go
 ```
 
 Code identifiers are in Portuguese, and the [glossary](docs/glossary.md) translates them.

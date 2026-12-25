@@ -79,8 +79,8 @@ function ensinar() {
 
 // --- the endless world ---
 const cheio = (p) => p.waitForFunction(() => window.mundo.cheio(), null, { timeout: 300000, polling: 500 })
-async function mundo(opcoes = {}, semente = 7) {
-  const p = await abrir('mundo.html', 'hora=11', { hash: `#m=${semente}`, ...opcoes })
+async function mundo({ hora = 11, ...opcoes } = {}, semente = 7) {
+  const p = await abrir('mundo.html', `hora=${hora}`, { hash: `#m=${semente}`, ...opcoes })
   await cheio(p)
   return p
 }
@@ -89,6 +89,13 @@ async function olhar(p, { x, z, alt, giro, camada = 5 }) {
   await quadros(p, 8)
   await cheio(p)
   await quadros(p, 8)
+}
+// The square of the village the page opens on, with its tavern, once its people and building sites have arrived.
+const PRACA = { x: -307, z: -168 }
+async function povoado(p) {
+  await p.waitForFunction(() => mundo.moradores.vilas.size > 0 && [...mundo.moradores.vilas.values()].every(Boolean) && mundo.canteiros.sitios.size > 0, null, { timeout: 120000 })
+  for (let k = 0; k < 10; k++) await andar(p, 0.2)
+  await cheio(p)
 }
 const andar = (p, dt) => p.evaluate((dt) => { mundo.uni.uTempo.value += dt; mundo.relogio.andar(dt) }, dt).then(() => quadros(p, 2))
 
@@ -123,6 +130,28 @@ const CENAS = {
     p = await mundo({ largura: 1200, altura: 630, limpo: true })
     await olhar(p, { alt: 34 })
     await foto(p, 'social.jpg')
+    await p.context().close()
+  },
+  // One place at dawn, at eleven, in the late afternoon and at ten in the evening, in reading order.
+  async horas() {
+    const fotos = []
+    for (const hora of [6.5, 11, 18.25, 22]) {
+      const p = await mundo({ hora, largura: 800, altura: 500, limpo: true })
+      await olhar(p, { ...PRACA, alt: 17 })
+      await povoado(p)
+      fotos.push(join(rascunho, `hora-${hora}.png`))
+      await p.screenshot({ path: fotos.at(-1) })
+      await p.context().close()
+    }
+    ffmpeg([...fotos.flatMap((f) => ['-i', f]), '-filter_complex', '[0][1][2][3]xstack=inputs=4:layout=0_0|w0+8_0|0_h0+8|w0+8_h0+8:fill=white', '-c:v', 'libwebp', '-quality', '80', saida + 'world-hours.webp'])
+    guardar('world-hours.webp')
+  },
+  // Lit windows, and the innkeeper out with a lantern.
+  async noite() {
+    const p = await mundo({ hora: 22, largura: 960, altura: 600, escala: 1.5, limpo: true })
+    await olhar(p, { x: PRACA.x - 5, z: PRACA.z - 5, alt: 8 })
+    await povoado(p)
+    await foto(p, 'village-night.webp')
     await p.context().close()
   },
   // People at work, moving.

@@ -62,7 +62,7 @@ Wait for `mundo.apurando` to reach zero before counting triangles, as the shorte
 - Draw the ground after what stands on it, or covered pixels are painted for nothing.
 - Draw only the faces of a building that the camera or the sun can see.
 - Give each stretch of the day its own list of faces for the shadows. One list for the whole afternoon took the shadows of the village from 325 to 505 thousand triangles; nine lists take them to 355.
-- A day that passes costs the graphics card nothing we could measure. In pairs against the page with a fixed sun, the median was 100 to 102% in the village, from afar and on a phone, and a copy of the old page gave 99 to 104%. No frame in which the sun stepped took longer than 17 ms, also with the processor slowed four times.
+- A day that passes costs the graphics card nothing we could measure. In pairs against the page with a fixed sun, the median was 100 to 102% in the village, from afar and on a phone, and a copy of the old page gave 99 to 104%. No frame in which the sun stepped took longer than 17 ms, also with the processor slowed four times. Those pairs are from when a day lasted twelve minutes; now that it lasts six, the sun steps twice as often.
 - Redraw shadows only when something moved; people and wheels get theirs every other frame.
 - A finished building seen from afar can be a picture: two triangles in place of every tile.
 - Switching render target after the main picture was several times more expensive than drawing clouds before it.
