@@ -50,8 +50,8 @@ export const MATERIA = LUZ_DA_HORA + /* glsl */ `
       if (m != 10) {
         // Every block has its own shade, and one in twelve comes from a rustier bed of the quarry.
         c *= (0.84 + 0.30 * r1) * mix(vec3(0.95, 0.98, 1.05), vec3(1.06, 1.0, 0.91), r2); c = mix(c, c * vec3(1.12, 0.86, 0.66), step(0.92, fract(r1 * 7.3 + r2 * 3.1)) * 0.75);
-        float veio = (1.0 - smoothstep(0.0, 0.016, abs(ru(vFio * vec3(1.1, 4.2, 1.1) + 3.0 + a * 0.12) - 0.5))) * smoothstep(0.52, 0.66, ru(vFio * 2.6 + 17.0)), k = nit(16.0);
-        c *= 1.0 - 0.34 * veio * k * step(0.45, r2);
+        float k = nit(16.0);
+        if (r2 >= 0.45 && k > 0.0) c *= 1.0 - 0.34 * (1.0 - smoothstep(0.0, 0.016, abs(ru(vFio * vec3(1.1, 4.2, 1.1) + 3.0 + a * 0.12) - 0.5))) * smoothstep(0.52, 0.66, ru(vFio * 2.6 + 17.0)) * k; // veins
         // Worn, paler arrises with small chips.
         gasta = 1.0 - smoothstep(0.004, 0.045, quina + (a - 0.5) * 0.045 + (b - 0.5) * 0.02);
         c = mix(c, c * 1.25 + 0.025, gasta * 0.65 * nit(12.0));
@@ -61,7 +61,7 @@ export const MATERIA = LUZ_DA_HORA + /* glsl */ `
       vec2 g = pele(${PELE.pedra}, vFio, fx, fy, ln, 0.6, sobe); float a = mix(g.x, g.y, 0.5);
       c *= (0.8 + 0.4 * a) * mix(vec3(0.94, 0.98, 1.06), vec3(1.08, 1.0, 0.94), r2) * (0.78 + 0.42 * r1) * (0.86 + 0.28 * grande);
       float lasca = 1.0 - smoothstep(0.002, 0.018, quina + (a - 0.5) * 0.02); gasta = lasca * 0.7; c = mix(c, c * 1.35 + 0.02, lasca * 0.6 * nit(20.0)); verniz = 0.16 + 0.14 * r2;
-      c = mix(c, vec3(0.60, 0.58, 0.36), smoothstep(0.55, 0.95, tres.z * 0.7 + fino(vRep * 19.0, 19.0) * 0.42) * vMusgo * 0.6);
+      if (vMusgo > 0.0) c = mix(c, vec3(0.60, 0.58, 0.36), smoothstep(0.55, 0.95, tres.z * 0.7 + fino(vRep * 19.0, 19.0) * 0.42) * vMusgo * 0.6);
     } else if (m == 3) {
       vec2 g = pele(${PELE.barro}, vFio, fx, fy, ln, 1.0, sobe); float a = g.y;
       // Hand-made tiles leave the kiln in every shade from straw to burnt brown.
@@ -71,7 +71,7 @@ export const MATERIA = LUZ_DA_HORA + /* glsl */ `
       // Soot and rain gather at the lower lip and in the valleys between the tiles.
       c *= 1.0 - 0.30 * smoothstep(0.55, 1.0, abs(vQ.y) * step(vMeia.y, 0.2)) * (0.6 + 0.6 * a);
       float beico = 1.0 - smoothstep(0.004, 0.02, quina + (a - 0.5) * 0.02); gasta = beico * 0.7; c = mix(c, c * 1.22 + 0.012, beico * 0.5 * nit(18.0));
-      float liquen = smoothstep(0.62, 0.78, tres.z * 0.62 + fino(vRep * 17.0, 17.0) * 0.40) * vMusgo; c = mix(c, vec3(0.52, 0.49, 0.33), liquen * 0.55); verniz = 0.13 * (1.0 - liquen);
+      float liquen = vMusgo > 0.0 ? smoothstep(0.62, 0.78, tres.z * 0.62 + fino(vRep * 17.0, 17.0) * 0.40) * vMusgo : 0.0; c = mix(c, vec3(0.52, 0.49, 0.33), liquen * 0.55); verniz = 0.13 * (1.0 - liquen);
     } else if (m == 4) {
       vec2 g = pele(${PELE.palha}, vFio, fx, fy, ln, 1.0, sobe); float a = g.x, b = g.x;
       c *= (0.52 + 0.62 * a + 0.34 * b) * (0.80 + 0.36 * r1); c = mix(c, vec3(dot(c, vec3(0.34, 0.5, 0.16))) * vec3(1.02, 0.98, 0.88), 0.25 + 0.5 * grande * r2);
@@ -128,7 +128,7 @@ export const MATERIA = LUZ_DA_HORA + /* glsl */ `
       if (m != 1) c *= mix(vec3(1.0), vec3(0.62, 0.61, 0.56), molhado * 0.75); verniz = max(verniz, molhado * pedra * 0.22);
       float musgo = vMusgo * smoothstep(0.62, 0.9, tres.y * 0.55 + tres.z * 0.28 + max(N.y, 0.0) * 0.26 + molhado * 0.3 - max(dot(N, uSol), 0.0) * 0.1);
       musgo *= m == 5 || m == 6 ? 0.35 : m == 4 ? 0.5 : 1.0;
-      c = mix(c, vec3(0.235, 0.29, 0.10) * (0.7 + 0.8 * fino(vRep * 26.0, 26.0)), musgo * 0.8); sobe *= 1.0 - 0.6 * musgo;
+      if (musgo > 0.0) c = mix(c, vec3(0.235, 0.29, 0.10) * (0.7 + 0.8 * fino(vRep * 26.0, 26.0)), musgo * 0.8); sobe *= 1.0 - 0.6 * musgo;
     }
     // A worn edge is round: the surface falls away towards it.
     sobe -= daQuina(e) * sign(vQ) * gasta * 0.42 * nit(14.0);
