@@ -146,7 +146,7 @@ export function cabeca(F, r, m, nivel) {
   if (p === 'longo') F.anel([{ p: [0, hc + 0.02 * k, atras + 0.045 * k], rx: RX * 1.08, rz: 0.045 * k, peso: 'cabeca' }, { p: [0, hc - 0.08 * k, atras + 0.025 * k], rx: RX * 1.02, rz: 0.04 * k, peso: queda(0.6) }, { p: [0, hc - 0.19 * k, atras + 0.02 * k], rx: RX * 0.8, rz: 0.028 * k, peso: queda(0.15), r: (g) => 1 + 0.08 * Math.cos(g * 6) }], [14, 8, 5][nivel], { cor: (c, s, g) => sombrear(hair, Math.cos(g * 6) > 0 ? 1.05 : 0.9), pontaB: true })
   // How far back hair has to hang at height `y` to clear the shawl, the cloak or the back under it.
   const costas = ['tranca', 'duasTrancas', 'rabo'].includes(p) ? F.pano(['tronco', 'gola', 'colete', 'manto', 'xale', 'toalha']) : null
-  const livre = (y, raio) => Math.min(...[-0.05, 0, 0.05].map((x) => F.fundo(costas, x, y) - raio - 0.014)), cestoAlto = r.cesto || r.mochila ? m.ombroY + 0.05 : 0
+  const livre = (y, raio) => Math.min(...[-0.05, 0, 0.05].map((x) => F.fundo(costas, x, y) - raio - 0.014 - r.curva * 0.06)), cestoAlto = r.cesto || r.mochila ? m.ombroY + 0.05 : 0
   if (p === 'coque') { F.bola([0, hc + 0.035 * k, atras - 0.012], 0.058 * k, 0.055 * k, 0.047 * k, hair, 'cabeca', [10, 7, 5][nivel], [6, 4, 3][nivel]); if (nivel === 0) F.bola([0, hc + 0.035 * k, atras - 0.052], 0.022, 0.022, 0.012, sombrear(hair, 0.75), 'cabeca', 6, 3) }
   // One plait: a single soft cord that swells and leans to a side with every turn, not a string of beads.
   const tranca = (x, y0, z0, comp, peso0, z1 = z0, chega = 1) => {
