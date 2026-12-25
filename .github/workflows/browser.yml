@@ -13,10 +13,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: day
-            run: 'testar-mundo.mjs dia|../main/ferramentas/testar-mundo.mjs dia'
-          - name: water
-            run: 'testar-mundo.mjs agua|testar-mundo.mjs nuvens|testar-materia.mjs'
+          - name: air
+            run: 'testar-mundo.mjs dia|testar-mundo.mjs agua|testar-mundo.mjs nuvens|testar-materia.mjs'
+          - name: cost-mist
+            run: 'medir-mundo.mjs --hora 6.5 --rodadas 5 --cenas vila,longe,celular before.html mundo.html copy.html'
+          - name: cost-noon
+            run: 'medir-mundo.mjs --rodadas 5 --cenas vila,andando,celular before.html mundo.html copy.html'
     name: ${{ matrix.name }}
     steps:
       - uses: actions/checkout@v4
@@ -27,7 +29,7 @@ jobs:
       - run: npm ci
       - run: npm run build && npm run build:site
       # The published version beside this one, for the numbers that only mean something in pairs.
-      - run: git fetch -q --depth 1 origin main && git worktree add -q main FETCH_HEAD && cd main && ln -s ../node_modules node_modules && npm run build && npm run build:site
+      - run: git fetch -q --depth 1 origin desempenho-2 && git worktree add -q main FETCH_HEAD && cd main && ln -s ../node_modules node_modules && npm run build && npm run build:site && cp mundo.html ../before.html && cp mundo.html ../copy.html
       - name: Browser tests
         env:
           TESTS: ${{ matrix.run }}
