@@ -37,6 +37,8 @@ Whoever is out in the dark carries a lantern and has one of these reasons, which
 The windows follow the same hours (`engine/noite.js`): a house goes dark when its people go to bed.
 Touch a house at night and the card first says who is asleep, who is up and who is out.
 
+![Ten in the evening: the tavern has its windows lit, and the innkeeper stands outside with a lantern](media/village-night.webp)
+
 ## Trades
 
 A house gets its trade from the land around it: the fisher lives near deep water, the baker near the mill, the smith on the road, away from the others because of sparks.

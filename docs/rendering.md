@@ -29,6 +29,8 @@ The page always opens by day: a clock left in the dark goes on to the next morni
 Add `?hora=18.5` to the address to hold the light at one hour, so that a picture can be taken twice.
 The residents start at that hour too, and then go on with their day.
 
+![The same village at dawn, at eleven in the morning, in the late afternoon and at ten in the evening](media/world-hours.webp)
+
 - **Colours** are uniforms (`LUZES` in `cena/dia.js`) that every shader shares, so a new hour needs no new shader.
 - **The sun** moves in steps of about half a degree, and the shadow map is painted again only on a step.
   The moon stands where the sun was at eleven.
