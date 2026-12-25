@@ -22,7 +22,7 @@ export function comNevoa(mat, uni) {
   const antes = mat.onBeforeCompile, chave = mat.customProgramCacheKey()
   mat.onBeforeCompile = (s, r) => {
     antes.call(mat, s, r)
-    Object.assign(s.uniforms, { uRuido: uni.uRuido, uAr: uni.uAr, uMira: uni.uMira, uSolNuvem: uni.uSolNuvem, uCorDoAr: uni.uCorDoAr, uNevoa: uni.uNevoa, uAreaNevoa: uni.uAreaNevoa, uCorNevoa: uni.uCorNevoa })
+    Object.assign(s.uniforms, { uRuido: uni.uRuido, uAr: uni.uAr, uMira: uni.uMira, uSolNuvem: uni.uSolNuvem, uCorDoAr: uni.uCorDoAr, uNevoa: uni.uNevoa, uAreaNevoa: uni.uAreaNevoa, uCorNevoa: uni.uCorNevoa, uNevoaNaAgua: uni.uNevoaNaAgua })
     s.vertexShader = 'varying vec3 vNoMundo;\n' + s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
       vec4 noMundo = vec4(transformed, 1.0);
       #ifdef USE_INSTANCING
