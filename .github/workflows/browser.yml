@@ -20,7 +20,7 @@ jobs:
           - name: people-moves
             run: 'testar-gente.mjs andar ladeira gestos|../main/ferramentas/testar-gente.mjs andar ladeira gestos'
           - name: world-shadow
-            run: 'testar-mundo.mjs uso|../main/ferramentas/testar-mundo.mjs uso|testar-sombra.mjs|../main/ferramentas/testar-sombra.mjs'
+            run: '../main/ferramentas/testar-mundo.mjs uso|testar-mundo.mjs uso|../main/ferramentas/testar-mundo.mjs uso|testar-mundo.mjs uso|testar-sombra.mjs|../main/ferramentas/testar-sombra.mjs'
           - name: game
             run: 'testar-jogo.mjs uso|../main/ferramentas/testar-jogo.mjs uso'
           - name: cost-people
