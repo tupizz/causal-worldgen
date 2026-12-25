@@ -96,6 +96,7 @@ Touch a misty place in those hours and the answer ends with the cause.
 - Every material already passed its colour through `comAr` in `mundo/ar.js`.
   There the layer is added up from the point to its top along the line of sight.
   A wall therefore comes out of the mist as it rises, and what stands behind a bank is seen through all of it.
+- Over water the mist takes the blue of the water and hides at most half of it (`mundo/aguas.js`), so rivers stay light blue at any hour while their banks are white.
 - Moving noise thins the layer between banks, which drift with the wind.
 - It takes the colour of the hour and shines a little when the sun stands behind it.
   Lit windows are added over it, so their light comes through.
