@@ -82,11 +82,12 @@ const cedo = await tocar(); ver(/Há neblina aqui: .+/.test(cedo.r), `6h30: toca
 await por(12); const tarde = await tocar(); ver(tarde.r.length > 0 && !/neblina/.test(tarde.r), 'meio-dia: a resposta não fala de neblina')
 // Dust: nobody raises it from paving, grass or water, and what is raised shows and then settles.
 const po = await p.evaluate(async () => {
-  const P = mundo.poeira, t = mundo.uni.uTempo, { x, y, z } = mundo.vista, espera = (ms) => new Promise((r) => setTimeout(r, ms)), antes = t.value
-  mundo.ver(x, z, 8); await espera(700); P.malha.visible = false; const sem = pintar()
+  const P = mundo.poeira, t = mundo.uni.uTempo, { x, y, z } = mundo.vista, espera = (ms) => new Promise((r) => setTimeout(r, ms)), antes = t.value, seguir = P.seguir
+  // Moving the clock moves the villagers too, and their steps raise dust of their own: here only what the test raises counts.
+  P.seguir = () => {}; mundo.ver(x, z, 8); await espera(700); P.malha.visible = false; const sem = pintar()
   for (let i = 0; i < 12; i++) P.levantar(x + Math.cos(i) * 2, y + 2.5, z + Math.sin(i) * 2, 0.3, 0.7, i % 3)
   t.value = antes + 0.5; await espera(300); const vista = P.malha.visible; P.malha.visible = false; const s2 = pintar(); P.malha.visible = true; const cheio = diferenca(pintar(), s2)
-  t.value = antes + 3; await espera(300); const depois = P.malha.visible; t.value = antes
+  t.value = antes + 3; await espera(300); const depois = P.malha.visible; t.value = antes; P.seguir = seguir
   return { cheio, vista, depois, largura: sem.W }
 })
 ver(po.vista && po.cheio.mudou > 0.0005, `poeira levantada aparece (${(po.cheio.mudou * 100).toFixed(2)}% dos pontos)`)
