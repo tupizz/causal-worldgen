@@ -80,10 +80,8 @@ export function materialDaAgua(uni) {
       }
       float bolha = smoothstep(0.25, 0.75, b * 0.45 + c * 0.55), branca = smoothstep(0.55, 0.90, espuma * 0.55 + bolha * 0.65 - 0.06) * smoothstep(0.03, 0.3, espuma);
       cor = mix(cor, vec3(0.93, 0.97, 0.98), branca * 0.9);
-      cor *= uLuzAgua * mix(vec3(0.52, 0.60, 0.70), vec3(1.0), sombra); cobre = max(cobre, max(branca * 0.92, brilho * 0.8));
-      // Mist over water takes the blue of the water and only half hides it, so a river is blue at any hour. It also covers the bed, which lies in the white mist of the land.
-      if (uAreaNevoa.w > 0.0) { vec2 v = neblina(vMundo); cor = mix(cor, vec3(0.60, 0.83, 1.06) * dot(uCorNevoa, vec3(0.3, 0.6, 0.1)) * (0.88 + 0.24 * v.y), v.x * 0.5); cobre = mix(cobre, 0.95, v.x); }
-      cor = comVeu(cor, vMundo);
+      cor *= uLuzAgua * mix(vec3(0.52, 0.60, 0.70), vec3(1.0), sombra); cor = comAr(cor, vMundo);
+      cobre = max(cobre, max(branca * 0.92, brilho * 0.8));
       gl_FragColor = vec4(cor, cobre * smoothstep(-0.02, 0.07, vProf) * uAguas);`)
   }
   return mat
