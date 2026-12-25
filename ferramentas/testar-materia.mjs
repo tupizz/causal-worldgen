@@ -5,7 +5,7 @@
 import { resolve } from 'node:path'
 import { raiz } from './navegador.mjs'
 import { abrirNavegador } from './medidor.mjs'
-import { segundoDe } from '../engine/hora.js'
+import { DIA, segundoDe } from '../engine/hora.js'
 
 const antiga = process.argv[2], navegador = await abrirNavegador(), VISTAS = [['perto', 7], ['vila', 24]]
 let falhas = 0
@@ -62,7 +62,7 @@ for (const [vista, alt] of VISTAS) {
 await Promise.all(paginas.map((p) => p.context().close()))
 
 // --- the air: one page whose clock is moved ---
-const p = await abrir(raiz + 'mundo.html', ''), por = async (h, espera = 700) => { await p.evaluate((t) => mundo.relogio.por(t), 720 + segundoDe(h)); await p.waitForTimeout(espera); await p.waitForFunction(() => mundo.cheio()); await p.waitForTimeout(300) }
+const p = await abrir(raiz + 'mundo.html', ''), por = async (h, espera = 700) => { await p.evaluate((t) => mundo.relogio.por(t), 2 * DIA + segundoDe(h)); await p.waitForTimeout(espera); await p.waitForFunction(() => mundo.cheio()); await p.waitForTimeout(300) }
 await p.evaluate(() => mundo.ver(mundo.alvo.x, mundo.alvo.z, 24))
 await por(12)
 const dia = await p.evaluate(() => ({ nevoa: mundo.uni.uAreaNevoa.value.w, graos: mundo.poeira.proprios.uGraos.value }))

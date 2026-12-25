@@ -4,7 +4,7 @@
 import { mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { abrirNavegador } from './medidor.mjs'
-import { segundoDe } from '../engine/hora.js'
+import { DIA, segundoDe } from '../engine/hora.js'
 
 const args = process.argv.slice(2), opcao = (n, d) => { const i = args.indexOf(n); return i < 0 ? d : args.splice(i, 2)[1] }, chave = (n) => { const i = args.indexOf(n); if (i >= 0) args.splice(i, 1); return i >= 0 }
 const mundos = opcao('--mundos', '2').split(','), horas = opcao('--horas', '7,12,18.5,22').split(',').map(Number), vistas = opcao('--vistas', 'perto,vila,longe').split(','), celular = chave('--celular')
@@ -21,7 +21,7 @@ for (const m of mundos) {
     await p.evaluate(([x, z, a]) => mundo.ver(x, z, a, Math.PI / 4), [...casa, ALTURA[v]])
     await p.waitForTimeout(300); await p.waitForFunction(() => mundo.cheio(), null, { timeout: 120000 })
     for (const h of horas) {
-      await p.evaluate((t) => mundo.relogio.por(t), 720 + segundoDe(h))
+      await p.evaluate((t) => mundo.relogio.por(t), 2 * DIA + segundoDe(h))
       // The pictures of plants and houses follow the light a few per frame.
       await p.waitForTimeout(900)
       await p.screenshot({ path: `${pasta}/m${m}-${v}-${h}${celular ? '-celular' : ''}.jpg`, type: 'jpeg', quality: 92 })
