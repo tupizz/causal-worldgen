@@ -46,8 +46,9 @@ export function criarObras({ mundo, chao, v, gente, moradia }) {
 
   // --- the working day: nobody builds in the dark ---
   // Each stops and starts at a moment of their own, so they do not all leave together. The first day begins with the work under way.
-  const ABRE = segundoDe(6.6), FECHA = segundoDe(18.3)
-  const fecha = (q) => Math.floor(trilha.get(q).t / DIA) * DIA + FECHA + turma.indexOf(q) * 6, abre = (q) => Math.floor(trilha.get(q).t / DIA) * DIA + DIA + ABRE + turma.indexOf(q) * 7
+  // Whoever has far to go stops earlier, to be home by dark: `aCasa` holds how long the way from the site is for each.
+  const ABRE = segundoDe(6.6), FECHA = segundoDe(18.3), aCasa = new Map()
+  const fecha = (q) => Math.floor(trilha.get(q).t / DIA) * DIA + FECHA + turma.indexOf(q) * 3 - Math.max(0, (aCasa.get(q) ?? 0) - 10), abre = (q) => Math.floor(trilha.get(q).t / DIA) * DIA + DIA + ABRE + turma.indexOf(q) * 4
   // Home for the night, and back at `volta` in the morning.
   function dormir(q, volta) {
     const e = trilha.get(q), casa = porta(q.casa), em = [casa[0] - v.x, chao.altura(...casa), casa[1] - v.z]
@@ -96,8 +97,9 @@ export function criarObras({ mundo, chao, v, gente, moradia }) {
     const fontes = Object.fromEntries(Object.keys(precisa).map((m) => [m, fonte[m]()]))
 
     // --- everyone walks to the site ---
+    for (const q of turma) aCasa.set(q, passos(via(base, porta(q.casa))))
     for (const q of turma) esperar(q, inicio, d('Descansa antes da próxima casa.', 'Rests before the next house.'))
-    const tarde = turma.some((q) => trilha.get(q).t + 40 > fecha(q))
+    const tarde = turma.some((q) => trilha.get(q).t + 20 > fecha(q))
     for (const q of turma) { const e = trilha.get(q); if (tarde) { dormir(q, base); continue } const de = e.segs.length ? paraMundo(e.segs.at(-1).p) : e.onde; andar(q, via(de, base), { f: d('Vai para o canteiro da casa nova.', 'Walks to the site of the new house.') }); e.alto = null }
 
     // --- the loads: enough trips that nobody waits long ---
@@ -113,7 +115,7 @@ export function criarObras({ mundo, chao, v, gente, moradia }) {
       // A load that would not be back before dark waits for the morning.
       const caminhar = () => via(e.segs.length ? paraMundo(e.segs.at(-1).p) : e.onde, f.ali), traz = via(f.ali, pilha.pe)
       let ida = caminhar()
-      if (e.t + passos(ida) + passos(traz) + 9 > fecha(q) + 12) { dormir(q, base); ida = caminhar() }
+      if (e.t + passos(ida) + passos(traz) + 9 > fecha(q) + 6) { dormir(q, base); ida = caminhar() }
       const longe = metros(Math.hypot(f.ali[0] - t.x, f.ali[1] - t.z))
       andar(q, ida, { c: ferramenta, f: d(`${f.que} ${f.onde}, a ${longe} da obra: falta ${rotulo.toLowerCase()} no canteiro.`, `${f.que} ${f.onde}, ${longe} from the site, which is short of ${rotulo.toLowerCase()}.`), obra: k })
       fazer(q, 7, { p: ida.slice(-3), g: gesto, t: f.toca, c: ferramenta, olha: [f.olha[0] - v.x, f.olha[1] - v.z], f: d(`${f.que} ${f.onde} para a casa nova.`, `${f.que} ${f.onde} for the new house.`), obra: k })
@@ -251,15 +253,15 @@ export function criarObras({ mundo, chao, v, gente, moradia }) {
     for (const q of construtores) { const e = trilha.get(q); if (e.alto) { const [u, w] = paraDentro(t, ...base); andar(q, rota(e, { u, w, y: 0 }), { f: d('Desce e olha a casa pronta.', 'Climbs down to look at the finished house.') }); e.alto = null } }
     const acaba = () => Math.max(livre, ...turma.map((q) => trilha.get(q).t)) + 2
     // Whoever is done a night before the last one sleeps at home and comes back to see the house.
-    for (const q of construtores) if (acaba() > fecha(q) + 30) dormir(q, base)
+    for (const q of construtores) if (acaba() > fecha(q) + 15) dormir(q, base)
     const fim = acaba()
     // Whoever has carried everything stays by the heaps, mixing mortar, until the house is done.
     const pilhaDeMassa = montes.pedra ?? Object.values(montes)[0]
     for (const [n, q] of carregadores.entries()) if (!construtores.includes(q) && pilhaDeMassa) { const [px, pz] = pilhaDeMassa.pe, lado = [[0, 0], [1.1, 0], [-1.1, 0], [0, 1.1], [0, -1.1]].slice(n).find(([a, b]) => chao.pesar(px + a, pz + b)) ?? [0, 0]; const onde = [px + lado[0], pz + lado[1]], e = trilha.get(q)
       andar(q, via(paraMundo(e.segs.at(-1).p), onde), { c: 'pa', f: d('Volta ao canteiro para amassar o barro.', 'Goes back to the site to mix the mortar.'), obra: k })
-      // Day after day, until the house is done; a last half minute after dusk is not worth the way home.
+      // Day after day, until the house is done; a last quarter of a minute after dusk is not worth the way home.
       while (fim - 2 > e.t) {
-        const ate = fim - 2 < fecha(q) + 30 ? fim - 2 : fecha(q)
+        const ate = fim - 2 < fecha(q) + 15 ? fim - 2 : fecha(q)
         if (ate > e.t) fazer(q, ate - e.t, { p: pontos(chao, v, [onde]), g: 'misturar', c: 'pa', olha: [pilhaDeMassa.x - v.x, pilhaDeMassa.z - v.z], f: d('Amassa o barro no canteiro, para assentar as peças.', 'Mixes mortar at the site for bedding the pieces.'), obra: k })
         if (fim - 2 > e.t) dormir(q, onde)
       }

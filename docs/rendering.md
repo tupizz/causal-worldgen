@@ -24,7 +24,7 @@ Call `amaciar(sun)` after changing the shadow camera or the size of the map, and
 ### The hour of the day
 
 Only the endless world changes with the hour; every other page stays at eleven in the morning.
-A day lasts twelve minutes of the world's clock, and the hours from first to last light pass slower than those of the dark.
+A day lasts six minutes of the world's clock, and the hours from first to last light pass slower than those of the dark.
 The page always opens by day: a clock left in the dark goes on to the next morning, and never back.
 Add `?hora=18.5` to the address to hold the light at one hour, so that a picture can be taken twice.
 The residents start at that hour too, and then go on with their day.

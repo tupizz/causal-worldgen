@@ -2,7 +2,7 @@
 
 ## A day
 
-A day lasts twelve minutes and is the same for everybody (`engine/hora.js`).
+A day lasts six minutes and is the same for everybody (`engine/hora.js`).
 Each resident's day is a loop of segments, so where somebody is follows from the clock alone, with no simulation running in the background.
 
 ```mermaid
@@ -24,7 +24,7 @@ People leave in the morning and come home in the late afternoon, each at a momen
 ## A night
 
 Most residents spend the night at home, asleep.
-In 24 villages of three worlds, 42 of 334 people were out at ten in the evening, 21 at one in the morning and nobody at three.
+In 24 villages of three worlds, 18 of 334 people were out at ten in the evening, 37 at eleven, 23 at one in the morning and nobody at three.
 Whoever is out in the dark carries a lantern and has one of these reasons, which the engine names in `motivo`:
 
 | `motivo` | Who | Why |
@@ -61,8 +61,8 @@ Children and old people live there too, and have days of their own.
 
 The plan of a village reserves up to six more lots from the same rules (`FUTUROS` in `engine/povo.js`).
 Residents fetch stone, wood, clay and tiles from where they exist, carry them to the site and build one house at a time.
-Nobody builds in the dark: at the end of the day the builders climb down and go home, and in the morning they go on from the same piece.
-Across 144 houses in 24 villages of three worlds, building one took a median of 27 minutes, nights included, from 15 to 46.
+Nobody builds in the dark: at the end of the day the builders climb down and go home, sooner if they live far from the site, and in the morning they go on from the same piece.
+Across 144 houses in 24 villages of three worlds, building one took a median of 31 minutes, nights included, from 18 to 54.
 
 ## Fifteen stages
 

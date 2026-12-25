@@ -4,8 +4,8 @@ import { estadoDe } from '../engine/crescer.js'
 import { vestirGrupo } from '../jogo/gente/aparencia.js'
 import { DIA, horaDe, segundoDe } from '../engine/hora.js'
 
-// A visitor arrives with the first walls already going up.
-const INICIO = 230, FOLGA = 0.55
+// A visitor arrives on the second morning, with the first walls already going up.
+const INICIO = DIA + segundoDe(11), FOLGA = 0.55
 // The page always opens by day. A clock left in the dark goes on to the next morning, and never back, or a wall would come down again.
 const MANHA = 8, TARDE = 17
 const deDia = (t) => { const h = horaDe(t), s = segundoDe(MANHA); return h >= MANHA && h <= TARDE ? t : t + (((s - t) % DIA) + DIA) % DIA }
