@@ -28,6 +28,7 @@ flowchart TB
 ## The endless world page
 
 The heavy work runs in web workers, so the screen does not stop while land is being computed.
+They also paint the textures of the ground and of the walls while the page opens.
 Where a viewer forbids workers, the page does the same work itself in small bites.
 
 ```mermaid

@@ -52,7 +52,7 @@ How each can go wrong is listed in [`ferramentas/FALHAS-MATERIA.md`](../ferramen
 - **Noise** lives in `cena/ruido.js`, for JavaScript and for the shaders.
   Wear, damp and moss read the same three sizes of noise (`escalas`), so they gather in the same places on a wall and the table is read once for all three.
   A detail smaller than a point of the screen fades out (`nit`), so it never flickers.
-- **Normal maps** are drawn when the page opens (`cena/pele.js`): broken stone, chiselled stone, plaster, fired clay, wood, thatch and cloth.
+- **Normal maps** are drawn when the page opens (`cena/pintar-pele.js`, in a worker on the world page): broken stone, chiselled stone, plaster, fired clay, wood, thatch and cloth.
   The slant of the surface is worked out from the drawing, in metres, so the relief is the same at any zoom and follows the sun at every hour.
   The graphics card blurs the map with distance, so the relief lies down flat before it can sparkle.
   Trunks of near plants and the ground of the village use the same maps; the ground of the endless world has its own, in `cena/solo.js`.
@@ -74,7 +74,7 @@ The map also knows what is hidden behind a house, so it leaves no halo around it
 ## Ground
 
 The land is one shared grid per square, coloured from what the engine knows about each point: climate, rock, road, field, shore.
-`cena/solo.js` computes seven materials (grass, clover, earth, sand, mud, stone and fallen leaves), and `mundo/terreno.js` picks the strongest ones at each point and lets them meet by their own relief, so stones stick out of the earth and grass creeps between them.
+`cena/pintar-solo.js` computes seven materials (grass, clover, earth, sand, mud, stone and fallen leaves), and `mundo/terreno.js` picks the strongest ones at each point and lets them meet by their own relief, so stones stick out of the earth and grass creeps between them.
 The ground is painted after whatever stands on it, so hidden pixels are never shaded.
 
 ## Water

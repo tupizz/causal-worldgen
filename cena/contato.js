@@ -7,10 +7,10 @@ export const CONTATO = /* glsl */ `
   uniform sampler2D uContato; uniform vec4 uAreaContato; // corner of the map, one over its size, how much of it shows
   float contato(vec2 p) { return uAreaContato.w <= 0.0 ? 1.0 : mix(1.0, textureLod(uContato, (p - uAreaContato.xy) * uAreaContato.z, 0.0).r, uAreaContato.w); }
 `
-const QUADRO = { pos: [-1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1], idx: [0, 2, 1, 0, 3, 2] }
+const QUADRO = { pos: [-1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1], idx: [0, 2, 1, 0, 3, 2], esfera: new THREE.Sphere(new THREE.Vector3(), Math.SQRT2) }
 const instancias = (attrs) => {
   const g = new THREE.InstancedBufferGeometry()
-  g.setAttribute('position', new THREE.Float32BufferAttribute(QUADRO.pos, 3)); g.setIndex(QUADRO.idx)
+  g.setAttribute('position', new THREE.Float32BufferAttribute(QUADRO.pos, 3)); g.setIndex(QUADRO.idx); g.boundingSphere = QUADRO.esfera
   for (const [nome, dados, n] of attrs) { const a = new THREE.InstancedBufferAttribute(dados, n); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(nome, a) }
   return g
 }

@@ -114,7 +114,7 @@ export function amaciar(sol) {
 // This gives the painter the picture and everyone else the depth: the painter asks for `getFrameExtents` just before it starts
 // and for `getFrustum` once the target is set up.
 function guardarFundura(sombra) {
-  const { x, y } = sombra.mapSize, fundo = new THREE.DepthTexture(x, y, THREE.UnsignedIntType), alvo = new THREE.WebGLRenderTarget(x, y, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture: fundo })
+  const { x, y } = sombra.mapSize, fundo = new THREE.DepthTexture(x, y, THREE.UnsignedIntType), alvo = new THREE.WebGLRenderTarget(x, y, { format: THREE.RedFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture: fundo }) // nobody reads the picture, so it is as small as one can be
   fundo.compareFunction = THREE.LessEqualCompare
   fundo.minFilter = fundo.magFilter = THREE.LinearFilter
   let pintando = false

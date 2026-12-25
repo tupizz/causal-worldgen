@@ -34,6 +34,9 @@ export function criarChao({ terra, povo, mato }, v) {
     const g = portaDoCampo(t) * (t.D / 2), k = (g - av) / (bv - av || 1e-9)
     return !(k >= 0 && k <= 1 && Math.abs(au + (bu - au) * k) < 0.55)
   })
+  // Most of the land has no field nearby, and there no fence has to be asked about.
+  const cercas = new Int8Array(n * n).fill(-1)
+  const cercado = (c, x, z) => (cercas[c] >= 0 ? cercas[c] : (cercas[c] = +campos.some((t) => !(Math.abs(x - t.x) > 12 || Math.abs(z - t.z) > 12)))) === 1
   const reta = (a, b) => { const k = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.3); let p = a; for (let i = 1; i <= k; i++) { const q = [a[0] + ((b[0] - a[0]) * i) / k, a[1] + ((b[1] - a[1]) * i) / k]; if (!pesar(...q) || pula(p[0], p[1], q[0], q[1])) return false; p = q } return true }
   const ponto = (c) => [x0 + (c % n) * PASSO, z0 + Math.floor(c / n) * PASSO]
   // Over a river or a lake, with no bridge underfoot.
@@ -48,24 +51,39 @@ export function criarChao({ terra, povo, mato }, v) {
   const perto = ([x, z]) => { const a = Math.round((x - x0) / PASSO), b = Math.round((z - z0) / PASSO); let m = -1, e = 1e9; for (let r = 1; r <= 7 && m < 0; r += 2) for (let j = b - r; j <= b + r; j++) for (let i = a - r; i <= a + r; i++) { if (i < 0 || j < 0 || i >= n || j >= n || !custo(i + j * n)) continue; const d = (x0 + i * PASSO - x) ** 2 + (z0 + j * PASSO - z) ** 2; if (d < e) { e = d; m = i + j * n } } return m }
   // Cheapest way between two cells, looking towards the goal first.
   const g = new Float32Array(n * n), veio = new Int32Array(n * n), visto = new Int32Array(n * n)
+  // The cells still to look at, as a heap in two flat lists: how promising each is, and which.
+  let peso = new Float64Array(4096), quais = new Int32Array(4096), cheia = 0
+  function entra(p, c) {
+    if (cheia === peso.length) { const a = new Float64Array(cheia * 2), b = new Int32Array(cheia * 2); a.set(peso); b.set(quais); peso = a; quais = b }
+    let k = cheia++
+    while (k) { const m = (k - 1) >> 1; if (peso[m] <= p) break; peso[k] = peso[m]; quais[k] = quais[m]; k = m }
+    peso[k] = p; quais[k] = c
+  }
+  function sai() {
+    const c = quais[0], p = peso[--cheia], u = quais[cheia]
+    let k = 0
+    for (;;) { let m = 2 * k + 1; if (m >= cheia) break; if (m + 1 < cheia && peso[m + 1] < peso[m]) m++; if (peso[m] >= p) break; peso[k] = peso[m]; quais[k] = quais[m]; k = m }
+    peso[k] = p; quais[k] = u
+    return c
+  }
+  const LADOS = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [-1, 1, 1.414], [1, -1, 1.414], [-1, -1, 1.414]]
   let vez = 0
   function procurar(de, ate, limite) {
     vez++
-    const ex = ate % n, ez = Math.floor(ate / n), fila = [[0, de]]
+    const ex = ate % n, ez = Math.floor(ate / n)
+    cheia = 0; entra(0, de)
     g[de] = 0; visto[de] = vez; veio[de] = -1
-    const entra = (q) => { let k = fila.push(q) - 1; while (k) { const p = (k - 1) >> 1; if (fila[p][0] <= q[0]) break; fila[k] = fila[p]; k = p } fila[k] = q }
-    const sai = () => { const t = fila[0], u = fila.pop(); if (fila.length) { let k = 0; for (;;) { let c = 2 * k + 1; if (c >= fila.length) break; if (c + 1 < fila.length && fila[c + 1][0] < fila[c][0]) c++; if (fila[c][0] >= u[0]) break; fila[k] = fila[c]; k = c } fila[k] = u } return t }
-    for (let voltas = 0; fila.length && voltas < limite; voltas++) {
-      const c = sai()[1]
+    for (let voltas = 0; cheia && voltas < limite; voltas++) {
+      const c = sai()
       if (c === ate) return true
-      const i = c % n, j = (c - i) / n, [cx, cz] = ponto(c)
-      for (const [u, w, d] of [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [-1, 1, 1.414], [1, -1, 1.414], [-1, -1, 1.414]]) {
-        const a = i + u, b = j + w, q = a + b * n
-        if (a < 0 || b < 0 || a >= n || b >= n || !custo(q) || (u && w && (!custo(c + u) || !custo(c + w * n))) || pula(cx, cz, cx + u * PASSO, cz + w * PASSO)) continue
+      const i = c % n, j = (c - i) / n, cx = x0 + i * PASSO, cz = z0 + j * PASSO, cerca = cercado(c, cx, cz)
+      for (let l = 0; l < 8; l++) {
+        const [u, w, d] = LADOS[l], a = i + u, b = j + w, q = a + b * n
+        if (a < 0 || b < 0 || a >= n || b >= n || !custo(q) || (u && w && (!custo(c + u) || !custo(c + w * n))) || (cerca && pula(cx, cz, cx + u * PASSO, cz + w * PASSO))) continue
         const t = g[c] + d * custo(q)
         if (visto[q] === vez && t >= g[q] - 1e-4) continue
         g[q] = t; visto[q] = vez; veio[q] = c
-        entra([t + Math.hypot(a - ex, b - ez), q])
+        entra(t + Math.hypot(a - ex, b - ez), q)
       }
     }
     return false

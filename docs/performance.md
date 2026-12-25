@@ -57,6 +57,9 @@ A graphics card that was idle runs its first second or two much faster, so the f
 Discard the first round, change the order of the pages, and measure a page against its own copy to learn the size of the error.
 Wait for `mundo.apurando` to reach zero before counting triangles, as the shorter lists of the buildings arrive after the view is complete.
 
+For the processor, a frame can also be timed by what its thread really worked, from Chrome's own trace (`tdur` of `FireAnimationFrame`).
+Waiting for a free core does not count there, so on a busy machine a page and its copy stay within 1 to 3% of each other.
+
 ## What was learned
 
 - Draw the ground after what stands on it, or covered pixels are painted for nothing.
@@ -84,6 +87,19 @@ Wait for `mundo.apurando` to reach zero before counting triangles, as the shorte
   They are now looked for and painted on one frame in four, and laid over the still marks in a single draw instead of two.
 - When several pages are compared, the one opened last can look up to 14% dearer to the processor than a copy of itself opened first. Measure in both orders, or switch a part on and off inside one page.
 - The page draws fewer pixels on a slow machine, so two pages compared on a busy one may not be drawing the same picture. Hold `mundo.escala` while comparing.
+- Paint the textures of the ground and of the walls in the workers. On the page they held everything up while it opened; the land now waits for them, so nobody sees it bare.
+- Let the browser unpack the page (`DecompressionStream` in `ferramentas/abrir-pacote.js`). It does so off the main thread, and older browsers still use the JavaScript version.
+- Three.js works out where every object is on every frame, even hidden ones. Land and buildings never move once placed, so `mundo/firme.js` does it once and only asks again about wheels and sails.
+- Small things repeated on every building should share one draw. The flowers of thirteen houses took thirteen draws; `mundo/floreiras.js` makes them one, and the frame of a phone got 4 to 5% cheaper.
+- Repainting shadows, reflection and the marks of feet on the same frame made that frame the slowest. Feet and reflection now wait for a frame without shadows.
+- A wall turned away from the sun gets nothing from it, so its shadow is not read (`sombraOnde` in `cena/luz-que-entra.js`). The same goes for a second or third ground material too weak to show, and for wear whose weight is zero. Every point keeps its colour, and the graphics card went from 106% to about 101% of the version before matter and air.
+- In code that runs for every corner or every step, a small list each time is the main cost. Flat number arrays took the shade at the foot of a building to 56% of its cost, and the ways of the residents to 85%.
+- A function that runs for every corner should always receive the same kinds of list. The far sketches gave `cena/gravar.js` plain lists while the buildings gave it number arrays, and from the first sketch on each building took 72 ms to make in place of 43.
+  Timing buildings alone hid it, so measure a worker with the orders of a real visit, in their order.
+- Checking that a solid is closed by joining numbers into text took a third of the time of making another village (`fechado` in `cena/empe.js`). Whole numbers do the same.
+- To know how wide a plant is from any height, only the outline of its corners matters: a thousand points in place of 800 thousand.
+- The shadow map keeps a colour picture next to its depth because Three.js asks for one, and nobody reads it. With one byte for each point instead of four, the computer frees 48 MB of the graphics card and a phone 12 MB.
+- What did not help: skipping solids already covered in the shade at the foot of a building. Only 18% could be skipped, and finding out which cost as much.
 - Order the faces of buildings in the workers (`mundo/montar.js`), where it does not hold up the page.
 
 The measurements were made on an Apple M5 Max.

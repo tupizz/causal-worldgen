@@ -12,6 +12,8 @@ import { criarFiguras } from './figuras.js'
 import { criarRetratos } from './retratos.js'
 import { criarAr } from './ar.js'
 import { soltar } from './soltar.js'
+import { Firme } from './firme.js'
+import { criarFloreiras } from './floreiras.js'
 import { criarEngine } from '../engine/engine.js'
 import { criarBonecos, vestir } from '../jogo/bonecos.js'
 import { criarMoradores, criarRelogio } from './moradores.js'
@@ -25,7 +27,7 @@ import { neblinaNaHora } from '../engine/neblina.js'
 import { Line2 } from 'three/addons/lines/Line2.js'
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js'
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js'
-import { texturaDeRuido } from '../cena/texturas.js'
+import { texturaDeRuido, chegou } from '../cena/texturas.js'
 import { texturaDaPele } from '../cena/pele.js'
 import { texturaDosSolos } from '../cena/solo.js'
 import { SOL, ELEVACAO } from '../cena/luz.js'
@@ -39,6 +41,7 @@ const $ = (id) => document.getElementById(id), url = new URLSearchParams(locatio
 const CE = Math.cos(ELEVACAO), SE = Math.sin(ELEVACAO), PERTO = 5.5, LONGE = 150
 // Half the height of the view, in metres, where one amount of detail gives way to the next.
 const TROCA = pequeno ? [17, 50] : [21, 62]
+const LADO_DO_SOLO = pequeno ? 256 : 512
 
 // --- stage ---
 const renderer = new THREE.WebGLRenderer({ canvas: $('cena'), antialias: true, preserveDrawingBuffer: captura, powerPreference: 'high-performance' })
@@ -47,7 +50,7 @@ renderer.debug.checkShaderErrors = captura
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false
 const cena = new THREE.Scene(), camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 1500)
 cena.background = revelada(0xe4ecec)
-const uni = { uTempo: { value: 0 }, uPixel: { value: 0.05 }, uSol: { value: SOL }, uRuido: { value: texturaDeRuido() }, uPele: { value: texturaDaPele() }, uCinza: { value: 0 }, uSolos: { value: texturaDosSolos(pequeno ? 256 : 512) }, uRelevo: { value: 0 }, uClima: { value: 0 }, uAguas: { value: 1 }, uVias: { value: 1 }, uCampos: { value: 1 }, uCasas: { value: 1 }, uMata: { value: 1 } }
+const uni = { uTempo: { value: 0 }, uPixel: { value: 0.05 }, uSol: { value: SOL }, uRuido: { value: texturaDeRuido() }, uPele: { value: texturaDaPele(null) }, uCinza: { value: 0 }, uSolos: { value: texturaDosSolos(LADO_DO_SOLO, null) }, uRelevo: { value: 0 }, uClima: { value: 0 }, uAguas: { value: 1 }, uVias: { value: 1 }, uCampos: { value: 1 }, uCasas: { value: 1 }, uMata: { value: 1 } }
 revelar(renderer)
 const luzes = luzesDoDia(), { sol } = luzes
 sol.castShadow = true; sol.shadow.mapSize.setScalar(pequeno ? 2048 : 4096); sol.shadow.camera.near = 1; sol.shadow.camera.far = 1400
@@ -57,6 +60,7 @@ const contato = criarContato(renderer, uni, { pequeno, camadas: pequeno ? 56 : 1
 const contorno = new Line2(new LineGeometry(), new LineMaterial({ color: 0xf2a81d, linewidth: 2.5, depthTest: false, transparent: true })); contorno.renderOrder = 9; contorno.visible = false; contorno.frustumCulled = false; cena.add(contorno)
 const bonecos = criarBonecos(uni), fumaca = criarFumaca(uni); cena.add(bonecos.grupo, fumaca.malha)
 const retratos = criarRetratos(renderer, uni, { pequeno, semAr: ar.semAr }); cena.add(retratos.malha)
+const floreiras = criarFloreiras(figuras, cena)
 const reflexo = criarReflexo(renderer, uni, { pequeno }), nuvens = criarNuvens(renderer, uni, { pequeno })
 cena.add(nuvens.manto)
 const poeira = criarPoeira(uni, { pequeno, calmo: matchMedia('(prefers-reduced-motion: reduce)').matches }); cena.add(poeira.malha)
@@ -75,8 +79,8 @@ let sombraViva = false, semSombraHa = 0
 let versao = 0, bruto = null // `bruto` only knows the big shapes; good enough to guess which squares are in sight
 const vista = { x: 0, z: 0, y: 0, alt: 40, giro: Math.PI / 4 }, alvo = { ...vista }
 const pedacos = new Map(), obras = new Map(), oficiais = criarOficiais({ sozinho: url.has('sozinho') })
-let nivel = 1, quer = 1, visiveis = [], obrasVistas = [], modelosFaltando = [...FICHAS.keys()], comeco = null, sombraVelha = true, passo = 5
-const chave = (n, i, j) => `${n}/${i}/${j}`
+let nivel = 1, quer = 1, visiveis = [], folhas = [], obrasVistas = [], modelosFaltando = [...FICHAS.keys()], pinturas = [['uSolos', { faz: 'solos', lado: LADO_DO_SOLO }], ['uPele', { faz: 'pele' }]], pintadas = 0, comeco = null, sombraVelha = true, passo = 5
+const PINTURAS = pinturas.length, chave = (n, i, j) => `${n}/${i}/${j}`
 
 // --- what the camera sees ---
 const dir = () => ({ dx: Math.cos(vista.giro), dz: -Math.sin(vista.giro), fx: Math.sin(vista.giro), fz: Math.cos(vista.giro) })
@@ -113,8 +117,9 @@ function planejar() {
   if (!visiveis.length) nivel = quer
   const vistos = nivel === quer ? lista : emVista(nivel)
   const agora = new Set(vistos.map((p) => p.k))
-  for (const [k, p] of pedacos) if (p.r && p.grupo.visible !== agora.has(k)) { p.grupo.visible = agora.has(k); if (p.marcas) contato.sujar(); sombraVelha = true }
+  for (const [k, p] of pedacos) if (p.r && pintadas === PINTURAS && p.grupo.visible !== agora.has(k)) { p.grupo.visible = agora.has(k); if (p.marcas) contato.sujar(); sombraVelha = true }
   visiveis = vistos.map((p) => pedacos.get(p.k)).filter((p) => p?.r)
+  folhas = visiveis.flatMap((p) => (p.grupo.visible ? p.grupo.children.filter((m) => m.userData.agua) : []))
   // Squares of the detail that is still arriving count as used, or a wide view would throw them away before showing them.
   const t = (plano = performance.now()); for (const p of visiveis) p.usado = t; for (const { k } of lista) { const p = pedacos.get(k); if (p) p.usado = t }
   // The life of each village in sight, and the houses its people have begun.
@@ -166,6 +171,8 @@ oficiais.escolher(() => {
   const v = versao, deste = (f) => (r) => { if (v === versao && r) f(r) }
   if (pergunta) { const { pedido, pronto } = pergunta; pergunta = null; return { pedido: { ...pedido, mundo }, pronto: deste(pronto) } }
   if (!comeco && !comecando) { comecando = true; return { pedido: { faz: 'comecar', mundo }, pronto: (r) => { comecando = false; if (v === versao && r) chegar(r); else planejar() } } }
+  // The land waits for what it is made of, and all of it is painted at once by whoever is free.
+  if (pinturas.length) { const q = pinturas.shift(); return { pedido: q[1], pronto: (r) => { if (!r) { pinturas.push(q); return } chegou(uni[q[0]].value, r.dados); if (++pintadas === PINTURAS) planejar() } } }
   if (modelosFaltando.length) { const f = modelosFaltando.shift(); return { pedido: { faz: 'modelo', ficha: f }, pronto: (r) => { if (!r) { modelosFaltando.push(f); return } figuras.receber(f, r); if (++modelos === FICHAS.length) { figuras.prontas(); sombraVelha = true } } } }
   while (pedidos.length) {
     const p = pedidos.shift()
@@ -193,7 +200,7 @@ oficiais.escolher(() => {
 let modelos = 0, comecando = false, pergunta = null
 
 function receberPedaco(p, r) {
-  const L = LADO[p.n], g = new THREE.Group(), x0 = p.i * L, z0 = p.j * L, meio = (r.baixo + r.alto) / 2, esfera = new THREE.Sphere(new THREE.Vector3(L / 2, meio, L / 2), L * 0.72 + (r.alto - r.baixo) / 2 + 6)
+  const L = LADO[p.n], g = new Firme(), x0 = p.i * L, z0 = p.j * L, meio = (r.baixo + r.alto) / 2, esfera = new THREE.Sphere(new THREE.Vector3(L / 2, meio, L / 2), L * 0.72 + (r.alto - r.baixo) / 2 + 6)
   g.position.set(x0, 0, z0)
   g.add(malhaDoTerreno(r, matChao, L))
   if (r.agua) g.add(malhaDaAgua(r.agua, matAgua, L))
@@ -227,7 +234,7 @@ function receberObra(p, r) {
   m.grupo.add((o.flora = new THREE.Group()))
   // Flowers of the building stand in the world, because pictures always face the camera.
   const c = Math.cos(p.giro), k = Math.sin(p.giro), lugar = (f) => [f.x * c + f.z * k, f.y, f.z * c - f.x * k]
-  if (flor.length) { const d = new Float32Array(flor.length * 8); flor.forEach((f, i) => d.set([...lugar(f), f.k ?? 1, f.ficha, f.tom ?? 0, i, f.brilho ?? 1], i * 8)); const s = figuras.malha(d, { comSombra: false }); s.rotation.y = -p.giro; o.flora.add(s); o.flores = s }
+  if (flor.length) { const d = new Float32Array(flor.length * 8); flor.forEach((f, i) => d.set([...lugar(f), f.k ?? 1, f.ficha, f.tom ?? 0, i, f.brilho ?? 1], i * 8)); o.flora.add((o.flores = floreiras.guardar(d, p.giro))) }
   for (const h of r.plantas) if (h.ficha < 0) { const a = FICHAS.findIndex((f) => f.sp === 'hera' && f.v === (h.v ?? 0) % 4), q = figuras.malhas[a]; if (!q) continue; const e = new THREE.InstancedMesh(q.geometry, figuras.vivos.folha, 1); e.setMatrixAt(0, new THREE.Matrix4().compose(new THREE.Vector3(h.x, h.y, h.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), h.giro ?? 0), new THREE.Vector3().setScalar(h.k ?? 1))); e.receiveShadow = true; o.flora.add(e) }
   if (captura || calmo || nivel === 2) o.nasce = -1e9
   else m.vestir(o.roupa = matPredio.nascendo())
@@ -255,7 +262,7 @@ function criar(leva) {
   for (const o of obras.values()) if (o.malha) soltarObra(o)
   pedacos.clear(); obras.clear(); ar.outraTerra(); faixas.clear(); visiveis = []; obrasVistas = []; pedidos = []
   vivos = []; moradores.limpar(); for (const s of canteiros.sitios.values()) contato.devolver(s.rente); canteiros.limpar(); pedidas.clear(); relogio.abrir()
-  for (const n of nomes.values()) n.el.remove(); nomes.clear()
+  for (const n of nomes.values()) n.el.remove(); nomes.clear(); emOrdem = null; folhas = []
   fecharCartao()
   bruto = criarEngine(mundo)
   comeco = leva ? null : { fica: true }
@@ -268,11 +275,17 @@ function chegar(c) { comeco = c; vista.x = alvo.x = c.x; vista.z = alvo.z = c.z;
 
 // --- names of the villages ---
 const nomes = new Map(), v3 = new THREE.Vector3()
-function nomear(v) { if (nomes.has(v.id)) return; const el = document.createElement('button'); el.className = 'nome'; el.innerHTML = `<b></b>`; el.firstChild.textContent = v.nome; el.onclick = () => irPara(v); $('nomes').append(el); nomes.set(v.id, { ...v, el, on: null }) }
+function nomear(v) { if (nomes.has(v.id)) return; const el = document.createElement('button'); el.className = 'nome'; el.innerHTML = `<b></b>`; el.firstChild.textContent = v.nome; el.onclick = () => irPara(v); $('nomes').append(el); nomes.set(v.id, { ...v, el, on: null }); emOrdem = null }
 function irPara(v) { alvo.x = v.x; alvo.z = v.z; if (alvo.alt > TROCA[1] * 0.8) alvo.alt = TROCA[1] * 0.45 }
+let emOrdem = null
+const nomesVistos = new Float64Array(8)
 function porNomes() {
-  const W = innerWidth, H = innerHeight, postos = []
-  for (const n of [...nomes.values()].sort((a, b) => b.casas - a.casas)) {
+  const W = innerWidth, H = innerHeight, postos = [], agora = [vista.x, vista.y, vista.z, vista.alt, vista.giro, W, H, passo]
+  // A name moves only when the view does: by more than a thirtieth of a point of the screen.
+  if (emOrdem && agora.every((v, i) => Math.abs(v - nomesVistos[i]) <= (i < 3 ? vista.alt * 1e-4 : i < 5 ? 1e-5 : 0))) return
+  nomesVistos.set(agora)
+  emOrdem ??= [...nomes.values()].sort((a, b) => b.casas - a.casas)
+  for (const n of emOrdem) {
     v3.set(n.x, n.y + 11, n.z).project(camera)
     const x = (v3.x * 0.5 + 0.5) * W, y = (0.5 - v3.y * 0.5) * H, larg = n.nome.length * 7.3 + 20, on = passo > 2 && vista.alt > 15 && x > larg / 2 && x < W - larg / 2 && y > 60 && y < H - 70 && !postos.some(([a, b, l]) => Math.abs(a - x) < (l + larg) / 2 + 4 && Math.abs(b - y) < 30)
     if (on) { postos.push([x, y, larg]); n.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)` }
@@ -335,7 +348,7 @@ function tracar(q) { const o = [q[0], q[1], q[2]]; contorno.position.set(...o); 
 function fecharCartao() { $('cartao').hidden = true; contorno.visible = false; resposta = null; seguido = null; olhado = null }
 
 // --- layers, one cause after the other ---
-const CAMADAS = [{ uRelevo: 1, uClima: 0, uAguas: 0, uVias: 0, uCampos: 0, uCasas: 0, uMata: 0 }, { uAguas: 1 }, { uRelevo: 0, uClima: 1 }, { uClima: 0, uVias: 1 }, { uCampos: 1, uCasas: 1 }, { uMata: 1 }].reduce((l, c) => [...l, { ...l.at(-1), ...c }], []).slice(0)
+const CAMADAS = [{ uRelevo: 1, uClima: 0, uAguas: 0, uVias: 0, uCampos: 0, uCasas: 0, uMata: 0 }, { uAguas: 1 }, { uRelevo: 0, uClima: 1 }, { uClima: 0, uVias: 1 }, { uCampos: 1, uCasas: 1 }, { uMata: 1 }].reduce((l, c) => [...l, { ...l.at(-1), ...c }], []).map(Object.entries)
 const botoes = [...$('camadas').children]
 function mostrar(k) { passo = k; botoes.forEach((b, i) => { b.setAttribute('aria-pressed', i === k); b.classList.toggle('feita', i < k) }) }
 botoes.forEach((b, i) => (b.onclick = () => mostrar(i)))
@@ -457,19 +470,25 @@ function escondido(b) {
   return false
 }
 function quemEsta(px, py) { let m = null, e = matchMedia('(pointer: coarse)').matches ? 24 : 15; for (const b of aVista) { if (escondido(b)) continue; v3.set(b.x, b.y + 0.8, b.z).project(camera); const d = Math.hypot((v3.x * 0.5 + 0.5) * innerWidth - px, (0.5 - v3.y * 0.5) * innerHeight - py); if (d < e) { e = d; m = b } } return m }
-let bocas = ''
+let fumam = []
 function fumegar() {
-  const l = []
-  if (uni.uCasas.value > 0.9) for (const o of obras.values()) if (o.malha && (o.malha.grupo.visible || o.com) && !o.roupa) for (const b of o.bocas) { const c = Math.cos(o.giro), k = Math.sin(o.giro); l.push({ obra: o.id, x: o.x + b[0] * c + b[2] * k, y: o.y + b[1], z: o.z + b[2] * c - b[0] * k }) }
+  const casas = uni.uCasas.value > 0.9
+  let n = 0, outros = false
+  const conta = (id, lista) => { if (lista.length) { if (fumam[n] !== id) { outros = true; fumam[n] = id } n++ } }
+  if (casas) for (const o of obras.values()) if (o.malha && (o.malha.grupo.visible || o.com) && !o.roupa) conta(o.id, o.bocas)
   // New houses smoke once somebody has moved in.
-  if (uni.uCasas.value > 0.9 && nivel < 2) for (const [chave, s] of canteiros.sitios) if (relogio.agora >= s.obra.t1) for (const b of s.bocas) { const o = s.obra.lote, c = Math.cos(o.giro), k = Math.sin(o.giro); l.push({ obra: chave, x: o.x + b[0] * c + b[2] * k, y: o.y + b[1], z: o.z + b[2] * c - b[0] * k }) }
-  const c = l.map((b) => b.obra).join()
-  if (c !== bocas) { bocas = c; fumaca.moldar(l.slice(0, 60)); fumaca.atualizar(() => true, uni.uTempo.value, true) }
+  if (casas && nivel < 2) for (const [chave, s] of canteiros.sitios) if (relogio.agora >= s.obra.t1) conta(chave, s.bocas)
+  if (!outros && n === fumam.length) return
+  fumam.length = n
+  const l = []
+  for (const id of fumam) { const o = obras.get(id) ?? canteiros.sitios.get(id), { x, y, z, giro } = o.obra?.lote ?? o, c = Math.cos(giro), k = Math.sin(giro); for (const b of o.bocas) l.push({ obra: id, x: x + b[0] * c + b[2] * k, y: y + b[1], z: z + b[2] * c - b[0] * k }) }
+  fumaca.moldar(l.slice(0, 60)); fumaca.atualizar(() => true, uni.uTempo.value, true)
 }
 function alumiar() {
+  if (LUZES.uLume.value.x <= 0) { lumes.malha.visible = false; return }
   const casas = uni.uCasas.value > 0.9 ? [...obras.values()].filter((o) => o.lampada && !o.roupa && (o.com || o.malha.grupo.visible)) : []
   if (uni.uCasas.value > 0.9 && nivel < 2) for (const [id, s] of canteiros.sitios) if (s.lampada && relogio.agora >= s.obra.t1) casas.push({ ...s.obra.lote, id, janelas: s.janelas, lampada: s.lampada })
-  lumes.por(casas, LUZES.uLume.value.x > 0 && uni.uCasas.value > 0.9 ? moradores.lanternas(relogio.agora) : [], vista)
+  lumes.por(casas, uni.uCasas.value > 0.9 ? moradores.lanternas(relogio.agora) : [], vista)
 }
 // Where houses, trunks and feet meet the ground. From afar it is smaller than a point of the picture and the plot of the house stands for it.
 let comPlantas = true, arrumar = 0, semPes = 0, devePes = false, pisados = 0
@@ -488,7 +507,8 @@ function encostar(mexeu, mudaram) {
   // A foot on the ground stays where it is and a lifted one hardly marks it, so every fourth frame is enough, both to look where the feet
   // are and to paint them: each painting is a whole pass to the processor.
   semPes++; devePes ||= mexeu
-  const pisa = devePes && semPes >= 4
+  // They keep off the frames that repaint the shadows, so that no frame carries both.
+  const pisa = devePes && semPes >= (mexeu ? 7 : 4)
   if (pisa) {
     semPes = 0; devePes = false; pisados = 0
     // Feet on a scaffold or a bridge are not on the ground.
@@ -496,6 +516,7 @@ function encostar(mexeu, mudaram) {
   }
   contato.preparar(vista.x, vista.z, lado, forca, pes, H < 40 ? pisados : 0, pisa)
 }
+let deveReflexo = false, esperaReflexo = 0
 let antes = performance.now(), lento = 0, rapido = 0, contar = 0, giroVisto = null, olhada = false
 function quadro(agora) {
   const dt = Math.min(0.1, (agora - antes) / 1000), bruta = agora - antes; antes = agora
@@ -508,7 +529,7 @@ function quadro(agora) {
   if (Math.abs(alvo.giro - vista.giro) < 1e-3) vista.giro = alvo.giro
   if (Math.abs(ant[0] - vista.x) + Math.abs(ant[1] - vista.z) + Math.abs(ant[2] - vista.y) + Math.abs(ant[3] - vista.alt) + Math.abs(ant[4] - vista.giro) > 1e-4) mudou = true
   // Layers fade in one after the other.
-  for (const [k, v] of Object.entries(CAMADAS[passo])) { const u = uni[k], d = v - u.value; if (d) { u.value = captura || calmo || Math.abs(d) < 0.004 ? v : u.value + Math.sign(d) * Math.min(Math.abs(d), dt * (k === 'uMata' || k === 'uCasas' ? 1.1 : 2.2)); if (k === 'uMata' || k === 'uCasas') sombraVelha = true } }
+  for (const [k, v] of CAMADAS[passo]) { const u = uni[k], d = v - u.value; if (d) { u.value = captura || calmo || Math.abs(d) < 0.004 ? v : u.value + Math.sign(d) * Math.min(Math.abs(d), dt * (k === 'uMata' || k === 'uCasas' ? 1.1 : 2.2)); if (k === 'uMata' || k === 'uCasas') sombraVelha = true } }
   if (bruto && mudou && (comeco || !visiveis.length)) { mudou = false; if (comeco) planejar() }
   enquadrar()
   // Buildings rise once, and mills turn.
@@ -523,23 +544,30 @@ function quadro(agora) {
   anoitecer()
   ar.respirar(vista, nuvens.semSombra); ar.enevoar(horaVista, vista, pedacos.values())
   if (nivel === 2 || vista.alt > TROCA[1] * 0.75) vestirObras()
+  floreiras.juntar(obras.values())
   viver(dt); fumegar(); alumiar()
   // People and wheels move a little at a time: their shadows are redrawn every other frame, everything else at once.
   semSombraHa++
   const novo = sombraVelha
+  if (novo && deveReflexo) esperaReflexo++
+  deveReflexo ||= novo
   if (iluminar() || sombraVelha || (sombraViva && semSombraHa >= 2)) { renderer.shadowMap.needsUpdate = true; sombraVelha = sombraViva = false; semSombraHa = 0 }
   encostar(renderer.shadowMap.needsUpdate, novo)
   // A step or a stroke lasts many frames, and what is looked for is the change since the last look.
   if (vista.alt < 30 && (olhada = !olhada)) poeira.seguir(aVista, secura)
   poeira.preparar(vista.x, vista.y, vista.z, uni.uCasas.value > 0.9 ? vista.alt : 99)
   nuvens.preparar(camera, vista)
+  const sombreou = renderer.shadowMap.needsUpdate
   renderer.render(cena, camera)
-  // After the picture, so it is taken with shadows already up to date; the water shows it from the next frame on.
-  reflexo.atualizar(cena, camera, vista, uni.uAguas.value > 0 ? visiveis.flatMap((p) => p.grupo.visible ? p.grupo.children.filter((m) => m.userData.agua) : []) : [], novo)
+  // After the picture, so it is taken with shadows already up to date; the water shows it from the next frame on. When something changed,
+  // it waits for a frame that does not repaint the shadows, or that one would carry both.
+  const reflete = deveReflexo && (!sombreou || esperaReflexo > 2)
+  if (reflete) { deveReflexo = false; esperaReflexo = 0 }
+  reflexo.atualizar(cena, camera, vista, uni.uAguas.value > 0 ? folhas : [], reflete)
   porNomes()
   // Slow machines draw fewer pixels.
   if (!captura && document.visibilityState === 'visible' && bruta < 300) { if (bruta > 26) lento++; else if (bruta < 18) rapido++; if (++contar === 90) { if (lento > 55 && escala > 0.6) { escala -= 0.15; medir() } lento = rapido = contar = 0 } }
-  const cheio = modelos === FICHAS.length && comeco && oficiais.ocupados <= vivendo + enxugando && !pedidos.length && visiveis.length > 0 && nivel === quer && !(nivel === 2 && semRetrato)
+  const cheio = modelos === FICHAS.length && pintadas === PINTURAS && comeco && oficiais.ocupados <= vivendo + enxugando && !pedidos.length && visiveis.length > 0 && nivel === quer && !(nivel === 2 && semRetrato)
   if (cheio && !document.documentElement.dataset.pronto) { document.documentElement.dataset.pronto = '1'; $('espera').hidden = true }
   if (!captura) requestAnimationFrame(quadro)
 }
@@ -547,6 +575,6 @@ medir()
 mostrar(+(url.get('camada') ?? 5))
 criar(true)
 if (url.has('alt')) { vista.alt = alvo.alt = +url.get('alt') }
-window.mundo = { luz, poeira, secura, luzes: LUZES, contato, get hora() { return horaVista }, nuvens, bonecos, camera, vista, alvo, raio, elevacao: SE, gente: () => aVista, relogio, moradores, canteiros, mundo, uni, renderer, pedacos, obras, perguntar, mostrar, criar, figuras, cena, oficiais, get resposta() { return resposta }, get apurando() { return enxugando }, get nivel() { return nivel }, get visiveis() { return visiveis.length }, get escala() { return escala }, cheio: () => modelos === FICHAS.length && !!comeco && oficiais.ocupados <= vivendo + enxugando && !pedidos.length && nivel === quer && visiveis.length > 0 && !(nivel === 2 && semRetrato), retratos, get retratadas() { return retratadas.length }, troca: TROCA,
+window.mundo = { luz, poeira, secura, luzes: LUZES, contato, get hora() { return horaVista }, nuvens, bonecos, camera, vista, alvo, raio, elevacao: SE, gente: () => aVista, relogio, moradores, canteiros, mundo, uni, renderer, pedacos, obras, perguntar, mostrar, criar, figuras, cena, oficiais, get resposta() { return resposta }, get apurando() { return enxugando }, get nivel() { return nivel }, get visiveis() { return visiveis.length }, get escala() { return escala }, cheio: () => modelos === FICHAS.length && pintadas === PINTURAS && !!comeco && oficiais.ocupados <= vivendo + enxugando && !pedidos.length && nivel === quer && visiveis.length > 0 && !(nivel === 2 && semRetrato), retratos, get retratadas() { return retratadas.length }, troca: TROCA,
   ver(x, z, alt, giro) { Object.assign(alvo, { x, z }); if (alt) alvo.alt = alt; if (giro !== undefined) alvo.giro = giro; mudou = true } }
 if (captura) { const bate = () => { mudou = true; quadro(performance.now()); setTimeout(bate, 60) }; bate() } else requestAnimationFrame(quadro)

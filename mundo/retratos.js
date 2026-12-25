@@ -6,6 +6,7 @@ import { ELEVACAO } from '../cena/luz.js'
 import { luzesDoDia, amaciar } from '../cena/dia.js'
 import { RUIDO } from '../cena/glsl.js'
 import { AR } from './ar.js'
+import { DO_RETRATO } from './floreiras.js'
 
 const RECUO = 60, PERTO = 1, FUNDO = 140, FINO = 2, MAX = 1024
 const CE = Math.cos(ELEVACAO).toFixed(5), SE = Math.sin(ELEVACAO).toFixed(5)
@@ -18,6 +19,7 @@ export function criarRetratos(renderer, uni, { pequeno, semAr }) {
 
   // --- the studio: the same light as the world, and a small box of shadows for one building ---
   const estudio = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, PERTO, FUNDO), luzes = luzesDoDia(), { sol } = luzes
+  cam.layers.enable(DO_RETRATO)
   sol.castShadow = true; sol.shadow.mapSize.setScalar(1024); sol.shadow.camera.near = 1; sol.shadow.camera.far = 120; sol.shadow.normalBias = 0.03; sol.shadow.bias = -0.0003
   estudio.add(...luzes.todas)
   // Four samples of the plate become one point of the album.

@@ -29,6 +29,8 @@ function espiar() {
   envolver('bindRenderbuffer', function (alvo, r) { ligado.set(alvo, r) })
   envolver('deleteBuffer', (b) => bytes.delete(b)); envolver('deleteTexture', (t) => bytes.delete(t)); envolver('deleteRenderbuffer', (r) => bytes.delete(r))
   envolver('texStorage2D', function (alvo, n, f, w, h) { somar(ligado.get(alvo), w * h * tam(f) * (n > 1 ? 4 / 3 : 1) * (alvo === 0x8513 ? 6 : 1)) })
+  // What the page draws into itself: shadows, reflection, portraits.
+  envolver('texImage2D', function (alvo, n, f, w, h, ...x) { const t = ligado.get(alvo); if (t && n === 0 && x.length >= 4) bytes.set(t, w * h * tam(f)) })
   envolver('texStorage3D', function (alvo, n, f, w, h, d) { somar(ligado.get(alvo), w * h * d * tam(f) * (n > 1 ? 4 / 3 : 1)) })
   envolver('renderbufferStorage', function (alvo, f, w, h) { somar(ligado.get(alvo), w * h * tam(f)) })
   envolver('renderbufferStorageMultisample', function (alvo, s, f, w, h) { somar(ligado.get(alvo), w * h * tam(f) * Math.max(1, s)) })
