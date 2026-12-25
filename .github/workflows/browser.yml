@@ -13,8 +13,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: phone
-            run: '../main/ferramentas/testar-mundo.mjs telefone|testar-mundo.mjs telefone|testar-mundo.mjs telefone|../main/ferramentas/testar-mundo.mjs telefone|../main/ferramentas/testar-mundo.mjs telefone|testar-mundo.mjs telefone|testar-mundo.mjs telefone|../main/ferramentas/testar-mundo.mjs telefone'
+          - name: day
+            run: 'testar-mundo.mjs dia|../main/ferramentas/testar-mundo.mjs dia'
+          - name: water
+            run: 'testar-mundo.mjs agua|testar-mundo.mjs nuvens|testar-materia.mjs'
     name: ${{ matrix.name }}
     steps:
       - uses: actions/checkout@v4
