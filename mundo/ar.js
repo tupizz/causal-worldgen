@@ -45,11 +45,14 @@ export const AR = /* glsl */ `
     n = smoothstep(0.24, 0.76, n); h = max(0.0, c.x + (n - 0.5) * 2.4 - p.y);
     return vec2(1.0 - exp(-max(0.0, c.y * uAreaNevoa.w * 1.1 - (1.0 - n) * 0.40) * h * h / (h + 1.2) * 0.55), n);
   }
-  vec3 comAr(vec3 cor, vec3 p) {
-    if (uAreaNevoa.w > 0.0) { vec2 v = neblina(p); cor = mix(cor, uCorNevoa * (0.88 + 0.24 * v.y), v.x * 0.92); }
+  vec3 comVeu(vec3 cor, vec3 p) {
     if (uAr.y <= 0.0) return cor;
     float fundo = dot(uMira.xy - p.xz, uMira.zw) / (uAr.z * 1.75), v = smoothstep(-0.35, 1.25, fundo + (ru(vec3(p.xz * 0.012, 31.0)) - 0.5) * 0.35 - p.y * 0.006);
     return mix(cor, uCorDoAr, uAr.y * v);
+  }
+  vec3 comAr(vec3 cor, vec3 p) {
+    if (uAreaNevoa.w > 0.0) { vec2 v = neblina(p); cor = mix(cor, uCorNevoa * (0.88 + 0.24 * v.y), v.x * 0.92); }
+    return comVeu(cor, p);
   }
 `
 const LADO = 128 // points of the mist's map each way: a kilometre, more than the highest view shows
