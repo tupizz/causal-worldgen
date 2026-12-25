@@ -505,7 +505,8 @@ function encostar(mexeu, mudaram) {
   // A foot on the ground stays where it is and a lifted one hardly marks it, so every fourth frame is enough, both to look where the feet
   // are and to paint them: each painting is a whole pass to the processor.
   semPes++; devePes ||= mexeu
-  const pisa = devePes && semPes >= 4
+  // They keep off the frames that repaint the shadows, so that no frame carries both.
+  const pisa = devePes && semPes >= (mexeu ? 7 : 4)
   if (pisa) {
     semPes = 0; devePes = false; pisados = 0
     // Feet on a scaffold or a bridge are not on the ground.
@@ -513,6 +514,7 @@ function encostar(mexeu, mudaram) {
   }
   contato.preparar(vista.x, vista.z, lado, forca, pes, H < 40 ? pisados : 0, pisa)
 }
+let deveReflexo = false, esperaReflexo = 0
 let antes = performance.now(), lento = 0, rapido = 0, contar = 0, giroVisto = null, olhada = false
 function quadro(agora) {
   const dt = Math.min(0.1, (agora - antes) / 1000), bruta = agora - antes; antes = agora
@@ -544,15 +546,21 @@ function quadro(agora) {
   // People and wheels move a little at a time: their shadows are redrawn every other frame, everything else at once.
   semSombraHa++
   const novo = sombraVelha
+  if (novo && deveReflexo) esperaReflexo++
+  deveReflexo ||= novo
   if (iluminar() || sombraVelha || (sombraViva && semSombraHa >= 2)) { renderer.shadowMap.needsUpdate = true; sombraVelha = sombraViva = false; semSombraHa = 0 }
   encostar(renderer.shadowMap.needsUpdate, novo)
   // A step or a stroke lasts many frames, and what is looked for is the change since the last look.
   if (vista.alt < 30 && (olhada = !olhada)) poeira.seguir(aVista, secura)
   poeira.preparar(vista.x, vista.y, vista.z, uni.uCasas.value > 0.9 ? vista.alt : 99)
   nuvens.preparar(camera, vista)
+  const sombreou = renderer.shadowMap.needsUpdate
   renderer.render(cena, camera)
-  // After the picture, so it is taken with shadows already up to date; the water shows it from the next frame on.
-  reflexo.atualizar(cena, camera, vista, uni.uAguas.value > 0 ? folhas : [], novo)
+  // After the picture, so it is taken with shadows already up to date; the water shows it from the next frame on. When something changed,
+  // it waits for a frame that does not repaint the shadows, or that one would carry both.
+  const reflete = deveReflexo && (!sombreou || esperaReflexo > 2)
+  if (reflete) { deveReflexo = false; esperaReflexo = 0 }
+  reflexo.atualizar(cena, camera, vista, uni.uAguas.value > 0 ? folhas : [], reflete)
   porNomes()
   // Slow machines draw fewer pixels.
   if (!captura && document.visibilityState === 'visible' && bruta < 300) { if (bruta > 26) lento++; else if (bruta < 18) rapido++; if (++contar === 90) { if (lento > 55 && escala > 0.6) { escala -= 0.15; medir() } lento = rapido = contar = 0 } }
