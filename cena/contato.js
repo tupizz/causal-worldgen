@@ -45,13 +45,16 @@ export function criarContato(renderer, uni, { pequeno, camadas = 0, celas = 96, 
       'precision highp sampler2DArray; uniform sampler2DArray uRente; varying vec3 vUvw; varying float vForca; void main() { gl_FragColor = vec4(mix(1.0, texture(uRente, vUvw).r, vForca)); }', { uAreaContato: uArea, uRente: { value: atlas } }), fixas)
     casas.geometry.instanceCount = 0
   }
-  const gente = malha(instancias([['marca', new Float32Array(marcas * 4), 4]]), matMarca, moveis), quem = gente.geometry.attributes.marca
-  const copia = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { uMapa: { value: parado.texture } }, depthTest: false, depthWrite: false, vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: 'uniform sampler2D uMapa; void main() { gl_FragColor = texelFetch(uMapa, ivec2(gl_FragCoord.xy), 0); }' }))
-  copia.frustumCulled = false; copia.renderOrder = -1; moveis.add(copia)
+  // Who moves is laid over a copy of what stands still in one single draw, because to the processor a second one costs as much as the
+  // first: instance 0 is that copy, as wide as the map, and the marks come after it.
+  const gente = malha(instancias([['marca', new Float32Array((marcas + 1) * 4), 4]]), material(
+    `${NO_MAPA} attribute vec4 marca; varying vec3 vM; void main() { vM = vec3(position.xz, marca.w); gl_Position = marca.w < 0.0 ? vec4(position.xz, 0.0, 1.0) : noMapa(marca.xy + position.xz * marca.z); }`,
+    'uniform sampler2D uMapa; varying vec3 vM; void main() { if (vM.z < 0.0) { gl_FragColor = texelFetch(uMapa, ivec2(gl_FragCoord.xy), 0); return; } float d = dot(vM.xy, vM.xy); if (d >= 1.0) discard; float k = 1.0 - d; gl_FragColor = vec4(1.0 - vM.z * k * k); }', { uAreaContato: uArea, uMapa: { value: parado.texture } }), moveis), quem = gente.geometry.attributes.marca
+  quem.setXYZW(0, 0, 0, 0, -1)
   let assinatura = '', comGente = false
-  const pintar = (cena, alvo, limpar) => {
+  const pintar = (cena, alvo) => {
     const antes = renderer.getRenderTarget(), alfa = renderer.getClearAlpha(), auto = renderer.autoClear, sombra = renderer.shadowMap.needsUpdate
-    renderer.getClearColor(limpa); renderer.setClearColor(0xffffff, 1); renderer.autoClear = limpar; renderer.shadowMap.needsUpdate = false
+    renderer.getClearColor(limpa); renderer.setClearColor(0xffffff, 1); renderer.autoClear = true; renderer.shadowMap.needsUpdate = false
     renderer.setRenderTarget(alvo); renderer.render(cena, olho)
     renderer.setRenderTarget(antes); renderer.setClearColor(limpa, alfa); renderer.autoClear = auto; renderer.shadowMap.needsUpdate = sombra
   }
@@ -78,9 +81,9 @@ export function criarContato(renderer, uni, { pequeno, camadas = 0, celas = 96, 
       area.w = forca
       if (forca <= 0) return
       const passo = lado / 32, ax = Math.round(x / passo) * passo - lado / 2, az = Math.round(z / passo) * passo - lado / 2, mudou = ax !== area.x || az !== area.y || area.z !== 1 / lado
-      if (mudou || sujo) { area.set(ax, az, 1 / lado, forca); pintar(fixas, parado, true); comGente = false }
+      if (mudou || sujo) { area.set(ax, az, 1 / lado, forca); pintar(fixas, parado); comGente = false }
       const tem = n > 0
-      if (tem && (mexeu || mudou || sujo || !comGente)) { const k = Math.min(n, marcas); quem.array.set(pes.subarray(0, k * 4)); quem.clearUpdateRanges(); quem.addUpdateRange(0, k * 4); quem.needsUpdate = true; gente.geometry.instanceCount = k; pintar(moveis, inteiro, false) }
+      if (tem && (mexeu || mudou || sujo || !comGente)) { const k = Math.min(n, marcas); quem.array.set(pes.subarray(0, k * 4), 4); quem.clearUpdateRanges(); quem.addUpdateRange(0, (k + 1) * 4); quem.needsUpdate = true; gente.geometry.instanceCount = k + 1; pintar(moveis, inteiro) }
       comGente = tem; sujo = false
       uni.uContato.value = (tem ? inteiro : parado).texture
     },
