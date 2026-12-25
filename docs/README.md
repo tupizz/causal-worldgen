@@ -12,8 +12,8 @@ Start with the idea, then how things are made.
   - [Land and villages](assets/land.md): from noise to rivers, roads and a village that can explain itself.
 - [Architecture](architecture.md): the parts of the code and how they talk.
 - [The engine and its rules](engine.md): the endless world, and a worked example of teaching it something new.
-- [Rendering](rendering.md): ground, water, clouds and buildings from afar.
-- [The living village](living-village.md): building sites, residents and their days.
+- [Rendering](rendering.md): light and the hour of the day, ground, water, clouds and buildings from afar.
+- [The living village](living-village.md): building sites, residents, their days and their nights.
 - [The builder game](builder-game.md): how the game is played and built.
 - [Performance](performance.md): budgets and how to measure.
 - [Testing](testing.md): what the checks cover.
