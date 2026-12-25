@@ -1,0 +1,6 @@
+// Triangles and time to build each person, against the published version.
+import { readFileSync } from 'node:fs'; import { pathToFileURL } from 'node:url'; import { resolve } from 'node:path'
+const todos = JSON.parse(readFileSync(new URL('./povo.json', import.meta.url))).filter((_, i) => i % (+process.env.PASSO || 7) === 0)
+const M = []; for (const r of ['main', '.']) M.push((await import(pathToFileURL(resolve(r, 'jogo/gente/malha.js')).href)).malhaDe)
+for (const n of [0, 1, 2]) { const t = [0, 0], ms = [0, 0]; let worst = 0, q = '', V = 0, T = 0, nan = 0; for (const p of todos) { const c = M.map((f, i) => { f(p.roupa, n); const a = process.cpuUsage(), g = f(p.roupa, n), z = process.cpuUsage(a); ms[i] += (z.user + z.system) / 1000; V = Math.max(V, i * g.n); T = Math.max(T, i * g.idx.length / 3); nan += g.pos.some((v) => !(Math.abs(v) < 3)); return g.idx.length / 3 }); t[0] += c[0]; t[1] += c[1]; if (c[1] / c[0] > worst) { worst = c[1] / c[0]; q = `${p.id}/${p.oficio}/${p.fem}/${p.idade}` } }
+  console.log('level', n, t.map((v) => Math.round(v / todos.length)), `${((t[1] / t[0] - 1) * 100).toFixed(2)}% worst ${((worst - 1) * 100).toFixed(1)}% ${q}`, 'build ms', ms.map((v) => (v / todos.length).toFixed(2)), 'max', V, T, 'nan', nan) }

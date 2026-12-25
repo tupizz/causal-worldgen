@@ -1,0 +1,82 @@
+# The browser tests need a graphics card, so they run on a Mac. Push to a branch called browser-check-gente to start them.
+name: browser
+on:
+  push:
+    branches: ['browser-check-gente']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: macos-15
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: people-looks
+            run: 'testar-gente.mjs variedade caras piso olhar obra|../main/ferramentas/testar-gente.mjs variedade caras piso olhar obra'
+          - name: people-cloth
+            run: 'testar-gente.mjs pano|../main/ferramentas/testar-gente.mjs pano'
+          - name: people-moves
+            run: 'testar-gente.mjs andar ladeira gestos|../main/ferramentas/testar-gente.mjs andar ladeira gestos'
+          - name: world-shadow
+            run: 'testar-mundo.mjs uso|../main/ferramentas/testar-mundo.mjs uso|testar-sombra.mjs|../main/ferramentas/testar-sombra.mjs'
+          - name: game
+            run: 'testar-jogo.mjs uso|../main/ferramentas/testar-jogo.mjs uso'
+          - name: cost-people
+            run: 'medir-gente.mjs 60 before.html|medir-gente.mjs 60 mundo.html|medir-gente.mjs 60 copy.html|medir-gente.mjs 60 mundo.html|medir-gente.mjs 60 before.html|medir-gente.mjs 60 copy.html|medir-gente.mjs 60 mundo.html|medir-gente.mjs 60 before.html'
+          - name: cost-world
+            run: 'medir-mundo.mjs --rodadas 9 --cenas vila,celular before.html mundo.html copy.html|medir-mundo.mjs --rodadas 9 --cenas vila,celular copy.html before.html mundo.html'
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npm run build && npm run build:site
+      # The published version beside this one, for the numbers that only mean something in pairs.
+      - run: git fetch -q --depth 1 origin main && git worktree add -q main FETCH_HEAD && cd main && ln -s ../node_modules node_modules && npm run build && npm run build:site && cp mundo.html ../before.html && cp mundo.html ../copy.html
+      - name: Browser tests
+        env:
+          TESTS: ${{ matrix.run }}
+        run: |
+          system_profiler SPDisplaysDataType | head -20; mkdir -p out fotos; bad=0; IFS='|'
+          for t in $TESTS; do
+            unset IFS; s=$SECONDS; echo "::group::$t"
+            n=${t//[ \/]/-}; d=.; case $t in ../main/*) d=main; t=${t#../main/ferramentas/};; esac
+            (cd $d && node ferramentas/$t) 2>&1 | tee "out/$SECONDS$n.txt"; c=${PIPESTATUS[0]}
+            echo "::endgroup::"; echo "RESULT $d $t: exit $c in $((SECONDS - s))s"; [ $c = 0 ] || bad=1
+          done
+          exit $bad
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.name }}
+          path: |
+            out
+            fotos
+  # Geometry only: which layers go through which, over many more people than the browser tests see.
+  layers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: git fetch -q --depth 1 origin main && git worktree add -q main FETCH_HEAD && cd main && ln -s ../node_modules node_modules
+      - run: node ferramentas/people.mjs
+      - run: node ferramentas/weigh.mjs
+        if: matrix.part == 0
+      - run: LIMITE=700 node ferramentas/crossings.mjs main 'toalha|xale|manto|rede|cesto|rabo|tranca|colete|perna|avental x saia' 0 9 ${{ matrix.part }}/4
+      - run: LIMITE=700 node ferramentas/crossings.mjs . 'toalha|xale|manto|rede|cesto|rabo|tranca|colete|perna|avental x saia' 0 9 ${{ matrix.part }}/4
+      - run: node ferramentas/conferir-roupa.mjs 240 $((1 + ${{ matrix.part }} * 240))
+        if: always()
