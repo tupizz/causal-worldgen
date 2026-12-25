@@ -1,0 +1,52 @@
+# The browser tests need a graphics card, so they run on a Mac. Push to a branch called browser-check to start them.
+name: browser
+on:
+  push:
+    branches: ['browser-check']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: macos-15
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: world-a
+            run: 'testar-mundo.mjs uso passeio|testar-mundo.mjs longe|testar-mundo.mjs chao|testar-mundo.mjs agua'
+          - name: world-b
+            run: 'testar-mundo.mjs nuvens|testar-mundo.mjs construtor|testar-mundo.mjs sozinho|testar-mundo.mjs dia'
+          - name: world-c
+            run: 'testar-mundo.mjs telefone deitado|testar-mundo.mjs faixa|testar-mundo.mjs obra semGuardar|testar-materia.mjs'
+          - name: pages
+            run: 'testar-vila.mjs uso|testar-jogo.mjs uso|testar-pagina.mjs|testar-lingua.mjs|testar-sombra.mjs|testar-gente.mjs'
+          - name: speed
+            run: 'testar-mundo.mjs desempenho|testar-mundo.mjs fluidez|testar-vila.mjs fluidez|testar-jogo.mjs fluidez'
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npm run build && npm run build:site
+      - name: Browser tests
+        env:
+          TESTS: ${{ matrix.run }}
+        run: |
+          system_profiler SPDisplaysDataType | head -20; mkdir -p out fotos; bad=0; IFS='|'
+          for t in $TESTS; do
+            unset IFS; s=$SECONDS; echo "::group::$t"
+            node ferramentas/$t 2>&1 | tee "out/${t// /-}.txt"; c=${PIPESTATUS[0]}
+            echo "::endgroup::"; echo "RESULT $t: exit $c in $((SECONDS - s))s"; [ $c = 0 ] || bad=1
+          done
+          exit $bad
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.name }}
+          path: |
+            out
+            fotos
