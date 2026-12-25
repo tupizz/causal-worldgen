@@ -15,10 +15,8 @@ jobs:
         include:
           - name: air
             run: 'testar-mundo.mjs dia|testar-mundo.mjs agua|testar-mundo.mjs nuvens|testar-materia.mjs'
-          - name: cost-mist
-            run: 'medir-mundo.mjs --hora 6.5 --rodadas 5 --cenas vila,longe,celular before.html mundo.html copy.html'
-          - name: cost-noon
-            run: 'medir-mundo.mjs --rodadas 5 --cenas vila,andando,celular before.html mundo.html copy.html'
+          - name: cost-phone
+            run: 'medir-mundo.mjs --rodadas 11 --cenas celular before.html mundo.html copy.html|medir-mundo.mjs --rodadas 11 --cenas celular copy.html before.html mundo.html'
     name: ${{ matrix.name }}
     steps:
       - uses: actions/checkout@v4
