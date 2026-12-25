@@ -48,6 +48,8 @@ export function criarFiguras(renderer, uni, elevacao, { reduz = 1 } = {}) {
     malha.frustumCulled = false
     malhas[i] = malha
     if (!lugar[i]) return
+    // Three.js asks for this to put things in order; a model is alone in its picture, so there is no need to go over its corners.
+    malha.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1)
     const [u, v, l] = lugar[i], [R, a, b] = medidas(m.contorno, elevacao), pad = 1
     dados.set([(u + pad) / LARG, (v + pad) / ALT, (l - pad * 2) / LARG, (l - pad * 2) / ALT, R, a, b, 0, 0, 0, 0, 0], i * 12)
     contornos[i] = m.contorno
