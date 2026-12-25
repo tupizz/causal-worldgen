@@ -14,6 +14,8 @@ import { sombraRente } from './rente.js'
 import { lampadaDe } from './lampadas.js'
 import { pintar, MAT } from '../gerador/materiais.js'
 import { RUMO_DO_SOL as SOL } from '../cena/sol.js'
+import { pintarSolos } from '../cena/pintar-solo.js'
+import { pintarPele } from '../cena/pintar-pele.js'
 
 export const N = 128, LADO = [32, 64, 128] // squares per side of a piece of land, and its size in metres for each distance
 const GRAUDAS = new Set(['moita', 'roseira', 'junco', 'toco', 'capimAlto', 'papoula', 'lavanda', 'dente', 'centaurea', 'margarida'])
@@ -172,7 +174,7 @@ export function criarOficina() {
     const f = m.povo.planta.em(v.i, v.j).futuros[0]
     return f ? { x: (v.x + f.x * 2) / 3, y: f.y, z: (v.z + f.z * 2) / 3, nome: v.nome } : { x: v.x, y: v.y, z: v.z, nome: v.nome }
   }
-  const FAZER = { terreno, obra, enxugar, tocar, comecar, vida: ({ i, j }) => { const v = m.povo.sitios.em(i, j); return v ? vidaDaVila(m, v) : null }, canteiro, modelo: ({ ficha }) => { const { pos, nor, cor, vento, fol, idx, tronco } = moldar(FICHAS[ficha]); return { pos: pos.slice(), nor: nor.slice(), cor: cor.slice(), vento: vento.slice(), fol: fol.slice(), idx: idx.slice(), tronco } } }
+  const FAZER = { solos: ({ lado }) => ({ dados: pintarSolos(lado) }), pele: () => ({ dados: pintarPele() }), terreno, obra, enxugar, tocar, comecar, vida: ({ i, j }) => { const v = m.povo.sitios.em(i, j); return v ? vidaDaVila(m, v) : null }, canteiro, modelo: ({ ficha }) => { const { pos, nor, cor, vento, fol, idx, tronco } = moldar(FICHAS[ficha]); return { pos: pos.slice(), nor: nor.slice(), cor: cor.slice(), vento: vento.slice(), fol: fol.slice(), idx: idx.slice(), tronco } } }
   return {
     fazer(pedido) {
       const k = pedido.mundo && JSON.stringify(pedido.mundo)

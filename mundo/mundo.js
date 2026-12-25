@@ -25,7 +25,7 @@ import { neblinaNaHora } from '../engine/neblina.js'
 import { Line2 } from 'three/addons/lines/Line2.js'
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js'
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js'
-import { texturaDeRuido } from '../cena/texturas.js'
+import { texturaDeRuido, chegou } from '../cena/texturas.js'
 import { texturaDaPele } from '../cena/pele.js'
 import { texturaDosSolos } from '../cena/solo.js'
 import { SOL, ELEVACAO } from '../cena/luz.js'
@@ -39,6 +39,7 @@ const $ = (id) => document.getElementById(id), url = new URLSearchParams(locatio
 const CE = Math.cos(ELEVACAO), SE = Math.sin(ELEVACAO), PERTO = 5.5, LONGE = 150
 // Half the height of the view, in metres, where one amount of detail gives way to the next.
 const TROCA = pequeno ? [17, 50] : [21, 62]
+const LADO_DO_SOLO = pequeno ? 256 : 512
 
 // --- stage ---
 const renderer = new THREE.WebGLRenderer({ canvas: $('cena'), antialias: true, preserveDrawingBuffer: captura, powerPreference: 'high-performance' })
@@ -47,7 +48,7 @@ renderer.debug.checkShaderErrors = captura
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false
 const cena = new THREE.Scene(), camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 1500)
 cena.background = revelada(0xe4ecec)
-const uni = { uTempo: { value: 0 }, uPixel: { value: 0.05 }, uSol: { value: SOL }, uRuido: { value: texturaDeRuido() }, uPele: { value: texturaDaPele() }, uCinza: { value: 0 }, uSolos: { value: texturaDosSolos(pequeno ? 256 : 512) }, uRelevo: { value: 0 }, uClima: { value: 0 }, uAguas: { value: 1 }, uVias: { value: 1 }, uCampos: { value: 1 }, uCasas: { value: 1 }, uMata: { value: 1 } }
+const uni = { uTempo: { value: 0 }, uPixel: { value: 0.05 }, uSol: { value: SOL }, uRuido: { value: texturaDeRuido() }, uPele: { value: texturaDaPele(null) }, uCinza: { value: 0 }, uSolos: { value: texturaDosSolos(LADO_DO_SOLO, null) }, uRelevo: { value: 0 }, uClima: { value: 0 }, uAguas: { value: 1 }, uVias: { value: 1 }, uCampos: { value: 1 }, uCasas: { value: 1 }, uMata: { value: 1 } }
 revelar(renderer)
 const luzes = luzesDoDia(), { sol } = luzes
 sol.castShadow = true; sol.shadow.mapSize.setScalar(pequeno ? 2048 : 4096); sol.shadow.camera.near = 1; sol.shadow.camera.far = 1400
@@ -75,8 +76,8 @@ let sombraViva = false, semSombraHa = 0
 let versao = 0, bruto = null // `bruto` only knows the big shapes; good enough to guess which squares are in sight
 const vista = { x: 0, z: 0, y: 0, alt: 40, giro: Math.PI / 4 }, alvo = { ...vista }
 const pedacos = new Map(), obras = new Map(), oficiais = criarOficiais({ sozinho: url.has('sozinho') })
-let nivel = 1, quer = 1, visiveis = [], obrasVistas = [], modelosFaltando = [...FICHAS.keys()], comeco = null, sombraVelha = true, passo = 5
-const chave = (n, i, j) => `${n}/${i}/${j}`
+let nivel = 1, quer = 1, visiveis = [], obrasVistas = [], modelosFaltando = [...FICHAS.keys()], pinturas = [['uSolos', { faz: 'solos', lado: LADO_DO_SOLO }], ['uPele', { faz: 'pele' }]], pintadas = 0, comeco = null, sombraVelha = true, passo = 5
+const PINTURAS = pinturas.length, chave = (n, i, j) => `${n}/${i}/${j}`
 
 // --- what the camera sees ---
 const dir = () => ({ dx: Math.cos(vista.giro), dz: -Math.sin(vista.giro), fx: Math.sin(vista.giro), fz: Math.cos(vista.giro) })
@@ -113,7 +114,7 @@ function planejar() {
   if (!visiveis.length) nivel = quer
   const vistos = nivel === quer ? lista : emVista(nivel)
   const agora = new Set(vistos.map((p) => p.k))
-  for (const [k, p] of pedacos) if (p.r && p.grupo.visible !== agora.has(k)) { p.grupo.visible = agora.has(k); if (p.marcas) contato.sujar(); sombraVelha = true }
+  for (const [k, p] of pedacos) if (p.r && pintadas === PINTURAS && p.grupo.visible !== agora.has(k)) { p.grupo.visible = agora.has(k); if (p.marcas) contato.sujar(); sombraVelha = true }
   visiveis = vistos.map((p) => pedacos.get(p.k)).filter((p) => p?.r)
   // Squares of the detail that is still arriving count as used, or a wide view would throw them away before showing them.
   const t = (plano = performance.now()); for (const p of visiveis) p.usado = t; for (const { k } of lista) { const p = pedacos.get(k); if (p) p.usado = t }
@@ -166,6 +167,8 @@ oficiais.escolher(() => {
   const v = versao, deste = (f) => (r) => { if (v === versao && r) f(r) }
   if (pergunta) { const { pedido, pronto } = pergunta; pergunta = null; return { pedido: { ...pedido, mundo }, pronto: deste(pronto) } }
   if (!comeco && !comecando) { comecando = true; return { pedido: { faz: 'comecar', mundo }, pronto: (r) => { comecando = false; if (v === versao && r) chegar(r); else planejar() } } }
+  // The land waits for what it is made of, and all of it is painted at once by whoever is free.
+  if (pinturas.length) { const q = pinturas.shift(); return { pedido: q[1], pronto: (r) => { if (!r) { pinturas.push(q); return } chegou(uni[q[0]].value, r.dados); if (++pintadas === PINTURAS) planejar() } } }
   if (modelosFaltando.length) { const f = modelosFaltando.shift(); return { pedido: { faz: 'modelo', ficha: f }, pronto: (r) => { if (!r) { modelosFaltando.push(f); return } figuras.receber(f, r); if (++modelos === FICHAS.length) { figuras.prontas(); sombraVelha = true } } } }
   while (pedidos.length) {
     const p = pedidos.shift()
@@ -539,7 +542,7 @@ function quadro(agora) {
   porNomes()
   // Slow machines draw fewer pixels.
   if (!captura && document.visibilityState === 'visible' && bruta < 300) { if (bruta > 26) lento++; else if (bruta < 18) rapido++; if (++contar === 90) { if (lento > 55 && escala > 0.6) { escala -= 0.15; medir() } lento = rapido = contar = 0 } }
-  const cheio = modelos === FICHAS.length && comeco && oficiais.ocupados <= vivendo + enxugando && !pedidos.length && visiveis.length > 0 && nivel === quer && !(nivel === 2 && semRetrato)
+  const cheio = modelos === FICHAS.length && pintadas === PINTURAS && comeco && oficiais.ocupados <= vivendo + enxugando && !pedidos.length && visiveis.length > 0 && nivel === quer && !(nivel === 2 && semRetrato)
   if (cheio && !document.documentElement.dataset.pronto) { document.documentElement.dataset.pronto = '1'; $('espera').hidden = true }
   if (!captura) requestAnimationFrame(quadro)
 }
@@ -547,6 +550,6 @@ medir()
 mostrar(+(url.get('camada') ?? 5))
 criar(true)
 if (url.has('alt')) { vista.alt = alvo.alt = +url.get('alt') }
-window.mundo = { luz, poeira, secura, luzes: LUZES, contato, get hora() { return horaVista }, nuvens, bonecos, camera, vista, alvo, raio, elevacao: SE, gente: () => aVista, relogio, moradores, canteiros, mundo, uni, renderer, pedacos, obras, perguntar, mostrar, criar, figuras, cena, oficiais, get resposta() { return resposta }, get apurando() { return enxugando }, get nivel() { return nivel }, get visiveis() { return visiveis.length }, get escala() { return escala }, cheio: () => modelos === FICHAS.length && !!comeco && oficiais.ocupados <= vivendo + enxugando && !pedidos.length && nivel === quer && visiveis.length > 0 && !(nivel === 2 && semRetrato), retratos, get retratadas() { return retratadas.length }, troca: TROCA,
+window.mundo = { luz, poeira, secura, luzes: LUZES, contato, get hora() { return horaVista }, nuvens, bonecos, camera, vista, alvo, raio, elevacao: SE, gente: () => aVista, relogio, moradores, canteiros, mundo, uni, renderer, pedacos, obras, perguntar, mostrar, criar, figuras, cena, oficiais, get resposta() { return resposta }, get apurando() { return enxugando }, get nivel() { return nivel }, get visiveis() { return visiveis.length }, get escala() { return escala }, cheio: () => modelos === FICHAS.length && pintadas === PINTURAS && !!comeco && oficiais.ocupados <= vivendo + enxugando && !pedidos.length && nivel === quer && visiveis.length > 0 && !(nivel === 2 && semRetrato), retratos, get retratadas() { return retratadas.length }, troca: TROCA,
   ver(x, z, alt, giro) { Object.assign(alvo, { x, z }); if (alt) alvo.alt = alt; if (giro !== undefined) alvo.giro = giro; mudou = true } }
 if (captura) { const bate = () => { mudou = true; quadro(performance.now()); setTimeout(bate, 60) }; bate() } else requestAnimationFrame(quadro)

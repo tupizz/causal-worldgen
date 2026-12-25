@@ -15,6 +15,19 @@ export function texturaDeRuido(n = 64) {
   return t
 }
 
+// Square drawings one behind the other, seamless, for the shaders to pick from. Without `dados` nothing is sent to the card until they come (`chegou`).
+export function emCamadas(dados, n, quantas) {
+  const t = new THREE.DataArrayTexture(dados, n, n, quantas)
+  t.wrapS = t.wrapT = THREE.RepeatWrapping
+  t.magFilter = THREE.LinearFilter
+  t.minFilter = THREE.LinearMipmapLinearFilter
+  t.generateMipmaps = true
+  t.anisotropy = 4
+  if (dados) t.needsUpdate = true
+  return t
+}
+export function chegou(t, dados) { t.image.data = dados; t.needsUpdate = true }
+
 // The ground seen from above, 2.56 m wide and seamless: pebbles (height, tone), blades of grass, fallen leaves. With it goes its normal
 // map: how the pebbles climb and how the blades do, two numbers each, up to `CLIVE` metres a metre.
 export const LADRILHO = 2.56, CLIVE = 1.5
