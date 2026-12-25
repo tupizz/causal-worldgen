@@ -72,14 +72,16 @@ function ordenar(idx, pos, giro, enxuto) {
 // Panes carry the hours their lamp is out instead of the two numbers drawn for every solid. Without a lamp they are never lit.
 function acender(alvo, de, [apaga, acende]) { for (let i = de; i < alvo.n; i++) { alvo.dentro[i * 4 + 3] = Math.round((apaga * 2 - 1) * 127); alvo.meia[i * 4 + 3] = Math.round(acende * 255) } }
 const APAGADA = [0, 1]
-// Room for `n` corners; without a number it grows as it is filled.
-const vazio = (n) => (n === undefined ? { n: 0, pos: [], nor: [], cor: [], fio: [], dentro: [], meia: [], ids: [], idx: [] } : { n: 0, pos: new Float64Array(n * 3), nor: new Float64Array(n * 4), cor: new Uint8Array(n * 4), fio: new Float64Array(n * 3), dentro: new Int8Array(n * 4), meia: new Uint8Array(n * 4), ids: new Float64Array(n), idx: [] })
+// Room for `n` corners. Everything written by `gravar` uses these same kinds of list: given plain ones now and then, the engine
+// compiles it for both and every building after that takes half as long again.
+const vazio = (n) => ({ n: 0, pos: new Float64Array(n * 3), nor: new Float64Array(n * 4), cor: new Uint8Array(n * 4), fio: new Float64Array(n * 3), dentro: new Int8Array(n * 4), meia: new Uint8Array(n * 4), ids: new Float64Array(n), idx: [] })
+const cantos = (p) => { let n = 0; for (const f of p.solidos ?? []) for (const face of f) n += face.length; return n }
 // `onde` turns and places each sketch when many go into one mesh. Returns one fixed part and the turning ones.
 // `enxuto` also leaves out the faces nobody can ever see, which takes as long again as all the rest.
 export function montar(pecas, { sombra = true, giro, enxuto = false, lampada = APAGADA } = {}) {
   const partes = new Map(), plantas = [], solidos = [], cabem = new Map(), eixo = (p) => (p.gira ? p.gira.centro.join() : '')
   let n = 0, ultima = 0
-  for (const p of pecas) if (!p.flora) { let q = 0; for (const f of p.solidos) for (const face of f) q += face.length; const k = eixo(p); cabem.set(k, (cabem.get(k) ?? 0) + q) }
+  for (const p of pecas) if (!p.flora) { const k = eixo(p); cabem.set(k, (cabem.get(k) ?? 0) + cantos(p)) }
   for (const p of pecas) {
     if (p.flora) { plantas.push(p.flora); continue }
     if (p.ordem > ultima) ultima = p.ordem
@@ -111,7 +113,7 @@ export function montar(pecas, { sombra = true, giro, enxuto = false, lampada = A
 
 // Many sketches as one mesh, measured from the corner of their square of land.
 export function juntarEsbocos(lista) {
-  const alvo = vazio()
+  const alvo = vazio(lista.reduce((n, { pecas }) => pecas.reduce((q, p) => q + cantos(p), n), 0))
   let n = 0
   const donos = []
   for (const [i, { pecas, x, y, z, giro }] of lista.entries()) {
