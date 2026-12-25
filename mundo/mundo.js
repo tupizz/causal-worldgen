@@ -472,7 +472,7 @@ function alumiar() {
   lumes.por(casas, LUZES.uLume.value.x > 0 && uni.uCasas.value > 0.9 ? moradores.lanternas(relogio.agora) : [], vista)
 }
 // Where houses, trunks and feet meet the ground. From afar it is smaller than a point of the picture and the plot of the house stands for it.
-let comPlantas = true, arrumar = 0
+let comPlantas = true, arrumar = 0, semPes = 0, devePes = false
 function encostar(mexeu, mudaram) {
   const H = vista.alt, forca = nivel < 2 ? 1 - THREE.MathUtils.smoothstep(H, TROCA[1] * 0.55, TROCA[1] * 0.92) : 0, casas = uni.uCasas.value, need = Math.hypot(H * camera.aspecto, H / SE) * 1.05 + 1, lado = 2 * 1.2 ** Math.ceil(Math.log(need) / Math.log(1.2)), plantas = uni.uMata.value > 0.5
   // The list of houses is only gone over when one came, went or grew, and now and then for the building sites.
@@ -488,7 +488,11 @@ function encostar(mexeu, mudaram) {
   let n = 0
   // Feet on a scaffold or a bridge are not on the ground.
   if (forca > 0 && H < 40) for (const b of aVista) if (!b.alto && Math.abs(b.y - (alturaEm(b.x, b.z) ?? b.y)) < 0.35) n = pisadas(b, pes, n)
-  contato.preparar(vista.x, vista.z, lado, forca, pes, n, mexeu)
+  // A foot on the ground stays where it is and a lifted one hardly marks it, so every fourth frame is enough: each painting is a whole pass to the processor.
+  semPes++; devePes ||= mexeu
+  const pisa = devePes && semPes >= 4
+  if (pisa) { semPes = 0; devePes = false }
+  contato.preparar(vista.x, vista.z, lado, forca, pes, n, pisa)
 }
 let antes = performance.now(), lento = 0, rapido = 0, contar = 0, giroVisto = null
 function quadro(agora) {
