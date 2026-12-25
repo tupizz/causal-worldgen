@@ -76,8 +76,11 @@ export function materialDoTerreno(uni) {
       // On a steep face stone is read along the face, or it would stretch down it.
       bool ingreme = ladeira > 0.28; vec2 pp = ingreme ? vec2(p.x + p.y, y * 1.4) : p; vec2 ppx = dFdx(vec2(vMundo.x + vMundo.z, y * 1.4)), ppy = dFdy(vec2(vMundo.x + vMundo.z, y * 1.4)); if (!ingreme) { ppx = dpx; ppy = dpy; }
       bool ve2 = w2 > max(0.001, w1 - 0.75), ve3 = w3 > max(0.001, w1 - 0.75);
-      vec4 t1 = c1 == 5 ? materia(c1, pp, ppx, ppy, lugar) : materia(c1, p, dpx, dpy, lugar), t2 = ve2 ? (c2 == 5 ? materia(c2, pp, ppx, ppy, lugar) : materia(c2, p, dpx, dpy, lugar)) : t1, t3 = ve3 ? (c3 == 5 ? materia(c3, pp, ppx, ppy, lugar) : materia(c3, p, dpx, dpy, lugar)) : t1;
-      vec3 alt3 = vec3(w1 + (t1.a - 0.5) * 0.5, ve2 ? w2 + (t2.a - 0.5) * 0.5 : -9.0, ve3 ? w3 + (t3.a - 0.5) * 0.5 : -9.0);
+      // The first tells how high the others must stand to show at all; one that cannot reach that is not read.
+      vec4 t1 = c1 == 5 ? materia(c1, pp, ppx, ppy, lugar) : materia(c1, p, dpx, dpy, lugar); float a1 = w1 + (t1.a - 0.5) * 0.5; ve2 = ve2 && w2 + 0.5 > a1;
+      vec4 t2 = ve2 ? (c2 == 5 ? materia(c2, pp, ppx, ppy, lugar) : materia(c2, p, dpx, dpy, lugar)) : t1; float a2 = ve2 ? w2 + (t2.a - 0.5) * 0.5 : -9.0; ve3 = ve3 && w3 + 0.5 > max(a1, a2);
+      vec4 t3 = ve3 ? (c3 == 5 ? materia(c3, pp, ppx, ppy, lugar) : materia(c3, p, dpx, dpy, lugar)) : t1;
+      vec3 alt3 = vec3(a1, a2, ve3 ? w3 + (t3.a - 0.5) * 0.5 : -9.0);
       vec3 fatia = max(alt3 - max(alt3.x, max(alt3.y, alt3.z)) + 0.25, 0.0); fatia /= fatia.x + fatia.y + fatia.z;
 
       // --- the colour of each ---
@@ -85,7 +88,7 @@ export function materialDoTerreno(uni) {
       vec3 capim = mix(vec3(0.56, 0.47, 0.21), vec3(0.42, 0.49, 0.18), smoothstep(0.22, 0.52, u)); capim = mix(capim, vec3(0.20, 0.34, 0.11), smoothstep(0.55, 0.86, u));
       // Grazed and trodden near the houses and along the ways.
       float gasto = max(smoothstep(9.0, 0.5, lote + (m2 - 0.5) * 5.0), smoothstep(4.0, 0.8, via + (m2 - 0.5) * 2.5)) * uCampos;
-      capim = mix(capim, vec3(0.56, 0.50, 0.25), gasto * (0.35 + 0.4 * smoothstep(0.35, 0.7, fr(p, 0.35, 9.0))));
+      capim = mix(capim, vec3(0.56, 0.50, 0.25), gasto * (0.35 + 0.4 * (gasto > 0.0 ? smoothstep(0.35, 0.7, fr(p, 0.35, 9.0)) : 0.0)));
       capim = mix(capim, vec3(0.45, 0.46, 0.29), smoothstep(17.0, 30.0, y + m2 * 5.0) * 0.75) * (0.93 + 0.14 * m1) * (0.90 + 0.2 * m3);
       vec3 pedra = vec3(0.0); float camada = 0.0;
       if (c1 == 5 || (c2 == 5 && fatia.y > 0.0) || (c3 == 5 && fatia.z > 0.0)) {
@@ -112,7 +115,7 @@ export function materialDoTerreno(uni) {
       cor *= mix(1.0, 0.86, sombra * seco) * mix(1.0, 0.80, sombra * l * uMata) * mix(1.0, 1.14, sombra * clareira);
 
       // Snow on the tops.
-      float neve = smoothstep(38.0, 43.5, y + (ru(vec3(p * 0.035, 8.0)) - 0.5) * 9.0 + (m3 - 0.5) * 4.0 - smoothstep(0.06, 0.40, talude) * mix(17.0, 13.0, serrano) - (quebra - 1.5) * 3.2 * serrano);
+      float neve = y < 26.0 ? 0.0 : smoothstep(38.0, 43.5, y + (ru(vec3(p * 0.035, 8.0)) - 0.5) * 9.0 + (m3 - 0.5) * 4.0 - smoothstep(0.06, 0.40, talude) * mix(17.0, 13.0, serrano) - (quebra - 1.5) * 3.2 * serrano);
       if (neve > 0.0) { cor = mix(cor, vec3(0.735, 0.775, 0.845) * (0.95 + 0.1 * m2), neve); relevo *= 1.0 - neve * 0.85; }
 
       // Wet ground by the water is darker; under it the bed takes the colour of the depth and the light plays on it.
@@ -138,14 +141,14 @@ export function materialDoTerreno(uni) {
 
       // Roads: earth packed by wheels, grass left between the tracks; stone where a village begins.
       float lado = via + (m3 - 0.5) * 0.7 + (m4 - 0.5) * 0.35, estrada = smoothstep(0.55, -0.35, lado);
-      if (estrada > 0.0 || via < 0.4) {
+      if (estrada > 0.0) {
         float pedras = smoothstep(0.25, 0.75, vLavra.z + (m3 - 0.5) * 0.5) * uVias;
         vec4 chao = materia(2, p, dpx, dpy, lugar); vec3 barro = mix(vec3(0.63, 0.515, 0.355), vec3(0.52, 0.415, 0.28), m2) * (0.70 + 0.62 * chao.b);
         barro = mix(barro, rocha * (0.6 + 0.6 * chao.b), smoothstep(0.70, 0.80, chao.b) * 0.8);
         barro *= 1.0 - 0.13 * smoothstep(0.2, 0.0, abs(via + 0.42)) * nit(1.5);
         float meio = smoothstep(-0.72, -0.88, via + (m3 - 0.5) * 0.25) * (1.0 - pedras) * smoothstep(0.35, 0.6, m3 * 0.6 + m2 * 0.5); barro = mix(barro, capim * (0.6 + 0.7 * t1.a), meio * 0.7);
         vec2 rb = (chao.rg * 2.0 - 1.0) * 0.8;
-        if (pedras > 0.0 && estrada > 0.0) { vec2 c = calcamento(p / 0.40); float k = nit(3.4), junta = smoothstep(0.02, 0.13, c.x); vec3 laje = mix(rocha, vec3(0.70, 0.655, 0.565), 0.45) * mix(1.0, 0.80 + 0.36 * c.y, k) * (0.82 + 0.36 * chao.b); laje = mix(barro * 0.72, laje, mix(0.86, junta, k)); barro = mix(barro, laje, pedras); rb = mix(rb, (vec2(c.y, fract(c.y * 7.0)) - 0.5) * 0.35 * junta * k, pedras); }
+        if (pedras > 0.0) { vec2 c = calcamento(p / 0.40); float k = nit(3.4), junta = smoothstep(0.02, 0.13, c.x); vec3 laje = mix(rocha, vec3(0.70, 0.655, 0.565), 0.45) * mix(1.0, 0.80 + 0.36 * c.y, k) * (0.82 + 0.36 * chao.b); laje = mix(barro * 0.72, laje, mix(0.86, junta, k)); barro = mix(barro, laje, pedras); rb = mix(rb, (vec2(c.y, fract(c.y * 7.0)) - 0.5) * 0.35 * junta * k, pedras); }
         cor = mix(cor, barro, estrada); relevo = mix(relevo, rb, estrada);
       }
 

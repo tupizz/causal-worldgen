@@ -6,6 +6,12 @@ const DIRETA = 'float dotNL = saturate( dot( geometryNormal, directLight.directi
 if (!LAMBERT.includes(DIRETA)) throw new Error('three.js changed its Lambert light: update cena/luz-que-entra.js')
 export const lambertCom = (luz) => LAMBERT.replace(DIRETA, luz)
 
+// The edge of a shadow takes from nine to thirty readings of its map. A face turned away from the sun gets nothing from it either way, so
+// it is not asked. `recebe`: whether the sun gives this point anything, in terms of `lado`, how much it faces the sun.
+const LAMPADAS = THREE.ShaderChunk.lights_fragment_begin, PEDE = '( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap[ i ]'
+if (!LAMPADAS.includes(PEDE)) throw new Error('three.js changed how it asks for shadows: update cena/luz-que-entra.js')
+export const sombraOnde = (recebe) => LAMPADAS.replace(PEDE, PEDE.replace('receiveShadow', `receiveShadow && ( ${recebe.replace('lado', 'dot( geometryNormal, directLight.direction )')} )`))
+
 // Leaves and petals: light wraps around them and comes through green and yellow.
 export const LUZ_FOLHA = lambertCom('float dNL = dot( geometryNormal, directLight.direction ), bate = saturate( dNL ); vec3 dotNL = mix( vec3( bate ), bate + ( saturate( ( dNL + 0.5 ) / 1.5 ) - bate ) * vec3( 1.25, 1.45, 0.45 ), vFolha );')
 

@@ -7,7 +7,7 @@ import { PELES } from '../cena/pele.js'
 import { EM_VOLTA, LUZES, agora } from '../cena/dia.js'
 import { trechoDoSol } from '../cena/sol.js'
 import { ESC, ESC_FIO, PASSO, JANELA, volta, onde } from './montar.js'
-import { lambertCom, PANO, PANO_AO_SOL } from '../cena/luz-que-entra.js'
+import { lambertCom, sombraOnde, PANO, PANO_AO_SOL } from '../cena/luz-que-entra.js'
 import { AR } from './ar.js'
 
 // Pieces fall into place in the order somebody would lay them.
@@ -44,6 +44,7 @@ export function materiaisDePredio(uni) {
         vQ = dentro.xyz; vMeia = meia.xyz * 1.275; vSorte = vec2(dentro.w * 0.5 + 0.5, meia.w); vCor = pow(cor.rgb, vec3(2.2)); vFio = fio.xyz * ${(32767 / ESC_FIO).toFixed(5)}; vRep = position ${esboco ? '' : `/ ${ESC.toFixed(1)}`}; vMundo = ${esboco ? 'vec3(vRep.x, 3.0, vRep.z)' : 'vRep'};${esboco ? '' : ' vRep.xz += fract(modelMatrix[3].xz * vec2(0.0731, 0.0517)) * 40.0; // two houses of one plan do not weather alike'}`)
       s.fragmentShader = 'varying float vAberto; varying vec3 vN, vNoMundo; uniform float uFirme;\n' + RUIDO + MIUDO + AR + EM_VOLTA + PELES + MATERIA + s.fragmentShader
         .replace('#include <lights_lambert_pars_fragment>', ROCAR)
+        .replace('#include <lights_fragment_begin>', sombraOnde('lado > - 0.8 * ( 1.0 - uFirme ) || abs( vMat - 7.0 ) < 0.5'))
         .replace('#include <color_fragment>', '')
         .replace('#include <normal_fragment_maps>', `
           vec3 sobe, sobeR; float brilho, verniz; diffuseColor.rgb = materia(normalize(vN), sobe, sobeR, brilho, verniz);${esboco ? ' diffuseColor.rgb *= vMat > 1.5 && vMat < 4.5 ? vec3(0.62, 0.52, 0.50) : vec3(0.82);' : ''} // a flat roof is brighter than one of tiles, each with its own shade
