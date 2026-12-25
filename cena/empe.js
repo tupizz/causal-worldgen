@@ -9,19 +9,44 @@ const LADO = 7, VOO = 3
 const PASSES = [QUADRO, SOMBRA, REFLEXO]
 
 // Whether a solid has no hole: every edge is walked once each way, and it is not inside out. Only then are its back faces hidden.
+// A village has some twenty thousand solids, so the corners that fall together get a small number each and an edge is a place in a table.
+const CABEM = 256, casas = new Int32Array(1024), cantos = new Int32Array(CABEM * 3), passos = new Int8Array(CABEM * CABEM), andadas = []
+let numerados = 0
+function numerar(p) {
+  const x = Math.round(p[0] * 2000), y = Math.round(p[1] * 2000), z = Math.round(p[2] * 2000)
+  let h = (Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791)) >>> 0
+  for (h = (h ^ (h >>> 15)) & 1023; casas[h]; h = (h + 1) & 1023) { const c = (casas[h] - 1) * 3; if (cantos[c] === x && cantos[c + 1] === y && cantos[c + 2] === z) return casas[h] - 1 }
+  if (numerados === CABEM) return -1
+  const c = numerados * 3
+  cantos[c] = x; cantos[c + 1] = y; cantos[c + 2] = z
+  casas[h] = ++numerados
+  return numerados - 1
+}
 function fechado(faces) {
-  const arestas = new Map(), chave = (p) => `${Math.round(p[0] * 2000)},${Math.round(p[1] * 2000)},${Math.round(p[2] * 2000)}`
   let volume = 0
+  for (const f of faces) for (let i = 1; i < f.length - 1; i++) { const a = f[0], b = f[i], c = f[i + 1]; volume += a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0]) }
+  if (!(volume > 0)) return false
+  casas.fill(0); numerados = 0; andadas.length = 0
+  let sobra = false
   for (const f of faces) {
-    for (let i = 1; i < f.length - 1; i++) { const a = f[0], b = f[i], c = f[i + 1]; volume += a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0]) }
-    for (let i = 0; i < f.length; i++) {
-      const a = chave(f[i]), b = chave(f[(i + 1) % f.length])
-      if (a === b) continue
-      const k = a < b ? `${a}|${b}` : `${b}|${a}`
-      arestas.set(k, (arestas.get(k) ?? 0) + (a < b ? 1 : -1))
+    let a = numerar(f[f.length - 1])
+    for (let i = 0; i < f.length && !sobra; i++) {
+      const b = numerar(f[i])
+      if (a < 0 || b < 0) { sobra = true; break }
+      if (a !== b) { const k = a < b ? a * CABEM + b : b * CABEM + a; passos[k] += a < b ? 1 : -1; andadas.push(k) }
+      a = b
     }
+    if (sobra) break
   }
-  return volume > 0 && [...arestas.values()].every((v) => !v)
+  let inteiro = true
+  for (const k of andadas) if (passos[k]) { inteiro = false; passos[k] = 0 }
+  return sobra ? fechadoGrande(faces) : inteiro
+}
+// The same for the rare solid with more corners than the table has room for.
+function fechadoGrande(faces) {
+  const nomes = new Map(), arestas = new Map(), nome = (p) => { const c = p.map((v) => Math.round(v * 2000)).join(); return nomes.get(c) ?? nomes.set(c, nomes.size).get(c) }
+  for (const f of faces) f.forEach((p, i) => { const a = nome(p), b = nome(f[(i + 1) % f.length]), k = Math.min(a, b) * 1e6 + Math.max(a, b); if (a !== b) arestas.set(k, (arestas.get(k) ?? 0) + (a < b ? 1 : -1)) })
+  return [...arestas.values()].every((v) => !v)
 }
 
 // `dados` holds the corners and triangles of every piece, `solidos[i]` the stretch of triangles of each solid of piece `i`.
@@ -44,8 +69,8 @@ export function criarMalhaEmPe(malha, dados, solidos) {
       for (let k = de; k < ate; k += 3, m += 3) {
         const a = tri[k] * 3, b = tri[k + 1] * 3, c = tri[k + 2] * 3
         const ux = pos[b] - pos[a], uy = pos[b + 1] - pos[a + 1], uz = pos[b + 2] - pos[a + 2], vx = pos[c] - pos[a], vy = pos[c + 1] - pos[a + 1], vz = pos[c + 2] - pos[a + 2]
-        const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, d = Math.hypot(x, y, z)
-        idx.set(tri.slice(k, k + 3), m)
+        const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, d = Math.sqrt(x * x + y * y + z * z)
+        idx[m] = tri[k]; idx[m + 1] = tri[k + 1]; idx[m + 2] = tri[k + 2]
         if (inteiro && d > 0) { faces[m] = x / d; faces[m + 1] = y / d; faces[m + 2] = z / d }
       }
     }
