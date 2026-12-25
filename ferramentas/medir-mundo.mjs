@@ -1,11 +1,11 @@
 // Compares what pages cost, each scene measured on every page in turns so a busy machine weighs on all alike.
-//   node ferramentas/medir-mundo.mjs [--rodadas 3] [--cenas vila,longe] [--freio 4] [--partes] antes.html mundo.html
+//   node ferramentas/medir-mundo.mjs [--rodadas 3] [--cenas vila,longe] [--freio 4] [--hora 11] [--partes] antes.html mundo.html
 import { resolve } from 'node:path'
 import { raiz } from './navegador.mjs'
 import { CENAS, PARTES, abrirNavegador, abrirMedida, resumir, quantil } from './medidor.mjs'
 
 const args = process.argv.slice(2), opcao = (n, d) => { const i = args.indexOf(n); return i < 0 ? d : args.splice(i, 2)[1] }, chave = (n) => { const i = args.indexOf(n); if (i >= 0) args.splice(i, 1); return i >= 0 }
-const rodadas = +opcao('--rodadas', 3), quais = opcao('--cenas', Object.keys(CENAS).join()).split(','), freio = +opcao('--freio', 4), comPartes = chave('--partes')
+const rodadas = +opcao('--rodadas', 3), quais = opcao('--cenas', Object.keys(CENAS).join()).split(','), freio = +opcao('--freio', 4), comPartes = chave('--partes'), mundo = `?hora=${opcao('--hora', 11)}#m=2`
 const paginas = (args.length ? args : [raiz + 'mundo.html']).map((p) => resolve(p)), nomes = paginas.map((p) => p.split('/').pop())
 const navegador = await abrirNavegador(), media = (l) => quantil(l, 0.5), f = (v, c = 2) => v.toFixed(c).padStart(7)
 
@@ -14,8 +14,8 @@ for (const celular of [false, true]) {
   if (!cenas.length) continue
   // Full speed for the GPU, a slowed processor for the CPU: two pages of each, so neither measure disturbs the other.
   const soltas = [], freadas = []
-  for (const a of paginas) { const m = await abrirMedida(navegador, a, { celular }); await m.parar(); soltas.push(m) }
-  for (const a of paginas) { const m = await abrirMedida(navegador, a, { celular, freio }); await m.parar(); freadas.push(m) }
+  for (const a of paginas) { const m = await abrirMedida(navegador, a, { celular, mundo }); await m.parar(); soltas.push(m) }
+  for (const a of paginas) { const m = await abrirMedida(navegador, a, { celular, freio, mundo }); await m.parar(); freadas.push(m) }
   console.log(`\n${celular ? 'celular 390x844' : 'tela 1440x900 (2x)'}`)
   paginas.forEach((_, i) => console.log(`  ${nomes[i].padEnd(22)} pronta em ${f(soltas[i].pronta, 1)} s | com CPU ${freio}x mais lenta ${f(freadas[i].pronta, 1)} s`))
   for (const c of cenas) {

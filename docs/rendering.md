@@ -92,11 +92,12 @@ It starts at half past ten in the evening, is whole before dawn and is gone by h
 Dry country and high ground have little of it.
 Touch a misty place in those hours and the answer ends with the cause.
 
-- Each square of land brings the top and the thickness of its mist, one point every eight metres (`mundo/nevoa.js`), and the page gathers them into one small map.
+- Each square of land brings the top and the thickness of its mist, one point every eight metres, then drawn every four with the distance to water added (`mundo/nevoa.js`), and the page gathers them into one small map.
 - Every material already passed its colour through `comAr` in `mundo/ar.js`.
   There the layer is added up from the point to its top along the line of sight.
   A wall therefore comes out of the mist as it rises, and what stands behind a bank is seen through all of it.
-- Over water the mist takes the blue of the water and hides at most half of it (`mundo/aguas.js`), so rivers stay light blue at any hour while their banks are white.
+- Over water the mist is thin and light blue, so rivers stay blue at any hour, and it thickens and whitens over the first five metres of the banks.
+  This is written in the map, never in one material: the bed, the water, a mill wheel, a bridge and the reeds of one place must read the same mist, or they look like paper cut-outs on the river.
 - Moving noise thins the layer between banks, which drift with the wind.
 - It takes the colour of the hour and shines a little when the sun stands behind it.
   Lit windows are added over it, so their light comes through.

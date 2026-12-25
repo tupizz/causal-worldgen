@@ -6,7 +6,7 @@ import { NO } from '../engine/terra.js'
 import { vidaDaVila } from '../engine/crescer.js'
 import { planoDeObra } from '../engine/obra.js'
 import { degrau } from '../engine/nucleo.js'
-import { nevoaDoPedaco } from './nevoa.js'
+import { nevoaDoPedaco, nevoaFina, FINO } from './nevoa.js'
 import { limites } from '../gerador/base.js'
 import { FICHAS, fichaDe, moldar, contornoDe } from './fichas.js'
 import { montar, juntarEsbocos } from './montar.js'
@@ -31,6 +31,7 @@ export function criarOficina() {
   function terreno({ nivel, i, j }) {
     const lado = LADO[nivel], passo = lado / N, x0 = i * lado, z0 = j * lado, W = N + 3, alt = new Float32Array(W * W), { P, V, T } = m
     const altura = new Float32Array(V1 * V1), normal = new Int8Array(V1 * V1 * 4), dist = new Uint8Array(V1 * V1 * 4), clima = new Uint8Array(V1 * V1 * 4), lavra = new Uint8Array(V1 * V1 * 4), agua = new Float32Array(V1 * V1).fill(-99), prof = new Float32Array(V1 * V1), fluxo = new Int8Array(V1 * V1 * 4), lume = new Uint8Array(V1 * V1 * 4)
+    const F = lado / FINO + 1, longeDaAgua = new Float32Array(F * F)
     let baixo = Infinity, alto = -Infinity
     for (let b = 0; b < W; b++) for (let a = 0; a < W; a++) {
       const x = x0 + (a - 1) * passo, z = z0 + (b - 1) * passo, h = m.solo(x, z)
@@ -40,6 +41,7 @@ export function criarOficina() {
       altura[o] = h; if (h < baixo) baixo = h; if (h > alto) alto = h
       // Out at sea a river is no longer there.
       const noMar = P.natural < 0 && h < 0 && lago > 0 && P.nivel < 0.12, mar = noMar || (rio > 0.6 && lago > 0.6) ? h * 3 : 9
+      if (((a - 1) * passo) % FINO === 0 && ((b - 1) * passo) % FINO === 0) longeDaAgua[((a - 1) * passo) / FINO + (((b - 1) * passo) / FINO) * F] = Math.min(rio, lago, h < 0 ? h * 3 : 99)
       dist[q] = byte(V.via, ...DIST); dist[q + 1] = byte(noMar ? mar : Math.min(rio, lago, mar), ...DIST); dist[q + 2] = byte(T.lote, ...DIST); dist[q + 3] = byte(Math.min(T.campo, 7), ...DIST)
       // Where a fire or a lamp burns behind the walls, its light lies on the ground around them.
       const luz = T.lote < 5 && lampada(T.oLote)
@@ -79,7 +81,7 @@ export function criarOficina() {
     const grandes = plantas.length / 8
     // From a little further only bushes, reeds and stumps are worth their price.
     for (const p of m.mato.miudas(x0, z0, lado, nivel === 2)) if (nivel === 0 || GRAUDAS.has(p.sp)) por(p, p.sp)
-    const r = { nevoa: nevoaDoPedaco(m, x0, z0, lado), altura, normal, dist, clima, lavra, lume, baixo, alto, plantas: Float32Array.from(plantas), grandes, vilas, obras: [...obras.values()].map((t) => ({ id: t.id, tipo: t.tipo, x: t.x, y: t.y, z: t.z, giro: t.giro, L: t.L ?? t.meia * 2, D: t.D ?? 3, raio: Math.hypot(t.L ?? t.meia * 2, t.D ?? 3) / 2 + 1, alto: ALTURA[t.tipo] })) }
+    const nevoa = nevoaDoPedaco(m, x0, z0, lado), r = { nevoa, veu: nevoaFina(nevoa, longeDaAgua, lado), altura, normal, dist, clima, lavra, lume, baixo, alto, plantas: Float32Array.from(plantas), grandes, vilas, obras: [...obras.values()].map((t) => ({ id: t.id, tipo: t.tipo, x: t.x, y: t.y, z: t.z, giro: t.giro, L: t.L ?? t.meia * 2, D: t.D ?? 3, raio: Math.hypot(t.L ?? t.meia * 2, t.D ?? 3) / 2 + 1, alto: ALTURA[t.tipo] })) }
     if (molhado.length) r.agua = { nivel: agua, prof, fluxo, causa: espumas(agua, fluxo, x0, z0, lado, plantas), idx: Uint16Array.from(molhado) }
     if (nivel === 2 && obras.size) r.esbocos = juntarEsbocos([...obras.values()].map((t) => ({ pecas: construir(t, m, { perto: false }), x: t.x - x0, y: t.y, z: t.z - z0, giro: t.giro })))
     return r

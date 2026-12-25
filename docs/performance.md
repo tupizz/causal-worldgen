@@ -45,7 +45,7 @@ node ferramentas/medir-jogo.mjs
 
 `before.html` is a copy of `mundo.html` that you kept from before your change.
 `medir-mundo.mjs` alternates between the two pages scene by scene, so a busy machine weighs on both alike.
-`--rodadas` sets the number of rounds, `--cenas longe` picks scenes and `--partes` splits the time by part.
+`--rodadas` sets the number of rounds, `--cenas longe` picks scenes, `--hora 6.5` measures in the morning mist and `--partes` splits the time by part.
 It measures the graphics card and a processor slowed four times.
 
 `medir-jogo.mjs` measures the game's frame on a weak phone at the start, halfway and with the village finished.
