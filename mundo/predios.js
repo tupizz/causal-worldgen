@@ -1,5 +1,6 @@
 // Buildings from the compact numbers of the workers, with the same materials as the village page.
 import * as THREE from 'three'
+import { Firme } from './firme.js'
 import { MATERIA } from '../cena/materia.js'
 import { RUIDO, MIUDO } from '../cena/glsl.js'
 import { PELES } from '../cena/pele.js'
@@ -104,14 +105,14 @@ function geometria(p, esboco) {
   return g
 }
 export function malhaDePredio(partes, mats, t) {
-  const grupo = new THREE.Group(), rodas = [], malhas = [], fixas = []
+  const grupo = new Firme(), rodas = [], malhas = [], fixas = []
   for (const p of partes) {
     const g = geometria(p), m = new Predio(g, mats.pronto.solido, p.faces, t.giro)
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), p.raio * ESC + 1500)
     m.customDepthMaterial = mats.pronto.sombra
     m.castShadow = m.receiveShadow = true
     m.scale.setScalar(1 / ESC)
-    if (p.gira) { m.position.set(...p.gira.centro); rodas.push({ m, eixo: new THREE.Vector3(...p.gira.direcao), vel: p.gira.vel }) }
+    if (p.gira) { m.position.set(...p.gira.centro); rodas.push({ m, eixo: new THREE.Vector3(...p.gira.direcao), vel: p.gira.vel }); grupo.moveis.push(m) }
     else fixas.push(m)
     malhas.push(m)
     grupo.add(m)

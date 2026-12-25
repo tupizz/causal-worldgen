@@ -12,6 +12,7 @@ import { criarFiguras } from './figuras.js'
 import { criarRetratos } from './retratos.js'
 import { criarAr } from './ar.js'
 import { soltar } from './soltar.js'
+import { Firme } from './firme.js'
 import { criarEngine } from '../engine/engine.js'
 import { criarBonecos, vestir } from '../jogo/bonecos.js'
 import { criarMoradores, criarRelogio } from './moradores.js'
@@ -196,7 +197,7 @@ oficiais.escolher(() => {
 let modelos = 0, comecando = false, pergunta = null
 
 function receberPedaco(p, r) {
-  const L = LADO[p.n], g = new THREE.Group(), x0 = p.i * L, z0 = p.j * L, meio = (r.baixo + r.alto) / 2, esfera = new THREE.Sphere(new THREE.Vector3(L / 2, meio, L / 2), L * 0.72 + (r.alto - r.baixo) / 2 + 6)
+  const L = LADO[p.n], g = new Firme(), x0 = p.i * L, z0 = p.j * L, meio = (r.baixo + r.alto) / 2, esfera = new THREE.Sphere(new THREE.Vector3(L / 2, meio, L / 2), L * 0.72 + (r.alto - r.baixo) / 2 + 6)
   g.position.set(x0, 0, z0)
   g.add(malhaDoTerreno(r, matChao, L))
   if (r.agua) g.add(malhaDaAgua(r.agua, matAgua, L))
