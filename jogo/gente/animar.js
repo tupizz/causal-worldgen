@@ -315,8 +315,9 @@ function solver(e, ctx, g, obj, dt, anda, k, chao, tempo) {
     // Folded into a lap the cloth bunches, so the front shortens as it moves forward and the hem still ends at the knee.
     encurtar(W, O.saiaF, 1 - 0.5 * senta)
   }
-  // Hair falls straight down as the head goes forward, but no further than the back it lies on.
-  filho(W, P, O.cabelo, O.cabeca, solto * 0.9 - Math.min(0, h[1]) - Math.min(Math.max(0, h[1] + C[CIN] + C[PEI]) * 0.5, Math.max(0, h[1]) * 0.8), 0, e.solto[2] - C[CAB + 2])
+  // Hair falls straight down as the head moves, but no further than what it lies on: the back, or the chest for a plait at each side.
+  const frente = b.roupa.penteado === 'duasTrancas', queda = Math.max(0, h[1] + C[CIN] + C[PEI]) * 0.5
+  filho(W, P, O.cabelo, O.cabeca, solto * 0.9 - Math.min(0, h[1]) * (frente ? 1 : 1.6) - Math.min(queda, Math.max(0, h[1]) * (frente ? 0.8 : 0.2)), 0, e.solto[2] - C[CAB + 2])
 }
 
 // Where everything is in the world, for the checks.

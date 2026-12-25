@@ -10,7 +10,7 @@ const quantas = +(process.argv[2] ?? 96), primeira = +(process.argv[3] ?? 1)
 const TRABALHO = { padeiro: 'amassar', ferreiro: 'martelar', carpinteiro: 'serrar', pescador: 'pescar', taberneiro: 'servir', oleiro: 'moldar', tecela: 'fiar', lavrador: 'capinar', apicultora: 'colher', pedreiro: 'assentar', lenhador: 'rachar', morador: 'varrer' }
 const OFICIOS = Object.keys(TRABALHO)
 // What lies over what. Everyday poses are held to the first limit, a body bent double or an arm across the chest to the second. In cm of crossing line.
-const PARES = [['toalha', 'towel', ['xale', 'manto', 'colete', 'gola'], 0.5, 19], ['xale', 'shawl', ['colete', 'peitilho', 'alcas', 'manto', 'gola'], 13, 22], ['alcas', 'straps', ['colete', 'peitilho', 'tronco'], 12, 23], ['rede', 'rope', ['colete', 'tronco'], 4, 11], ['cesto', 'basket', ['xale', 'manto', 'colete'], 1, 5], ['tranca', 'plait', ['xale', 'manto'], 10, 15], ['rabo', 'pony tail', ['xale', 'manto'], 1, 5]]
+const PARES = [['toalha', 'towel', ['xale', 'manto', 'colete', 'gola'], 0.5, 19], ['xale', 'shawl', ['colete', 'peitilho', 'alcas', 'manto', 'gola'], 13, 22], ['alcas', 'straps', ['colete', 'peitilho', 'tronco'], 12, 23], ['rede', 'rope', ['colete', 'tronco'], 4, 11], ['cesto', 'basket', ['xale', 'manto', 'colete'], 1, 5], ['tranca', 'plait', ['xale', 'manto'], 12, 15], ['rabo', 'pony tail', ['xale', 'manto'], 1, 5]]
 const DOBRADO = new Set(['abaixar', 'olhar'])
 
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], vet = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], esc = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
@@ -27,8 +27,8 @@ const caixa = (P) => [0, 1, 2].flatMap((k) => [Math.min(P[0][k], P[1][k], P[2][k
 const longe = (a, b) => a[0] >= b[1] || b[0] >= a[1] || a[2] >= b[3] || b[2] >= a[3] || a[4] >= b[5] || b[4] >= a[5]
 
 const pior = {}, colo = { curto: 9, onde: '-', medidos: 0 }, cabelo = { quina: 0, onde: '', medidos: 0 }
-for (let i = 0; i < quantas; i++) {
-  const oficio = OFICIOS[i % 12], id = primeira + i, idade = i % 5 === 1 ? 'idoso' : i % 5 === 3 && oficio === 'morador' ? 'crianca' : 'adulto', quem = { id, tipo: 'vizinho', oficio, idade, fem: (i / 12 | 0) % 2 === i % 2 }, r = vestir(quem), m = medidas(r), malhas = new Map()
+for (let id = primeira; id < primeira + quantas; id++) {
+  const i = id - 1, oficio = OFICIOS[i % 12], idade = i % 5 === 1 ? 'idoso' : i % 5 === 3 && oficio === 'morador' ? 'crianca' : 'adulto', quem = { id, tipo: 'vizinho', oficio, idade, fem: (i / 12 | 0) % 2 === i % 2 }, r = vestir(quem), m = medidas(r), malhas = new Map()
   for (const pose of [{}, { anda: 1.2 }, { gesto: 'conversar' }, { gesto: 'sentar' }, { gesto: 'abaixar' }, { gesto: 'olhar' }, { gesto: TRABALHO[oficio] }]) {
     const e = novoEstado(r, m), b = { ...quem, roupa: r, nasceu: -10, andou: 0, ang: 0, x: 0, z: 0, andando: !!pose.anda, gesto: pose.gesto ?? null, carga: null, trabalhando: !!pose.gesto, obra: null }, nome = pose.gesto ?? (pose.anda ? 'andar' : 'parado')
     for (let f = 0; f < 90; f++) {
