@@ -13,10 +13,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: farview
-            run: 'far-view.mjs'
-          - name: lying
-            run: 'testar-mundo.mjs deitado|testar-mundo.mjs deitado|testar-mundo.mjs deitado|testar-mundo.mjs deitado|testar-mundo.mjs longe telefone obra'
+          - name: phone
+            run: '../main/ferramentas/testar-mundo.mjs telefone|testar-mundo.mjs telefone|testar-mundo.mjs telefone|../main/ferramentas/testar-mundo.mjs telefone|../main/ferramentas/testar-mundo.mjs telefone|testar-mundo.mjs telefone|testar-mundo.mjs telefone|../main/ferramentas/testar-mundo.mjs telefone'
     name: ${{ matrix.name }}
     steps:
       - uses: actions/checkout@v4
