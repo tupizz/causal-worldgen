@@ -39,3 +39,17 @@ function ovelha() {
 }
 export const moldar = ({ sp, v }) => (sp === 'ovelha' ? ovelha() : sp.startsWith('rochedo') ? rochedo(sp.slice(8), v) : modelo(sp, v))
 export { ESPECIES }
+
+// Turned around the upright axis, a model reaches only as far as the outer rim of its corners, each taken as how far from the axis and
+// how high. Seen from any height, the edges of its picture come from that rim: a dozen points instead of tens of thousands of corners.
+export function contornoDe(pos) {
+  const n = pos.length / 3, r = new Float64Array(n), ordem = new Uint32Array(n), rim = []
+  for (let i = 0; i < n; i++) { r[i] = Math.hypot(pos[i * 3], pos[i * 3 + 2]); ordem[i] = i }
+  ordem.sort((i, j) => pos[i * 3 + 1] - pos[j * 3 + 1] || r[i] - r[j])
+  for (const i of ordem) {
+    const h = pos[i * 3 + 1]
+    for (let k = rim.length; k >= 4; k -= 2) { const ax = rim[k - 4], ay = rim[k - 3]; if ((rim[k - 2] - ax) * (h - ay) - (rim[k - 1] - ay) * (r[i] - ax) > 0) break; rim.length -= 2 }
+    rim.push(r[i], h)
+  }
+  return Float64Array.from(rim)
+}

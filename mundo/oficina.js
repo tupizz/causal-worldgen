@@ -8,7 +8,7 @@ import { planoDeObra } from '../engine/obra.js'
 import { degrau } from '../engine/nucleo.js'
 import { nevoaDoPedaco } from './nevoa.js'
 import { limites } from '../gerador/base.js'
-import { FICHAS, fichaDe, moldar } from './fichas.js'
+import { FICHAS, fichaDe, moldar, contornoDe } from './fichas.js'
 import { montar, juntarEsbocos } from './montar.js'
 import { sombraRente } from './rente.js'
 import { lampadaDe } from './lampadas.js'
@@ -174,7 +174,7 @@ export function criarOficina() {
     const f = m.povo.planta.em(v.i, v.j).futuros[0]
     return f ? { x: (v.x + f.x * 2) / 3, y: f.y, z: (v.z + f.z * 2) / 3, nome: v.nome } : { x: v.x, y: v.y, z: v.z, nome: v.nome }
   }
-  const FAZER = { solos: ({ lado }) => ({ dados: pintarSolos(lado) }), pele: () => ({ dados: pintarPele() }), terreno, obra, enxugar, tocar, comecar, vida: ({ i, j }) => { const v = m.povo.sitios.em(i, j); return v ? vidaDaVila(m, v) : null }, canteiro, modelo: ({ ficha }) => { const { pos, nor, cor, vento, fol, idx, tronco } = moldar(FICHAS[ficha]); return { pos: pos.slice(), nor: nor.slice(), cor: cor.slice(), vento: vento.slice(), fol: fol.slice(), idx: idx.slice(), tronco } } }
+  const FAZER = { solos: ({ lado }) => ({ dados: pintarSolos(lado) }), pele: () => ({ dados: pintarPele() }), terreno, obra, enxugar, tocar, comecar, vida: ({ i, j }) => { const v = m.povo.sitios.em(i, j); return v ? vidaDaVila(m, v) : null }, canteiro, modelo: ({ ficha }) => { const { pos, nor, cor, vento, fol, idx, tronco } = moldar(FICHAS[ficha]); return { pos: pos.slice(), nor: nor.slice(), cor: cor.slice(), vento: vento.slice(), fol: fol.slice(), idx: idx.slice(), tronco, contorno: FICHAS[ficha].lado ? contornoDe(pos) : null } } }
   return {
     fazer(pedido) {
       const k = pedido.mundo && JSON.stringify(pedido.mundo)
