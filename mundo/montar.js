@@ -16,8 +16,9 @@ function sombreador(solidos) {
   const ler = (d, n, cel, x, y, z) => {
     const u = (x - O[0]) / cel - 0.5, v = (y - O[1]) / cel - 0.5, w = (z - O[2]) / cel - 0.5, i = Math.floor(u), j = Math.floor(v), k = Math.floor(w)
     if (i < 0 || j < 0 || k < 0 || i >= n[0] - 1 || j >= n[1] - 1 || k >= n[2] - 1) return 0
-    const a = u - i, b = v - j, c = w - k, o = i + n[0] * (j + n[1] * k), X = 1, Y = n[0], Z = n[0] * n[1], m = (q) => d[q] + (d[q + X] - d[q]) * a, p = m(o) + (m(o + Y) - m(o)) * b, t = m(o + Z) + (m(o + Z + Y) - m(o + Z)) * b
-    return p + (t - p) * c
+    const a = u - i, b = v - j, c = w - k, Y = n[0], o = i + Y * (j + n[1] * k), q = o + Y * n[1]
+    const m0 = d[o] + (d[o + 1] - d[o]) * a, m1 = d[o + Y] + (d[o + Y + 1] - d[o + Y]) * a, m2 = d[q] + (d[q + 1] - d[q]) * a, m3 = d[q + Y] + (d[q + Y + 1] - d[q + Y]) * a, p = m0 + (m1 - m0) * b
+    return p + (m2 + (m3 - m2) * b - p) * c
   }
   return {
     encher(medida) { const l = []; espalhar(medida, CEL, celula, l); for (let i = 0; i < l.length; i += 2) g[l[i]] += l[i + 1] },
@@ -71,24 +72,26 @@ function ordenar(idx, pos, giro, enxuto) {
 // Panes carry the hours their lamp is out instead of the two numbers drawn for every solid. Without a lamp they are never lit.
 function acender(alvo, de, [apaga, acende]) { for (let i = de; i < alvo.n; i++) { alvo.dentro[i * 4 + 3] = Math.round((apaga * 2 - 1) * 127); alvo.meia[i * 4 + 3] = Math.round(acende * 255) } }
 const APAGADA = [0, 1]
-const vazio = () => ({ n: 0, pos: [], nor: [], cor: [], fio: [], dentro: [], meia: [], ids: [], idx: [] })
+// Room for `n` corners; without a number it grows as it is filled.
+const vazio = (n) => (n === undefined ? { n: 0, pos: [], nor: [], cor: [], fio: [], dentro: [], meia: [], ids: [], idx: [] } : { n: 0, pos: new Float64Array(n * 3), nor: new Float64Array(n * 4), cor: new Uint8Array(n * 4), fio: new Float64Array(n * 3), dentro: new Int8Array(n * 4), meia: new Uint8Array(n * 4), ids: new Float64Array(n), idx: [] })
 // `onde` turns and places each sketch when many go into one mesh. Returns one fixed part and the turning ones.
 // `enxuto` also leaves out the faces nobody can ever see, which takes as long again as all the rest.
 export function montar(pecas, { sombra = true, giro, enxuto = false, lampada = APAGADA } = {}) {
-  const partes = new Map(), plantas = [], solidos = []
+  const partes = new Map(), plantas = [], solidos = [], cabem = new Map(), eixo = (p) => (p.gira ? p.gira.centro.join() : '')
   let n = 0, ultima = 0
+  for (const p of pecas) if (!p.flora) { let q = 0; for (const f of p.solidos) for (const face of f) q += face.length; const k = eixo(p); cabem.set(k, (cabem.get(k) ?? 0) + q) }
   for (const p of pecas) {
     if (p.flora) { plantas.push(p.flora); continue }
     if (p.ordem > ultima) ultima = p.ordem
-    const chave = p.gira ? p.gira.centro.join() : ''
-    if (!partes.has(chave)) partes.set(chave, { alvo: vazio(), gira: p.gira ?? null })
+    const chave = eixo(p)
+    if (!partes.has(chave)) partes.set(chave, { alvo: vazio(cabem.get(chave)), gira: p.gira ?? null })
     const { alvo } = partes.get(chave), etiqueta = Math.round((p.musgo ?? 0.4) * 15) * 16
     for (const f of p.solidos) { const cor = pintar(p, f), de = alvo.n, o = gravar(alvo, f, cor, etiqueta + cor[3], p.liso, p.ordem, p.gira?.centro ?? [0, 0, 0], n++); if (cor[3] === MAT.vidro) acender(alvo, de, lampada); if (sombra && !p.gira) solidos.push({ f, o }) }
   }
   const luz = sombra && solidos.length ? sombreador(solidos) : null
   if (luz) { for (const { o } of solidos) luz.encher(o); luz.fechar() }
   const saida = [...partes.values()].map(({ alvo: a, gira }) => {
-    const pos = new Int16Array(a.n * 4), nor = new Int8Array(a.n * 4), fio = new Int16Array(a.n * 4), cor = Uint8Array.from(a.cor), dentro = Int8Array.from(a.dentro), meia = Uint8Array.from(a.meia)
+    const pos = new Int16Array(a.n * 4), nor = new Int8Array(a.n * 4), fio = new Int16Array(a.n * 4), { cor, dentro, meia } = a
     let r = 0
     for (let i = 0; i < a.n; i++) {
       const b = i * 3, c = i * 4, x = a.pos[b], y = a.pos[b + 1], z = a.pos[b + 2]
