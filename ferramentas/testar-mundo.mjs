@@ -1,8 +1,9 @@
 // Uses the endless world the way a person does and prints expected vs. actual for each step.
-//   node ferramentas/testar-mundo.mjs [obra] [semGuardar] [uso] [passeio] [telefone] [deitado] [faixa] [longe] [sozinho] [chao] [agua] [nuvens] [construtor] [fluidez] [desempenho]
+//   node ferramentas/testar-mundo.mjs [obra] [semGuardar] [dia] [uso] [passeio] [telefone] [deitado] [faixa] [longe] [sozinho] [chao] [agua] [nuvens] [construtor] [fluidez] [desempenho]
 import { RUMO_DO_SOL } from '../cena/sol.js'
 import { mkdirSync } from 'node:fs'
 import { criarEngine } from '../engine/engine.js'
+import { DIA, horaDe, segundoDe } from '../engine/hora.js'
 import { abrir, raiz } from './navegador.mjs'
 import { CENAS as VISTAS, abrirMedida, quantil } from './medidor.mjs'
 import { ORCAMENTO, ORCAMENTO_JOGO, TETO_GPU } from './orcamento.mjs'
@@ -12,11 +13,12 @@ const { navegador } = await abrir({ arquivo: 'mundo.html' })
 let falhas = 0
 const feitas = {}
 const espera = (ms) => new Promise((r) => setTimeout(r, ms))
-async function abrirPagina(quem, busca = '', opcoes = {}) {
+// The light is held at eleven in the morning, or a picture would depend on how long the machine took. `passa` lets the day go by.
+async function abrirPagina(quem, busca = '', { passa = false, ...opcoes } = {}) {
   const linhas = (feitas[quem] = []), ctx = await navegador.newContext({ viewport: { width: 1280, height: 800 }, ...opcoes }), p = await ctx.newPage(), erros = []
   p.on('console', (m) => ['error', 'warning'].includes(m.type()) && erros.push(m.text())); p.on('pageerror', (e) => erros.push(String(e)))
   const pronta = () => p.waitForFunction(() => window.mundo?.cheio(), null, { timeout: 60000 }), t0 = Date.now()
-  await p.goto(`file://${raiz}mundo.html${busca}`); await p.waitForSelector('html[data-pronto]', { timeout: 60000 })
+  await p.goto(`file://${raiz}mundo.html${passa ? '' : busca.startsWith('?') ? '?hora=11&' : '?hora=11'}${passa ? busca : busca.replace('?', '')}`); await p.waitForSelector('html[data-pronto]', { timeout: 60000 })
   const conferir = (o, esperado, obtido, ok = esperado === obtido) => { if (!ok) falhas++; linhas.push(`${ok ? 'ok   ' : 'FALHA'} ${quem}: ${o} | esperado: ${esperado} | obtido: ${obtido}`) }
   const ler = () => p.evaluate(() => ({ x: mundo.vista.x, z: mundo.vista.z, alt: mundo.vista.alt, giro: mundo.vista.giro, semente: mundo.mundo.semente, ajustes: { ...mundo.mundo.ajustes }, ped: mundo.pedacos.size, geo: mundo.renderer.info.memory.geometries, cartao: cartao.hidden ? null : [cartao.querySelector('h2').textContent, ...[...cartao.querySelectorAll('li')].map((l) => l.textContent)], hash: location.hash, nomes: [...document.querySelectorAll('.nome.on')].map((n) => n.textContent) }))
   // Share of the screen still showing the empty background.
@@ -42,10 +44,12 @@ const CENAS = {
     conferir('tocar numa casa diz por que ela está ali', 'nome e 3 motivos, um deles a pedra das paredes', JSON.stringify(b), b?.length === 4 && b.some((t) => t.startsWith('As paredes são de')))
     await p.screenshot({ path: raiz + 'fotos/mundo-resposta.png' })
     await p.click('#fechar'); conferir('o X fecha a resposta', null, (await ler()).cartao)
-    const gente = await p.waitForFunction(() => { const f = [Math.sin(mundo.vista.giro), Math.cos(mundo.vista.giro)], b = mundo.gente().find((g) => g.andando && ![...mundo.obras.values()].some((o) => { const x = o.x - g.x, z = o.z - g.z, frente = x * f[0] + z * f[1]; return frente > -1 && frente < 16 && Math.abs(x * f[1] - z * f[0]) < o.raio })); return b && [b.x, b.y + 0.8, b.z, b.faz] }, null, { timeout: 40000 }).then((h) => h.jsonValue())
+    // Somebody walking in sight: the page also moves those just past the edge of the screen, or under a button, where no finger reaches.
+    const gente = await p.waitForFunction(() => { const naTela = (g) => { const q = mundo.camera.position.clone().set(g.x, g.y + 0.8, g.z).project(mundo.camera); return document.elementFromPoint((q.x * 0.5 + 0.5) * innerWidth, (0.5 - q.y * 0.5) * innerHeight)?.id === 'cena' }, f = [Math.sin(mundo.vista.giro), Math.cos(mundo.vista.giro)], b = mundo.gente().find((g) => g.andando && naTela(g) && ![...mundo.obras.values()].some((o) => { const x = o.x - g.x, z = o.z - g.z, frente = x * f[0] + z * f[1]; return frente > -1 && frente < 16 && Math.abs(x * f[1] - z * f[0]) < o.raio })); return b && [b.x, b.y + 0.8, b.z, b.faz] }, null, { timeout: 40000 }).then((h) => h.jsonValue())
     const [gx, gy] = await naTela(p, ...gente.slice(0, 3)); await p.mouse.click(gx, gy); await espera(500)
     const g = (await ler()).cartao
     conferir('tocar num morador diz o que ele faz agora e por quê', 'nome e uma frase', JSON.stringify(g), !!g && g.length === 2 && g[1].split(' ').length > 2)
+    await p.screenshot({ path: raiz + 'fotos/mundo-morador.png' })
     await p.keyboard.press('Escape'); conferir('Esc fecha a resposta', null, (await ler()).cartao)
     // The layers tell the story from bare land to plants.
     const vistos = []
@@ -155,7 +159,7 @@ const CENAS = {
   },
   // A whole house, from the empty lot to the family inside, as someone watching it would see it.
   async obra() {
-    const { p, conferir, ler, pronta, parada, fim } = await abrirPagina('obra', '#m=1')
+    const { p, conferir, ler, pronta, parada, fim } = await abrirPagina('obra', '#m=1', { passa: true })
     const espiar = () => p.waitForFunction(() => mundo.canteiros.sitios.size > 0 && mundo.gente().length > 0, null, { timeout: 60000 })
     await espiar(); await espera(1000)
     const primeira = () => p.evaluate(() => { const s = [...mundo.canteiros.sitios.values()][0].obra; return { t0: s.t0, t1: s.t1, x: s.lote.x, y: s.lote.y, z: s.lote.z, etapas: s.etapas } })
@@ -170,7 +174,9 @@ const CENAS = {
     const tocar = async () => { await p.click('#cena', { position: { x: 0, y: 0 }, trial: true }).catch(() => {}); const [x, y] = await naTela(p, o.x, o.y + 0.4, o.z); await p.evaluate(([x, y]) => mundo.perguntar(x, y), [x, y]); await espera(300); return (await ler()).cartao }
     const ler1 = []; let k = 0
     for (const e of o.etapas) {
-      await p.evaluate((t) => mundo.relogio.por(t), e.t0 + (e.t1 - e.t0) * 0.7); await espera(1200)
+      // Some way into the stage, at an hour when people work: a stage may run over a night.
+      const quando = [0.7, 0.5, 0.85, 0.3, 0.6, 0.4, 0.95, 0.15, 0.05].map((f) => e.t0 + (e.t1 - e.t0) * f), cabe = (t) => horaDe(t) > 8 && horaDe(t) < 17.5, dia = quando.find((t) => cabe(t) && e.t1 - t > 5) ?? quando.find(cabe) ?? quando[0]
+      await p.evaluate((t) => mundo.relogio.por(t), dia); await espera(1200)
       await p.screenshot({ path: raiz + `fotos/obra-${String(++k).padStart(2, '0')}-${e.id}.png` })
       // Someone standing in front answers first; a step to the side reaches the site.
       let c = null
@@ -183,17 +189,24 @@ const CENAS = {
     await p.keyboard.press('Escape')
     await p.evaluate((t) => mundo.relogio.por(t), o.t1 + 5); await espera(1500); await p.screenshot({ path: raiz + 'fotos/obra-pronta.png' })
     await p.evaluate((l) => mundo.perguntar(...l), await naTela(p, o.x, o.y + 1.5, o.z)); await espera(300); const pronto = (await ler()).cartao
+    // The same site at midnight: the pieces wait, and the card says why nobody is there.
+    const meiaNoite = Math.floor(o.t0 / DIA) * DIA + segundoDe(24)
+    if (meiaNoite < o.t1) {
+      await p.keyboard.press('Escape'); await p.evaluate((t) => mundo.relogio.por(t), meiaNoite); await espera(1200); const [q0, c] = [await pecas(), await tocar()]; await espera(6000); const q1 = await pecas()
+      conferir('à noite a obra espera, e o cartão diz por quê', 'mesmas peças e uma frase', `${q0.dePe} -> ${q1.dePe}: ${c?.at(-2)}`, q0.dePe === q1.dePe && !!c?.some((t) => t.startsWith('Ninguém trabalha aqui no escuro')))
+      await p.screenshot({ path: raiz + 'fotos/obra-de-noite.png' })
+    }
     conferir('a casa pronta entra para a vila, com morador e por quê', 'Obra terminada e motivos', JSON.stringify(pronto), !!pronto?.some((t) => t.startsWith('Obra terminada')) && pronto.length > 3)
     await p.keyboard.press('Escape')
     // Nobody inside anybody.
     let colados = 0, olhados = 0
-    for (let q = 0; q < 8; q++) { await p.evaluate((t) => mundo.relogio.por(t), 260 + q * 97); await p.evaluate(([x, z]) => mundo.ver(x - 10, z - 10, 30), [o.x, o.z]); await espera(900); const r = await p.evaluate(() => { const g = mundo.gente(); let n = 0; for (let i = 0; i < g.length; i++) for (let j = i + 1; j < g.length; j++) if (Math.abs(g[i].y - g[j].y) < 0.6 && Math.hypot(g[i].x - g[j].x, g[i].z - g[j].z) < 0.25) n++; return [n, g.length] }); colados += r[0]; olhados += r[1] }
+    for (const h of [7, 8.5, 10, 11.5, 13, 14.5, 16, 17.5]) { await p.evaluate((t) => mundo.relogio.por(t), DIA + segundoDe(h)); await p.evaluate(([x, z]) => mundo.ver(x - 10, z - 10, 30), [o.x, o.z]); await espera(900); const r = await p.evaluate(() => { const g = mundo.gente(); let n = 0; for (let i = 0; i < g.length; i++) for (let j = i + 1; j < g.length; j++) if (Math.abs(g[i].y - g[j].y) < 0.6 && Math.hypot(g[i].x - g[j].x, g[i].z - g[j].z) < 0.25) n++; return [n, g.length] }); colados += r[0]; olhados += r[1] }
     conferir('duas pessoas não ocupam o mesmo lugar', 'quase nunca (até 2%)', `${colados} pares colados em ${olhados} pessoas vistas`, olhados > 40 && colados <= olhados * 0.02)
     // Away and back, then a reload: the work goes on from where the clock is.
-    await p.evaluate((t) => mundo.relogio.por(t), 420); await espera(800); const meio = await pecas()
+    await p.evaluate((t) => mundo.relogio.por(t), DIA + segundoDe(13)); await espera(800); const meio = await pecas()
     await p.evaluate(([x, z]) => mundo.ver(x + 700, z + 500, 40), [o.x, o.z]); await espera(2500); await pronta(); await p.evaluate(([x, z]) => mundo.ver(x, z, 12), [o.x, o.z]); await espera(2000)
     const volta = await pecas(), relogio = await p.evaluate(() => mundo.relogio.agora)
-    conferir('sair de perto e voltar não recomeça a obra', `pelo menos ${meio.dePe} peças`, `${volta.dePe} peças, relógio ${relogio.toFixed(0)} s`, volta.dePe >= meio.dePe && relogio > 424)
+    conferir('sair de perto e voltar não recomeça a obra', `pelo menos ${meio.dePe} peças`, `${volta.dePe} peças, relógio ${relogio.toFixed(0)} s`, volta.dePe >= meio.dePe && relogio > DIA + segundoDe(13) + 4)
     await p.reload(); await p.waitForSelector('html[data-pronto]', { timeout: 60000 }); await espiar(); await espera(1500)
     const depoisDeRecarregar = await p.evaluate(() => mundo.relogio.agora)
     conferir('recarregar a página guarda o andamento', `mais de ${relogio.toFixed(0)} s`, `${depoisDeRecarregar.toFixed(0)} s`, depoisDeRecarregar >= relogio - 4)
@@ -204,12 +217,63 @@ const CENAS = {
     conferir('duas vilas perto constroem ao mesmo tempo', 'duas com canteiro', await p.evaluate(() => [...mundo.canteiros.sitios.keys()].join(' ')), duas)
     await p.evaluate(() => { mundo.mundo.semente = 7; mundo.criar(true) }); await espera(800); await pronta()
     const outroMundo = await p.evaluate(() => mundo.relogio.agora)
-    conferir('outro mundo começa a própria obra do começo', 'menos de 260 s', `${outroMundo.toFixed(0)} s`, outroMundo < 260)
+    conferir('outro mundo começa a própria obra do começo', 'a segunda manhã', `${outroMundo.toFixed(0)} s`, outroMundo < DIA + segundoDe(13))
+    await fim()
+  },
+  // The day goes by on its own: it opens by day, turns without a jump, and at night the water is blue and some windows are lit.
+  async dia() {
+    const { p, conferir, pronta, parada, fim } = await abrirPagina('dia', '#m=7', { passa: true, viewport: { width: 1000, height: 700 } })
+    const hora = () => p.evaluate(() => mundo.hora), agora = () => p.evaluate(() => mundo.relogio.agora)
+    conferir('a primeira visita abre de dia', 'entre 10h e 12h', (await hora()).toFixed(1), (await hora()) > 10 && (await hora()) < 12)
+    const h0 = await hora(); await espera(7000); conferir('o dia passa sozinho', 'a hora andou', `${h0.toFixed(2)} -> ${(await hora()).toFixed(2)}`, (await hora()) > h0)
+    for (const t of [DIA + 280, DIA + 350, DIA * 2 + 290]) {
+      await p.evaluate((t) => mundo.relogio.por(t), t); await espera(200); const noite = await hora(); await p.reload(); await p.waitForSelector('html[data-pronto]', { timeout: 60000 })
+      const h = await hora(), a = await agora(); conferir(`deixada às ${noite.toFixed(1)}h, volta a abrir de dia sem desfazer nada`, 'entre 7h30 e 17h30, relógio não volta', `${h.toFixed(1)}h, ${t} -> ${a.toFixed(0)} s`, h >= 7.5 && h <= 17.5 && a >= t)
+    }
+    // One whole day on the same view. The seconds of each hour come from asking the page itself.
+    await p.evaluate(() => mundo.ver(-307, -168, 24)); await parada(); await pronta(); await espera(1500)
+    const v = criarEngine({ semente: 7 }).vilas(-307, -168, 60)[0].agua, rio = await naTela(p, v.x, v.nivel, v.z)
+    const ponto = async (t) => { await p.evaluate((t) => { mundo.relogio.por(t) }, t); await espera(230); const b = (await p.screenshot({ clip: { x: 0, y: 60, width: 1000, height: 570 } })).toString('base64'); return p.evaluate(async ([b, rx, ry]) => {
+      const i = new Image(); i.src = 'data:image/png;base64,' + b; await i.decode(); const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }); c.width = 1000; c.height = 570; g.drawImage(i, 0, 0); const d = g.getImageData(0, 0, 1000, 570).data
+      let luz = 0, acesa = 0; for (let k = 0; k < d.length; k += 4) { luz += d[k] * 0.3 + d[k + 1] * 0.59 + d[k + 2] * 0.11; if (d[k] > 215 && d[k + 1] > 150 && d[k + 2] < d[k] * 0.62) acesa++ }
+      const q = g.getImageData(rx - 6, ry - 66, 13, 13).data, rio = [0, 1, 2].map((k) => q.reduce((s, v, i) => s + (i % 4 === k ? v : 0), 0) / 169)
+      return { hora: mundo.hora, luz: luz / (d.length / 4), acesa, rio }
+    }, [b, ...rio]) }
+    // Close together while the light turns, further apart when it stands still.
+    const dia = []; for (let t = 4 * DIA, h = 0; t < 5 * DIA; t += (h > 4 && h < 7) || (h > 17.8 && h < 21.2) ? 1.5 : 9) { dia.push(await ponto(t)); h = dia.at(-1).hora }
+    const perto = (h) => dia.toSorted((a, b) => Math.abs(a.hora - h) - Math.abs(b.hora - h))[0], saltos = dia.slice(1).map((v, i) => Math.abs(v.luz - dia[i].luz)), maior = Math.max(...saltos), onde = dia[saltos.indexOf(maior) + 1].hora
+    conferir('a luz muda sem salto', 'menos de 6% da claridade do dia de uma foto a outra', `${((100 * maior) / perto(11).luz).toFixed(1)}%, às ${onde.toFixed(1)}h`, maior < perto(11).luz * 0.06)
+    conferir('a noite é mais escura que o dia', 'entre 25% e 70% da claridade', `${((100 * perto(23).luz) / perto(11).luz).toFixed(0)}%`, perto(23).luz > perto(11).luz * 0.25 && perto(23).luz < perto(11).luz * 0.7)
+    // Panes are asked of the picture itself, on the pictures of the night only: by day the straw is as yellow.
+    const [cedo, tarde, fundo] = [20.4, 22.8, 2].map((h) => perto(h).acesa)
+    conferir('as janelas acendem e vão apagando', 'muitas às 20h, menos às 23h, quase nenhuma às 2h', [cedo, tarde, fundo].join(' > '), cedo > 150 && tarde < cedo * 0.8 && fundo < cedo * 0.3)
+    // The people of the same village, counted by the page: nearly all out by day, few in the dark, each with a lantern and a sentence of the night.
+    const na = async (dia, h) => { await p.evaluate((t) => mundo.relogio.por(t), dia * DIA + segundoDe(h)); await espera(350); return p.evaluate(() => mundo.gente().map((g) => ({ nome: g.nome, faz: g.faz, x: g.x, y: g.y, z: g.z }))) }
+    await p.evaluate(() => mundo.ver(-307, -168, 44)); await parada(); await pronta()
+    const conta = {}; for (const h of [5.6, 6.2, 6.8, 7.4, 8, 12, 14, 17, 18, 19, 20, 22, 23, 25, 27]) conta[h] = await na(3, h)
+    const n = (h) => conta[h].length, muitos = Math.max(n(12), n(14))
+    conferir('de dia a vila está na rua, de noite quase ninguém', 'mais de 10 de dia, até um quarto disso às 22h, 1h e 3h', Object.entries(conta).map(([h, l]) => `${h % 24}h ${l.length}`).join(', '), muitos > 10 && [22, 23, 25, 27].every((h) => n(h) <= muitos / 4))
+    conferir('saem e voltam aos poucos', 'entre o nada e o cheio, passos no meio', `${n(5.6)} ${n(6.2)} ${n(6.8)} ${n(7.4)} ${n(8)} / ${n(17)} ${n(18)} ${n(19)} ${n(20)}`, n(6.8) < muitos * 0.8 && n(18) < muitos && n(18) > n(20) && n(19) <= n(18))
+    const acordado = conta[22][0]
+    if (acordado) {
+      await na(3, 22); await p.evaluate(([x, z]) => mundo.ver(x, z, 9), [acordado.x, acordado.z]); await parada(); await pronta(); await espera(500)
+      const g = await p.evaluate((nome) => mundo.gente().find((q) => q.nome === nome), acordado.nome); await p.evaluate((l) => mundo.perguntar(...l), await naTela(p, g.x, g.y + 0.8, g.z)); await espera(300)
+      const c = (await p.evaluate(() => [...document.querySelectorAll('#cartao li')].map((l) => l.textContent))); conferir('quem está acordado às 22h diz por quê', 'uma frase da noite', c.join(), c.length === 1 && !conta[12].some((q) => q.faz === c[0]) && !conta[14].some((q) => q.faz === c[0]))
+      await p.screenshot({ path: raiz + 'fotos/mundo-lanterna.png' }); await p.keyboard.press('Escape')
+    } else conferir('quem está acordado às 22h diz por quê', 'alguém acordado', 'ninguém', false)
+    // A house, asked at one in the morning and again at noon.
+    const casa = (await p.evaluate(() => [...mundo.obras.values()].filter((o) => o.tipo === 'casa' && o.lampada).map((o) => ({ id: o.id, x: o.x, y: o.y, z: o.z, L: o.L })))).sort((a, b) => Math.hypot(a.x + 307, a.z + 168) - Math.hypot(b.x + 307, b.z + 168))[0]
+    const pedir = async (h) => { await na(3, h); await p.evaluate(([x, z]) => mundo.ver(x, z, 12), [casa.x, casa.z]); await parada(); await pronta(); await p.evaluate((l) => mundo.perguntar(...l), await naTela(p, casa.x, casa.y + 2.2, casa.z)); await espera(500); const c = await p.evaluate(() => [...document.querySelectorAll('#cartao li')].map((l) => l.textContent)); await p.keyboard.press('Escape'); return c }
+    const [de1h, do12h] = [await pedir(25), await pedir(12)]
+    conferir('uma casa tocada à 1h fala da noite, e ao meio-dia não', 'dormem primeiro, depois os mesmos motivos', `${de1h[0]} / ${do12h[0]}`, /dorme|acesa|apagada/.test(de1h[0]) && de1h.length > do12h.length && do12h.every((t) => de1h.includes(t)))
+    // The river, whose middle the engine knows: blue leads the other two colours at every hour.
+    const cores = [6.5, 11, 18, 20, 23].map((h) => perto(h).rio.map(Math.round))
+    conferir('a água é azul a qualquer hora', 'azul acima do vermelho em 15% ou mais, e do verde', cores.map((c) => c.join(',')).join(' | '), cores.every(([r, g, b]) => b > r * 1.15 && b > g))
     await fim()
   },
   // Some viewers refuse storage: the page has to live without it.
   async semGuardar() {
-    const { p, conferir, fim } = await abrirPagina('semGuardar', '#m=1')
+    const { p, conferir, fim } = await abrirPagina('semGuardar', '#m=1', { passa: true })
     await p.addInitScript(() => Object.defineProperty(window, 'localStorage', { get() { throw new Error('recusado') } })); await p.reload(); await p.waitForSelector('html[data-pronto]', { timeout: 60000 })
     await p.waitForFunction(() => mundo.gente().length > 0, null, { timeout: 60000 }); const a = await p.evaluate(() => mundo.relogio.agora); await espera(2000)
     conferir('sem poder guardar, o tempo corre do mesmo jeito', 'relógio anda', (await p.evaluate(() => mundo.relogio.agora) - a).toFixed(1), await p.evaluate(() => mundo.relogio.agora) > a + 1)

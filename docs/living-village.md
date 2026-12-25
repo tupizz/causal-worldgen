@@ -2,7 +2,7 @@
 
 ## A day
 
-A day lasts 240 seconds (`engine/gente.js`).
+A day lasts six minutes and is the same for everybody (`engine/hora.js`).
 Each resident's day is a loop of segments, so where somebody is follows from the clock alone, with no simulation running in the background.
 
 ```mermaid
@@ -15,7 +15,27 @@ stateDiagram-v2
   Talking --> Home
   Home --> Resting
   Resting --> Home
+  Home --> Asleep: the lamp goes out
+  Asleep --> Home: before the sun, or after it
 ```
+
+People leave in the morning and come home in the late afternoon, each at a moment of their own (`engine/gente.js`).
+
+## A night
+
+Most residents spend the night at home, asleep.
+In 24 villages of three worlds, 18 of 334 people were out at ten in the evening, 37 at eleven, 23 at one in the morning and nobody at three.
+Whoever is out in the dark carries a lantern and has one of these reasons, which the engine names in `motivo`:
+
+| `motivo` | Who | Why |
+| --- | --- | --- |
+| `ronda` | one resident who neither builds nor works at night | walks past the doors on watch |
+| `taberna` | the innkeeper | waits with the light on for whoever is still on the road |
+| `pesca` | some fishers | fish at night |
+| `forno` | the baker | lights the oven before the sun is up |
+
+The windows follow the same hours (`engine/noite.js`): a house goes dark when its people go to bed.
+Touch a house at night and the card first says who is asleep, who is up and who is out.
 
 ## Trades
 
@@ -41,7 +61,8 @@ Children and old people live there too, and have days of their own.
 
 The plan of a village reserves up to six more lots from the same rules (`FUTUROS` in `engine/povo.js`).
 Residents fetch stone, wood, clay and tiles from where they exist, carry them to the site and build one house at a time.
-Across 144 houses in 24 villages of three worlds, building one took a median of 17 minutes, from 9 to 27.
+Nobody builds in the dark: at the end of the day the builders climb down and go home, sooner if they live far from the site, and in the morning they go on from the same piece.
+Across 144 houses in 24 villages of three worlds, building one took a median of 31 minutes, nights included, from 18 to 54.
 
 ## Fifteen stages
 
@@ -55,6 +76,7 @@ flowchart LR
 ```
 
 Touching a site tells you the stage, what is left, who is working and what is in the heaps.
+At night it says that the work goes on in the morning.
 
 ## Where the code is
 

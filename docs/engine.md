@@ -14,7 +14,7 @@ It draws nothing and has no dependencies.
 | `mundo.vilas(x, z, radius)` | Villages around a point. |
 | `mundo.planta(village)` | Its plan: `lotes` (what stands), `futuros` (houses still to be built), paths and roads. |
 | `mundo.mato.arvores(x, z, side)` | Trees and boulders of a square. |
-| `mundo.gente(village)` | Residents and the segments of their day. |
+| `mundo.gente(village)` | Residents and the segments of their day and night. |
 
 ## Files
 
@@ -26,6 +26,8 @@ It draws nothing and has no dependencies.
 | `engine/povo.js` | villages, roads, bridges, lots |
 | `engine/mato.js` | plants |
 | `engine/gente.js` | each resident's day |
+| `engine/hora.js` | how long a day is, and the hour a clock shows |
+| `engine/noite.js` | when each house sleeps, and who has a reason to be awake |
 | `engine/andar.js` | where people can walk |
 | `engine/obra.js` | the stages of a building site |
 | `engine/crescer.js` | the village that grows |

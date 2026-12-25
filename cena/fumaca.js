@@ -1,11 +1,12 @@
 // Chimney smoke: soft puffs that always face the camera, moved entirely by the graphics card.
 import * as THREE from 'three'
+import { LUZES, LUZ_DA_HORA } from './dia.js'
 import { RUIDO } from './glsl.js'
 
 const TUFOS = 14
 export function criarFumaca(uni) {
   const mat = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, uniforms: { uTempo: uni.uTempo, uRuido: uni.uRuido, uCinza: uni.uCinza },
+    transparent: true, depthWrite: false, uniforms: { ...LUZES, uTempo: uni.uTempo, uRuido: uni.uRuido, uCinza: uni.uCinza },
     vertexShader: /* glsl */ `
       attribute vec4 boca; attribute vec2 jeito; // chimney mouth and the time it was lit; order of the puff and darkness of the smoke
       uniform float uTempo; varying vec2 vUv; varying float vForca, vSemente, vTom;
@@ -19,13 +20,13 @@ export function criarFumaca(uni) {
         vec4 v = viewMatrix * vec4(c, 1.0); v.xy += position.xy * 2.0 * r * step(0.001, vForca); v.z += r * 0.5;
         gl_Position = projectionMatrix * v;
       }`,
-    fragmentShader: RUIDO + /* glsl */ `
+    fragmentShader: LUZ_DA_HORA + RUIDO + /* glsl */ `
       uniform float uTempo, uCinza; varying vec2 vUv; varying float vForca, vSemente, vTom;
       void main() {
         float d = length(vUv), n = ru(vec3(vUv * 1.7 + vSemente, uTempo * 0.35)) * 0.65 + ru(vec3(vUv * 4.1 - vSemente, uTempo * 0.5)) * 0.35;
         float a = smoothstep(1.0, 0.1, d + (n - 0.5) * 0.9) * vForca * mix(0.42, 0.55, vTom);
         if (a < 0.004) discard;
-        gl_FragColor = vec4(mix(vec3(0.80, 0.81, 0.82), vec3(0.42, 0.42, 0.44), vTom) * (0.86 + 0.28 * vUv.y * 0.5 + 0.14 * n), a);
+        gl_FragColor = vec4(uLuz * mix(vec3(0.80, 0.81, 0.82), vec3(0.42, 0.42, 0.44), vTom) * (0.86 + 0.28 * vUv.y * 0.5 + 0.14 * n), a);
         #include <colorspace_fragment>
       }`,
   })

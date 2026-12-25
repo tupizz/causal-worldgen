@@ -2,19 +2,61 @@
 // Whoever draws in colour takes its lamps from here, so nothing changes colour when a picture gives way to the model.
 import * as THREE from 'three'
 import { SOL } from './luz.js'
+import { rumoDoSol, forcaDaSombra, seguir } from './sol.js'
+import { noiteEm } from '../engine/hora.js'
 
 const APOIO = [1, 0.35, 0.6]
-export const DIA = { sol: 0xffebcd, solForca: 0.98, apoio: 0xd6e4f7, apoioForca: 0.1, ceu: 0xcfe1f7, chao: 0xc9b283, ceuForca: 0.4 }
-// What the sun leaves of a colour in its own shadow, for what is drawn by formula: ground, blades of grass, pictures of plants.
-export const NA_SOMBRA = 'vec3(0.29, 0.36, 0.48)'
+// The lamps of each part of the day. `luz` and `sombra` are for what is drawn by formula: the light in the open, and what is left of it
+// in the shade. `agua` is the light on water, which stays blue at any hour, `ar` the far haze and `cor` how rich the colours are.
+const PARTES = {
+  dia: { sol: 0xffebcd, solForca: 0.98, apoio: 0xd6e4f7, apoioForca: 0.1, ceu: 0xcfe1f7, chao: 0xc9b283, ceuForca: 0.4, cor: 0.13, luz: [1, 1, 1], sombra: [0.29, 0.36, 0.48], agua: [1, 1, 1], ar: [0.58, 0.72, 0.84], nuvem: [1, 1, 1] },
+  amanhecer: { sol: 0xffc49a, solForca: 1.05, apoio: 0xc9cff2, apoioForca: 0.1, ceu: 0xb4c4ee, chao: 0xb09a94, ceuForca: 0.38, cor: 0.13, luz: [1.0, 0.84, 0.72], sombra: [0.27, 0.36, 0.60], agua: [0.93, 0.92, 0.96], ar: [0.86, 0.74, 0.76], nuvem: [1.02, 0.88, 0.84] },
+  dourada: { sol: 0xffb365, solForca: 1.2, apoio: 0xb9c6f0, apoioForca: 0.1, ceu: 0xb7c6ec, chao: 0xc79a62, ceuForca: 0.34, cor: 0.13, luz: [1.10, 0.86, 0.60], sombra: [0.24, 0.32, 0.56], agua: [0.90, 0.94, 0.97], ar: [0.92, 0.76, 0.58], nuvem: [1.06, 0.90, 0.74] },
+  noite: { sol: 0xa9c0f0, solForca: 0.34, apoio: 0x7f93c8, apoioForca: 0.05, ceu: 0x7389c4, chao: 0x4a5068, ceuForca: 0.24, cor: -0.45, luz: [0.135, 0.175, 0.30], sombra: [0.36, 0.42, 0.52], agua: [0.13, 0.22, 0.42], ar: [0.07, 0.10, 0.19], nuvem: [0.17, 0.20, 0.27] },
+}
+// The same for the ground of the village, where it is always day.
+export const NA_SOMBRA = `vec3(${PARTES.dia.sombra.map((v) => v.toFixed(3)).join(', ')})`
+const linear = (v) => (typeof v === 'number' && v > 255 ? new THREE.Color(v).toArray() : v)
+for (const p of Object.values(PARTES)) for (const k in p) p[k] = linear(p[k])
+const QUANDO = [[4.2, 'noite'], [5.9, 'amanhecer'], [6.6, 'amanhecer'], [8.6, 'dia'], [15.6, 'dia'], [17.6, 'dourada'], [18.5, 'dourada'], [20.4, 'noite']]
+const NOMES = Object.keys(PARTES.dia), CURVAS = Object.fromEntries(NOMES.map((k) => [k, QUANDO.map(([h, p]) => [h, PARTES[p][k]])]))
+const LAMPADAS = [[5, 1], [6.8, 0], [17.6, 0], [19.8, 1]]
 
-// The sun, a weak light from the other side and the sky, whose lower half is what the ground gives back. `lugar` moves them to `alvo`.
+// The light at this moment, for every page: eleven in the morning unless `porHora` says otherwise, as only the endless world does.
+// The shaders hold these same objects, so a change reaches all of them. `uLume`: how much the lamps show, and how far into the night it is. `uFirme`: how much of the shadows shows.
+export const agora = { hora: 11, firme: 1 } // `firme`: how much of the shadows shows
+export const LUZES = { uLuz: { value: new THREE.Vector3() }, uNaSombra: { value: new THREE.Vector3() }, uLuzAgua: { value: new THREE.Vector3() }, uCorDoAr: { value: new THREE.Vector3() }, uLuzNuvem: { value: new THREE.Vector3() }, uLume: { value: new THREE.Vector2() }, uFirme: { value: 1 } }
+// What the sun leaves of a colour in its own shadow is `uNaSombra`: ground, blades of grass, pictures of plants.
+export const LUZ_DA_HORA = /* glsl */ `
+  uniform vec3 uLuz, uNaSombra; uniform vec2 uLume;
+  // The lamps of a house are out between two moments of the night, \`h\`, each from 0 to 1.
+  float aceso(vec2 h) { return uLume.x * (1.0 - step(h.x, uLume.y) * step(uLume.y, h.y)); }
+`
+// Puts every shader and `SOL` at hour `h`. Whoever has lamps of its own dresses them after with `vestir`.
+export function porHora(h) {
+  for (const k of NOMES) agora[k] = seguir(CURVAS[k], h)
+  agora.hora = h; LUZES.uFirme.value = agora.firme = forcaDaSombra(h)
+  SOL.fromArray(rumoDoSol(h))
+  for (const [u, k] of [['uLuz', 'luz'], ['uNaSombra', 'sombra'], ['uLuzAgua', 'agua'], ['uCorDoAr', 'ar'], ['uLuzNuvem', 'nuvem']]) LUZES[u].value.fromArray(agora[k])
+  LUZES.uLume.value.set(seguir(LAMPADAS, h), noiteEm(h))
+}
+porHora(11)
+
+// The sun, a weak light from the other side and the sky, whose lower half is what the ground gives back. `lugar` moves them to `alvo`,
+// `vestir` gives them the colours of this moment.
 export function luzesDoDia() {
-  const sol = new THREE.DirectionalLight(DIA.sol, Math.PI * DIA.solForca), apoio = new THREE.DirectionalLight(DIA.apoio, Math.PI * DIA.apoioForca)
-  sol.position.copy(SOL).multiplyScalar(40)
-  apoio.position.set(...APOIO)
-  const ceu = new THREE.HemisphereLight(DIA.ceu, DIA.chao, Math.PI * DIA.ceuForca)
-  return { sol, apoio, ceu, todas: [sol, sol.target, apoio, apoio.target, ceu], lugar(alvo, longe) { sol.target.position.copy(alvo); sol.position.copy(SOL).multiplyScalar(longe).add(alvo); apoio.target.position.copy(alvo); apoio.position.set(...APOIO).add(alvo) } }
+  const sol = new THREE.DirectionalLight(), apoio = new THREE.DirectionalLight(), ceu = new THREE.HemisphereLight()
+  const l = {
+    sol, apoio, ceu, todas: [sol, sol.target, apoio, apoio.target, ceu],
+    lugar(alvo, longe) { sol.target.position.copy(alvo); sol.position.copy(SOL).multiplyScalar(longe).add(alvo); apoio.target.position.copy(alvo); apoio.position.set(...APOIO).add(alvo) },
+    vestir() {
+      sol.color.fromArray(agora.sol); sol.intensity = Math.PI * agora.solForca; sol.shadow.intensity = agora.firme
+      apoio.color.fromArray(agora.apoio); apoio.intensity = Math.PI * agora.apoioForca
+      ceu.color.fromArray(agora.ceu); ceu.groundColor.fromArray(agora.chao); ceu.intensity = Math.PI * agora.ceuForca
+    },
+  }
+  l.vestir(); l.lugar(new THREE.Vector3(), 40)
+  return l
 }
 
 // The lamps of a scene as large as a village, `alcance` metres to each side.
@@ -38,17 +80,18 @@ export const EM_VOLTA = /* glsl */ `
 // --- the picture as a whole ---
 // Richer colour and a little more depth between light and shade, with white and black left where they were. It is worked out as
 // each thing is painted on the screen, so it costs no pass of its own; what is painted into a picture first gets it only once.
-const COR = 0.13, FUNDO_LUZ = 0.55, MEIO = 0.20
+// How rich is `cor` above, which changes with the hour: it travels in the one number Three.js has for this, the exposure.
+const FUNDO_LUZ = 0.55, MEIO = 0.20
 const REVELAR = /* glsl */ `vec3 CustomToneMapping( vec3 color ) {
 	float luz = dot( color, vec3( 0.2126, 0.7152, 0.0722 ) ), k = min( luz, 1.0 );
-	return max( mix( vec3( luz ), color, 1.0 + ${COR.toFixed(3)} * ( 1.0 - k ) ), 0.0 ) * ( 1.0 + ${FUNDO_LUZ.toFixed(3)} * ( k - ${MEIO.toFixed(3)} ) * ( 1.0 - k ) * ( 1.0 - k ) );
+	return max( mix( vec3( luz ), color, 1.0 + toneMappingExposure * ( 1.0 - k ) ), 0.0 ) * ( 1.0 + ${FUNDO_LUZ.toFixed(3)} * ( k - ${MEIO.toFixed(3)} ) * ( 1.0 - k ) * ( 1.0 - k ) );
 }`
 // The same for a plain colour, for the background behind what is drawn.
 export function revelada(hex) {
-  const c = new THREE.Color(hex), luz = c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722, k = 1 + FUNDO_LUZ * (luz - MEIO) * (1 - luz) ** 2, cor = 1 + COR * (1 - luz)
+  const c = new THREE.Color(hex), luz = c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722, k = 1 + FUNDO_LUZ * (luz - MEIO) * (1 - luz) ** 2, cor = 1 + agora.cor * (1 - luz)
   return c.setRGB(...[c.r, c.g, c.b].map((v) => Math.max(0, luz + (v - luz) * cor) * k))
 }
-export function revelar(renderer) { prepararDia(); renderer.toneMapping = THREE.CustomToneMapping }
+export function revelar(renderer) { prepararDia(); renderer.toneMapping = THREE.CustomToneMapping; renderer.toneMappingExposure = agora.cor }
 
 // --- the edge of a shadow ---
 // Sharp where a thing touches the ground and softer further away, as the sun is a disc and not a point. The card itself compares

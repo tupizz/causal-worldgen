@@ -22,7 +22,7 @@ export function comNevoa(mat, uni) {
   const antes = mat.onBeforeCompile, chave = mat.customProgramCacheKey()
   mat.onBeforeCompile = (s, r) => {
     antes.call(mat, s, r)
-    Object.assign(s.uniforms, { uRuido: uni.uRuido, uAr: uni.uAr, uMira: uni.uMira })
+    Object.assign(s.uniforms, { uRuido: uni.uRuido, uAr: uni.uAr, uMira: uni.uMira, uSolNuvem: uni.uSolNuvem, uCorDoAr: uni.uCorDoAr })
     s.vertexShader = 'varying vec3 vNoMundo;\n' + s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
       vec4 noMundo = vec4(transformed, 1.0);
       #ifdef USE_INSTANCING
@@ -73,7 +73,7 @@ export function criarCanteiros({ cena, matPredio, uni }) {
       e.frustumCulled = false; e.visible = false; cena.add(e)
       return { ...m, malha: e, cada: q.cada }
     })
-    sitios.set(chave, { obra, camadas, montes, bocas: r.bocas })
+    sitios.set(chave, { obra, camadas, montes, bocas: r.bocas, janelas: r.janelas, lampada: r.lampada })
   }
 
   // Sets every site to time `t`. Says whether anything moved.

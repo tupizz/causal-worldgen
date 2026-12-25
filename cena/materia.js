@@ -4,7 +4,7 @@ import { pintar } from '../gerador/materiais.js'
 import { criarPlantas, materiaisDePlanta } from './plantas-vivas.js'
 import { ESPECIES } from '../gerador/flora.js'
 import { RUIDO, OCUPA } from './glsl.js'
-import { EM_VOLTA } from './dia.js'
+import { EM_VOLTA, LUZES, LUZ_DA_HORA } from './dia.js'
 import { gravar, espalhar } from './gravar.js'
 import { criarMalhaEmPe } from './empe.js'
 
@@ -27,7 +27,7 @@ const NASCER = /* glsl */ `
     return c + (p - para.xyz) * (mix(0.45 * voa, 1.0, e) + sin(3.14159 * t) * 0.1);
   }
 `
-export const MATERIA = /* glsl */ `
+export const MATERIA = LUZ_DA_HORA + /* glsl */ `
   varying vec3 vCor, vFio, vRep, vMundo, vQ; varying float vMat, vMusgo; flat varying vec3 vMeia; flat varying vec2 vSorte; // place inside the solid (-1..1), its half sizes, two lots drawn for it
   uniform float uPixel, uCinza, uTempo; uniform vec3 uSol;
   // Detail smaller than a pixel would only flicker, so it fades out with distance.
@@ -116,6 +116,8 @@ export const MATERIA = /* glsl */ `
       // Leaded panes: every little diamond leans its own way and catches a different piece of sky.
       float u = abs(N.x) > abs(N.z) ? vRep.z : vRep.x; vec2 q = vec2(u + vMundo.y * 0.72, u - vMundo.y * 0.72) / 0.105, cel = floor(q), f = abs(fract(q) - 0.5); float s1 = sorte(vec3(cel, 4.0)), chumbo = smoothstep(0.40, 0.45, max(f.x, f.y)) * nit(9.0);
       c = mix(vec3(0.035, 0.055, 0.075), vec3(0.36, 0.48, 0.58), clamp(0.10 + 0.55 * s1 * s1 + 0.25 * ru(vec3(u * 3.0, vMundo.y * 4.0, 2.0)), 0.0, 1.0)); c = mix(c, vec3(0.05, 0.05, 0.055), chumbo * 0.8); verniz = 0.8 * (1.0 - chumbo); brilho = 0.12;
+      // A lamp or a fire behind the pane, brighter low down where the light stands. Which hours it burns come with the glass (mundo/montar.js).
+      float luz = aceso(vSorte) * (1.0 - chumbo * 0.85); c = mix(c, vec3(1.0, 0.42, 0.09) * (0.75 + 0.5 * s1), luz); brilho = mix(brilho, 1.3, luz);
     }
     else if (m == 12) { c *= 0.75 + 0.7 * ru(vRep * 14.0 + vec3(0.0, uTempo * 0.9, 0.0)); brilho = 0.85; }
     else if (m == 13) {
@@ -136,7 +138,7 @@ export const MATERIA = /* glsl */ `
 `
 function materiais(uni) {
   const base = (s) => {
-    Object.assign(s.uniforms, uni)
+    Object.assign(s.uniforms, uni, LUZES)
     s.vertexShader = NASCER + s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = nascer(position);')
   }
   const solido = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, shadowSide: THREE.DoubleSide })

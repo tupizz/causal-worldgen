@@ -27,4 +27,5 @@ export function iluminar(alvo, sombra, alcance) {
 }
 
 // Daylight for the coloured village: warm sun, blue sky and a warm bounce from the ground, so faces in shade still have colour.
+// The endless world moves this one as its day goes by.
 export const SOL = new THREE.Vector3(...RUMO_DO_SOL)

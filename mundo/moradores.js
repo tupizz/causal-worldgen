@@ -2,17 +2,23 @@
 // Where each one is follows from the clock alone; only the clock is remembered, on the person's own device.
 import { estadoDe } from '../engine/crescer.js'
 import { vestirGrupo } from '../jogo/gente/aparencia.js'
+import { DIA, horaDe, segundoDe } from '../engine/hora.js'
 
-// A visitor arrives with the first walls already going up.
-const INICIO = 230, FOLGA = 0.55
+// A visitor arrives on the second morning, with the first walls already going up.
+const INICIO = DIA + segundoDe(11), FOLGA = 0.55
+// The page always opens by day. A clock left in the dark goes on to the next morning, and never back, or a wall would come down again.
+const MANHA = 8, TARDE = 17
+const deDia = (t) => { const h = horaDe(t), s = segundoDe(MANHA); return h >= MANHA && h <= TARDE ? t : t + (((s - t) % DIA) + DIA) % DIA }
 
-export function criarRelogio(mundo) {
+const naHora = (t, h) => { const v = Math.floor(t / DIA) * DIA + segundoDe(h); return v < INICIO - 1 ? v + DIA : v }
+// `fixa` is the hour the page is held at, if it is: the residents begin at that hour too, never before a first visit does.
+export function criarRelogio(mundo, fixa = null) {
   const chave = () => `mundo-relogio:${mundo.semente}:${Object.values(mundo.ajustes).join(',')}`
   let t = INICIO, gravado = 0, de = ''
   const gravar = () => { try { localStorage.setItem(de, t.toFixed(1)) } catch { /* private windows may refuse */ } gravado = t }
   return {
     get agora() { return t },
-    abrir() { de = chave(); let v = NaN; try { v = +localStorage.getItem(de) } catch { /* as above */ } t = v > 0 ? v : INICIO; gravado = t },
+    abrir() { de = chave(); let v = NaN; try { v = +localStorage.getItem(de) } catch { /* as above */ } t = v > 0 ? v : INICIO; t = fixa === null ? deDia(t) : naHora(t, fixa); gravado = t },
     andar(dt) { t += dt; if (Math.abs(t - gravado) > 3) gravar() },
     por(v) { t = v; gravar() },
     gravar,
@@ -29,6 +35,7 @@ export function criarMoradores() {
     }
     // Dressed together, so that nobody in a village comes out as a copy of a neighbour.
     vestirGrupo(r.gente.map((p) => p.vivo))
+    r.noturnos = r.gente.filter((p) => p.dia.some((s) => s.luz))
     vilas.set(id, r)
   }
   const livreEm = (r, x, z) => { const m = r.mapa, i = Math.round((x - m.x0) / m.passo), j = Math.round((z - m.z0) / m.passo); return i >= 0 && j >= 0 && i < m.n && j < m.n && m.livre[i + j * m.n] !== 0 }
@@ -80,8 +87,19 @@ export function criarMoradores() {
     }
     return aVista
   }
+  // The lanterns of whoever is out in the dark, `[x, y, z]` each: held in front of those in sight, and seen from afar too.
+  function lanternas(t) {
+    const l = []
+    for (const r of vilas.values()) if (r) for (const p of r.noturnos) {
+      const s = estadoDe(p, t), b = p.vivo
+      if (!s?.s.luz || s.s.some) continue
+      const [x, z] = aVista.includes(b) ? [b.x, b.z] : [r.v.x + s.x, r.v.z + s.z]
+      l.push([x + Math.sin(s.ang) * 0.3, s.y + 0.75, z + Math.cos(s.ang) * 0.3])
+    }
+    return l
+  }
   return {
-    vilas, receber, andar,
+    vilas, receber, andar, lanternas,
     get aVista() { return aVista },
     pedir(id) { if (vilas.has(id)) return false; vilas.set(id, null); return true },
     esquecer(id) { vilas.delete(id) },

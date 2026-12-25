@@ -28,7 +28,7 @@ It runs these five, which also work on their own:
 | `node ferramentas/conferir.mjs` | 306 towers: nothing floats or appears before its support, and the same seed gives the same tower. |
 | `node ferramentas/conferir-vila.mjs 32` | Village geometry from the pieces alone, without the planner's own rules. |
 | `node ferramentas/conferir-jogo.mjs 32` | Whole games played by a robot: every site reachable, nobody through walls, coins add up, a saved game comes back the same. |
-| `node ferramentas/conferir-mundo.mjs 12 500` | 12 worlds from seed 500, and three where a resident once walked on water: rivers, bridges, roads, houses, residents and the numbers quoted in explanations. |
+| `node ferramentas/conferir-mundo.mjs 12 500` | 12 worlds from seed 500, and five where a resident once walked on water or through a wall: rivers, bridges, roads, houses, residents over whole days and nights, and the numbers quoted in explanations. |
 | `node ferramentas/conferir-lingua.mjs` | The engine in Portuguese and English: the same world from the same seed, and no Portuguese in the English sentences. |
 
 ## In the browser
@@ -45,7 +45,7 @@ npm run test:browser
 | `node ferramentas/testar-jogo.mjs` | Plays with keyboard, mouse and real touch events at phone and tablet sizes. |
 | `node ferramentas/testar-vila.mjs` | Uses the village page. |
 | `node ferramentas/testar-pagina.mjs` | Uses the tower page. |
-| `node ferramentas/testar-sombra.mjs` | Reads the edges of shadows on the picture, at 1, 2 and 3 points per pixel: ropes without gaps, no grain under trees, no flicker when the view moves. |
+| `node ferramentas/testar-sombra.mjs` | Reads the edges of shadows on the picture, at 1, 2 and 3 points per pixel: ropes without gaps, no grain under trees, no flicker when the view moves. The world is read at dawn, at eleven and in the late afternoon. |
 | `node ferramentas/testar-gente.mjs` | Measures the residents where the page puts them: variety, faces, feet, hands, tools. |
 | `node ferramentas/testar-lingua.mjs` | Uses the website in English and looks for Portuguese on screen, then checks that Portuguese is there where it should be. Run `npm run build` and `npm run build:site` first. |
 
@@ -54,7 +54,7 @@ Scenarios that have a list of ways to fail are written from it: [people](../ferr
 Frame-rate checks are sensitive to whatever else the machine is doing.
 Run at most two groups of browser tests at a time.
 
-The world test also takes `obra` (watches a whole house go up), `semGuardar` (storage refused), `construtor` (cloud shadows in the game), `desempenho` (budgets) and `fluidez` (frame rate).
+The world test also takes `dia` (one whole day: opens by day, no jump in the light, blue water, lamps going out, few people out at night, houses that answer for the hour), `obra` (watches a whole house go up), `semGuardar` (storage refused), `construtor` (cloud shadows in the game), `desempenho` (budgets) and `fluidez` (frame rate).
 `testar-gente.mjs` takes one group by name: `variedade`, `caras`, `piso`, `olhar`, `obra`, `pano`, `andar`, `gestos` or `ladeira`.
 The game and village tests take `uso` and `fluidez`, the game test also `toque`, and `PAGINA=/path/old.html node ferramentas/testar-jogo.mjs` runs the same steps against another version.
 

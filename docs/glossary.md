@@ -11,6 +11,8 @@ These are the names you will meet.
 | `engine/povo.js` | people, meaning villages and roads |
 | `engine/mato.js` | scrub, wild growth |
 | `engine/gente.js` | folk: residents and their days |
+| `engine/hora.js` | hour |
+| `engine/noite.js` | night |
 | `engine/obra.js` | building work |
 | `engine/crescer.js` | to grow |
 | `engine/andar.js` | to walk |

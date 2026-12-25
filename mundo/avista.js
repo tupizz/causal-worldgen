@@ -1,7 +1,7 @@
 // Which faces of a finished building can ever be seen: the camera only turns around it, at one height, so what no side shows (the
 // inside of the walls, stone behind stone, rafters under the thatch) need not be drawn, nor what the sun never reaches in the shadows.
 // The building is looked at from every side into a small picture of depths, by the processor, away from the page.
-import { RUMO_DO_SOL as SOL, ELEVACAO } from '../cena/sol.js'
+import { SOES, ELEVACAO } from '../cena/sol.js'
 import { ESC } from './montar.js'
 
 const LADOS = 16, PONTO = 0.08, FOLGA = 0.1, BORDA = 2 // sides looked from, metres per point, and how far behind the front a face still counts as seen: in depth, and in points around
@@ -41,10 +41,9 @@ function olhar(pos, idx, d, vistas) {
   }
 }
 
-// For each triangle of a building turned by `giro`, whether any side shows it and whether the sun reaches it.
+// For each triangle of a building turned by `giro`, whether any side shows it, and whether each sun of the day (`SOES`) reaches it.
 export function avista(pos, idx, giro) {
-  const olho = new Uint8Array(idx.length / 3), sol = new Uint8Array(idx.length / 3), c = Math.cos(giro), k = Math.sin(giro)
+  const olho = new Uint8Array(idx.length / 3), c = Math.cos(giro), k = Math.sin(giro)
   for (let i = 0; i < LADOS; i++) { const a = (i / LADOS) * 2 * Math.PI; olhar(pos, idx, [Math.sin(a) * Math.cos(ELEVACAO), Math.sin(ELEVACAO), Math.cos(a) * Math.cos(ELEVACAO)], olho) }
-  olhar(pos, idx, [SOL[0] * c - SOL[2] * k, SOL[1], SOL[0] * k + SOL[2] * c], sol)
-  return { olho, sol }
+  return { olho, soes: SOES.map(([x, y, z]) => { const l = new Uint8Array(idx.length / 3); olhar(pos, idx, [x * c - z * k, y, x * k + z * c], l); return l }) }
 }
