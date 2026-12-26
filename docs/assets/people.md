@@ -27,6 +27,7 @@ If they differ in fewer than 4, it rolls again, up to 12 times, and keeps the be
 1. **Joints.** `medidas` in [`jogo/gente/corpo.js`](../../jogo/gente/corpo.js) places 31 bones from the person's own measures.
 2. **Rings.** [`jogo/gente/forma.js`](../../jogo/gente/forma.js) is a small modeller. A limb is a stack of rings, each with its own radius, and each corner is tied to up to three bones.
 3. **Body and clothes.** [`jogo/gente/roupa.js`](../../jogo/gente/roupa.js) runs one skin from neck to ankle and lays clothes over it: sleeves, skirt, apron, vest, shawl, cloak, boots.
+   Each layer is shaped by what is already under it: `vestirSobre`, `porCima` and `sobre` in `forma.js` look for the outermost cloth there and settle just outside it, so a towel lies on the shawl and not on the chest below.
 4. **Head.** [`jogo/gente/cabeca.js`](../../jogo/gente/cabeca.js) draws the skull from three outlines, how wide it is, how far the face comes forward and how far the back goes, each shaped by the measures of that person. Then it adds eyes, nose, mouth, hair, beard and hat.
 
 A ring shared between two bones bends smoothly at an elbow or a knee.
@@ -81,9 +82,9 @@ console.log(`${medidas(one).P.length / 3} bones`)
 for (const level of [0, 1, 2]) console.log(`level ${level}: ${malhaDe(one, level).idx.length / 3} triangles`)
 // the two most alike differ in 4 of 12 things
 // 31 bones
-// level 0: 7303 triangles
-// level 1: 2973 triangles
-// level 2: 1189 triangles
+// level 0: 7047 triangles
+// level 1: 2825 triangles
+// level 2: 1109 triangles
 ```
 
 ## Make something different
@@ -101,7 +102,10 @@ for (const level of [0, 1, 2]) console.log(`level ${level}: ${malhaDe(one, level
 - The faces are simple and do not show feelings.
 - Cloth is not simulated.
   A skirt follows the legs by rules, and some combinations of clothes and poses can let one thing pass through another.
-- Somebody seated has their skirt drawn shorter, so that it folds into a lap instead of hanging over the front of the seat as cloth would.
+- Somebody seated has a long skirt drawn shorter, so that it folds into a lap instead of hanging over the front of the seat as cloth would.
+  A tunic, a short apron or a skirt to the knee lies on the thighs and hangs from the knee down.
+- Whoever bends double or folds their arms can still push one layer a little way into another.
+  `node ferramentas/conferir-roupa.mjs` measures how far, without a browser.
 - At most 48 people are drawn at once.
 - People have no hands with separate moving fingers: the fingers curl around a grip together.
 - Much of this is measured by `ferramentas/testar-gente.mjs`, but whether somebody looks like a person and not a puppet is judged by eye.

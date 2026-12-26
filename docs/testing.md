@@ -21,7 +21,7 @@ flowchart LR
 npm run check
 ```
 
-It runs these five, which also work on their own:
+It runs these six, which also work on their own:
 
 | Command | What it checks |
 | --- | --- |
@@ -29,6 +29,7 @@ It runs these five, which also work on their own:
 | `node ferramentas/conferir-vila.mjs 32` | Village geometry from the pieces alone, without the planner's own rules. |
 | `node ferramentas/conferir-jogo.mjs 32` | Whole games played by a robot: every site reachable, nobody through walls, coins add up, a saved game comes back the same. |
 | `node ferramentas/conferir-mundo.mjs 12 500` | 12 worlds from seed 500, and five where a resident once walked on water or through a wall: rivers, bridges, roads, houses, residents over whole days and nights, where and when there is mist, what gives dust, and the numbers quoted in explanations. |
+| `node ferramentas/conferir-roupa.mjs 48` | 48 people of every trade in seven poses: no towel, shawl, strap, rope or plait goes through what lies under it, a short apron hangs from the knees of whoever sits, a pony tail has no corners. |
 | `node ferramentas/conferir-lingua.mjs` | The engine in Portuguese and English: the same world from the same seed, and no Portuguese in the English sentences. |
 
 ## In the browser
@@ -49,6 +50,9 @@ npm run test:browser
 | `node ferramentas/testar-materia.mjs` | Checks that contact shade darkens without touching the light of the sun. Give it an older page and it also compares how much each one sparkles as the view slides. Then it moves the clock: clear air at midday, mist at half past six that does not hide the village, the answer that explains it, and dust that shows and settles. |
 | `node ferramentas/testar-gente.mjs` | Measures the residents where the page puts them: variety, faces, feet, hands, tools. |
 | `node ferramentas/testar-lingua.mjs` | Uses the website in English and looks for Portuguese on screen, then checks that Portuguese is there where it should be. Run `npm run build` and `npm run build:site` first. |
+
+To judge people by eye, `node ferramentas/fotos-gente.mjs scenes.json folder [root of the sources]` photographs chosen people up close.
+Give it the root of an older copy and the same scenes come out for that version, ready to lay side by side.
 
 Scenarios that have a list of ways to fail are written from it: [people](../ferramentas/FALHAS-GENTE.md), [building sites](../ferramentas/FALHAS-OBRA.md) and [touch](../ferramentas/FALHAS-TOQUE.md), [matter and air](../ferramentas/FALHAS-MATERIA.md).
 

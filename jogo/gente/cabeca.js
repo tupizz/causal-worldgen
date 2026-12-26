@@ -144,15 +144,35 @@ export function cabeca(F, r, m, nivel) {
   }
   const atras = -RZ * 1.02, queda = (c) => ['cabeca', 'cabelo', c]
   if (p === 'longo') F.anel([{ p: [0, hc + 0.02 * k, atras + 0.045 * k], rx: RX * 1.08, rz: 0.045 * k, peso: 'cabeca' }, { p: [0, hc - 0.08 * k, atras + 0.025 * k], rx: RX * 1.02, rz: 0.04 * k, peso: queda(0.6) }, { p: [0, hc - 0.19 * k, atras + 0.02 * k], rx: RX * 0.8, rz: 0.028 * k, peso: queda(0.15), r: (g) => 1 + 0.08 * Math.cos(g * 6) }], [14, 8, 5][nivel], { cor: (c, s, g) => sombrear(hair, Math.cos(g * 6) > 0 ? 1.05 : 0.9), pontaB: true })
+  // How far back hair has to hang at height `y` to clear the shawl, the cloak or the back under it.
+  const costas = ['tranca', 'duasTrancas', 'rabo'].includes(p) ? F.pano(['tronco', 'gola', 'colete', 'manto', 'xale', 'toalha']) : null
+  const livre = (y, raio) => Math.min(...[-0.05, 0, 0.05].map((x) => F.fundo(costas, x, y) - raio - 0.014 - r.curva * 0.06)), cestoAlto = r.cesto || r.mochila ? m.ombroY + 0.05 : 0
   if (p === 'coque') { F.bola([0, hc + 0.035 * k, atras - 0.012], 0.058 * k, 0.055 * k, 0.047 * k, hair, 'cabeca', [10, 7, 5][nivel], [6, 4, 3][nivel]); if (nivel === 0) F.bola([0, hc + 0.035 * k, atras - 0.052], 0.022, 0.022, 0.012, sombrear(hair, 0.75), 'cabeca', 6, 3) }
-  const tranca = (x, y0, z0, comp, peso0) => {
-    const q = [6, 4, 2][nivel]
-    for (let i = 0; i < q; i++) { const t = i / q, w = peso0 * (1 - t); F.bola([x * (1 + t * 0.15) + (i % 2 ? 0.007 : -0.007), y0 - comp * t, z0 - 0.018 * Math.sin(t * PI)], 0.034 * k * (1 - t * 0.5), (comp / q) * 0.75, 0.028 * k * (1 - t * 0.4), sombrear(hair, i % 2 ? 1.1 : 0.9), queda(w), [8, 6, 5][nivel], 4) }
-    F.bola([x * 1.17, y0 - comp - 0.012, z0], 0.012, 0.016, 0.012, r.faixa, queda(0), 6, 3)
+  // One plait: a single soft cord that swells and leans to a side with every turn, not a string of beads.
+  const tranca = (x, y0, z0, comp, peso0, z1 = z0, chega = 1) => {
+    const voltas = [6, 4, 2][nivel], n = voltas * 2 + 1
+    F.parte('tranca', () => F.anel(Array.from({ length: n }, (_, i) => {
+      const t = i / (n - 1), cheia = i & 1, lado = cheia ? ((i >> 1) & 1 ? 1 : -1) : 0, raio = 0.032 * k * (1 - t * 0.45) * (cheia ? 1 : i === 0 || i === n - 1 ? 0.55 : 0.86)
+      return { p: [x * (1 + t * 0.15) + lado * 0.005 * k, y0 + 0.02 * k - (comp + 0.02 * k) * t, z0 + (z1 - z0) * Math.min(1, t / chega) - (z1 > z0 ? 0 : 0.018) * Math.sin(t * PI)], rx: raio, rz: raio * 0.84, cor: sombrear(hair, cheia ? ((i >> 1) & 1 ? 1.08 : 0.98) : 0.82), peso: queda(peso0 * (1 - t)) }
+    }), [9, 6, 5][nivel], { pontaA: true, pontaB: true }))
+    F.bola([x * 1.16, y0 - comp - 0.006, z1], 0.012, 0.016, 0.012, r.faixa, queda(0), [8, 6, 4][nivel], [4, 3, 2][nivel])
   }
-  if (p === 'tranca') tranca(0, hc - 0.03 * k, atras - 0.004, 0.2 * k, 0.85)
-  if (p === 'duasTrancas') for (const d of [-1, 1]) tranca(d * RX * 0.86, hc - 0.05 * k, -0.02, 0.17 * k, 0.8)
-  if (p === 'rabo') { F.bola([0, hc + 0.01, atras - 0.005], 0.022, 0.022, 0.022, r.faixa, 'cabeca', 6, 3); F.anel([{ p: [0, hc + 0.015, atras - 0.01], rx: 0.026 * k, rz: 0.022 * k, peso: 'cabeca' }, { p: [0, hc - 0.05, atras - 0.05 * k], rx: 0.036 * k, rz: 0.03 * k, peso: queda(0.55) }, { p: [0, hc - 0.14 * k, atras - 0.035 * k], rx: 0.006, rz: 0.006, peso: queda(0) }], [10, 7, 4][nivel], { cor: hair, pontaA: true }) }
+  if (p === 'tranca') { const y0 = hc - 0.03 * k, comp = Math.min(0.2 * k, y0 - cestoAlto); tranca(0, y0, atras - 0.004, comp, 0.85, Math.min(atras - 0.004, livre(y0 - comp, 0.02 * k))) }
+  // One at each side falls forward over the shoulder and lies on the chest.
+  if (p === 'duasTrancas') for (const d of [-1, 1]) {
+    const x = d * RX * 0.86, y0 = hc - 0.05 * k, comp = 0.17 * k, z = (t, r) => Math.max(...[-0.02, 0, 0.02].map((q) => F.frente(costas, x * (1 + t * 0.15) + q, y0 - comp * t))) + r * k + 0.017
+    tranca(x, y0, -0.02, comp, 0.8, Math.max(z(1, 0.018), z(0.8, 0.022), z(0.6, 0.026)), 0.62)
+  }
+  if (p === 'rabo') {
+    // Gathered in a band, it swells, bends down under its own weight and thins out to a soft round tip.
+    F.bola([0, hc + 0.012, atras - 0.004], 0.022 * k, 0.021 * k, 0.018 * k, r.faixa, 'cabeca', [9, 6, 4][nivel], [4, 3, 2][nivel])
+    const n = [11, 6, 3][nivel], A = [hc + 0.012, atras - 0.012 * k], C = [hc - 0.005 * k, Math.min(atras - 0.066 * k, livre(hc - 0.12 * k, 0.03 * k))], fim = Math.max(cestoAlto, hc - 0.145 * k), D = [fim, Math.min(atras - 0.034 * k, livre(fim, 0.012 * k))]
+    F.parte('rabo', () => F.anel(Array.from({ length: n }, (_, i) => {
+      const t = 1 - (1 - i / (n - 1)) ** 1.5, u = 1 - t, y = u * u * A[0] + 2 * u * t * C[0] + t * t * D[0], z = u * u * A[1] + 2 * u * t * C[1] + t * t * D[1], dy = 2 * (u * (C[0] - A[0]) + t * (D[0] - C[0])), dz = 2 * (u * (C[1] - A[1]) + t * (D[1] - C[1])), l = Math.hypot(dy, dz)
+      const raio = 0.034 * k * Math.sqrt(Math.max(0.008, 1 - t ** 5)) * (0.6 + 0.4 * suave(0, 0.3, t)) * (1 - 0.42 * t)
+      return { p: [0, y, z], rx: raio, rz: raio * 0.84, u: [1, 0, 0], v: [0, -dz / l, dy / l], peso: queda(0.95 * (1 - t)) }
+    }), [11, 7, 4][nivel], { cor: (c, s, g) => sombrear(hair, 1 + 0.07 * Math.cos(g * 5)), pontaA: true, pontaB: true }))
+  }
   // --- beard ---
   const b = r.barbaTipo
   if (b && b !== 'porFazer') {
@@ -188,8 +208,11 @@ export function cabeca(F, r, m, nivel) {
   if (ch === 'touca') copa([aro(0.055, 0.126, 0.13, 0xf1ede2), aro(0.098, 0.12, 0.124, 0xfbf8f0), aro(0.14, 0.158, 0.162, 0xfbf8f0), aro(0.19, 0.15, 0.152, 0xfbf8f0, -0.008), aro(0.215, 0.07, 0.072, 0xfbf8f0, -0.012)], undefined, { pontaB: true, cor: 0xfbf8f0, peso: 'cabeca' })
   if (ch === 'lenco') {
     casco({ de: (g) => -0.5 + 0.98 * suave(-0.1, 0.98, Math.sin(g)), e: assenta(1.1, 1.045), cor: (g, t) => (t < 0.14 && nivel < 2 ? sombrear(cc, 0.8) : cc), filas: FIL >> 1 })
-    F.bola([0, hc - 0.05 * k, -RZ * 1.14], 0.028, 0.025, 0.022, sombrear(cc, 0.9), 'cabeca', 7, 4)
-    for (const d of [-1, 1]) F.haste([d * 0.01, hc - 0.055 * k, -RZ * 1.15], [d * 0.045, hc - 0.15 * k, -RZ * 1.18], 0.022 * k, 0.003, cc, ['cabeca', 'cabelo', 0.35], nivel ? 4 : 6)
+    // Where a plait or a tail comes out from under it there is no room for the knot.
+    if (!['tranca', 'rabo'].includes(p)) {
+      F.bola([0, hc - 0.05 * k, -RZ * 1.14], 0.028, 0.025, 0.022, sombrear(cc, 0.9), 'cabeca', 7, 4)
+      for (const d of [-1, 1]) F.haste([d * 0.01, hc - 0.055 * k, -RZ * 1.15], [d * 0.045, hc - 0.15 * k, -RZ * 1.18], 0.022 * k, 0.003, cc, ['cabeca', 'cabelo', 0.35], nivel ? 4 : 6)
+    }
   }
   if (ch === 'faixa') casco({ de: linha(0.42, 0.18, -0.12), ate: linha(0.68, 0.44, 0.14), e: p === 'calvo' || p === 'raspado' ? 1.075 : 1.12, cor: cc, filas: 2 })
   if (ch === 'capuz') casco({ de: (g) => -1.1 + 1.68 * suave(0.3, 0.92, Math.sin(g)), e: (g, t, f) => assenta(1.17, 1.07)(g, t) + 0.05 * (1 - frente(g)) * Math.max(0, 1 - Math.abs(f)), cor: (g, t) => (t < 0.12 && nivel < 2 ? sombrear(cc, 0.75) : cc), filas: FIL - 2, dz: -0.006 })

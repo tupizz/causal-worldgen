@@ -9,7 +9,7 @@
     "build": "node ferramentas/build.mjs",
     "build:site": "node ferramentas/site.mjs",
     "serve": "node ferramentas/servir.mjs",
-    "check": "node ferramentas/conferir.mjs && node ferramentas/conferir-vila.mjs 32 && node ferramentas/conferir-jogo.mjs 32 && node ferramentas/conferir-mundo.mjs 12 500 && node ferramentas/conferir-lingua.mjs",
+    "check": "node ferramentas/conferir.mjs && node ferramentas/conferir-vila.mjs 32 && node ferramentas/conferir-jogo.mjs 32 && node ferramentas/conferir-mundo.mjs 12 500 && node ferramentas/conferir-roupa.mjs 48 && node ferramentas/conferir-lingua.mjs",
     "test:browser": "npm run build && node ferramentas/testar-pagina.mjs && node ferramentas/testar-vila.mjs && node ferramentas/testar-jogo.mjs && node ferramentas/testar-mundo.mjs && node ferramentas/testar-sombra.mjs && node ferramentas/testar-materia.mjs && node ferramentas/site.mjs && node ferramentas/testar-lingua.mjs && node ferramentas/testar-gente.mjs",
     "docs:pictures": "node ferramentas/build.mjs && node ferramentas/fotos-docs.mjs",
     "measure:world": "node ferramentas/medir-mundo.mjs",
