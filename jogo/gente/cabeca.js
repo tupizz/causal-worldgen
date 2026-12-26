@@ -170,7 +170,7 @@ export function cabeca(F, r, m, nivel) {
     F.parte('rabo', () => F.anel(Array.from({ length: n }, (_, i) => {
       const t = 1 - (1 - i / (n - 1)) ** 1.5, u = 1 - t, y = u * u * A[0] + 2 * u * t * C[0] + t * t * D[0], z = u * u * A[1] + 2 * u * t * C[1] + t * t * D[1], dy = 2 * (u * (C[0] - A[0]) + t * (D[0] - C[0])), dz = 2 * (u * (C[1] - A[1]) + t * (D[1] - C[1])), l = Math.hypot(dy, dz)
       const raio = 0.034 * k * Math.sqrt(Math.max(0.008, 1 - t ** 5)) * (0.6 + 0.4 * suave(0, 0.3, t)) * (1 - 0.42 * t)
-      return { p: [0, y, z], rx: raio, rz: raio * 0.84, u: [1, 0, 0], v: [0, -dz / l, dy / l], peso: queda(0.95 * (1 - suave(0, 0.8, t))) }
+      return { p: [0, y, z], rx: raio, rz: raio * 0.84, u: [1, 0, 0], v: [0, -dz / l, dy / l], peso: queda(0.95 * (1 - t)) }
     }), [11, 7, 4][nivel], { cor: (c, s, g) => sombrear(hair, 1 + 0.07 * Math.cos(g * 5)), pontaA: true, pontaB: true }))
   }
   // --- beard ---
