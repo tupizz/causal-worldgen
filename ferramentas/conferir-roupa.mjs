@@ -2,6 +2,7 @@
 //   node ferramentas/conferir-roupa.mjs [how many people] [first number]
 //   node ferramentas/conferir-roupa.mjs movimento      # just the transitions and headscarf
 // The bodies, the poses and the bones are those of the page; only the drawing is left out.
+import { Triangle, Vector3 } from 'three'
 import { vestir } from '../jogo/gente/aparencia.js'
 import { malhaDe } from '../jogo/gente/malha.js'
 import { medidas, NB, O } from '../jogo/gente/corpo.js'
@@ -117,12 +118,22 @@ for (const [cima, nome, , dia, dobrado] of PARES) if (pior[cima]) for (const [k,
 if (colo.medidos) conferir(`short apron on people seated: its end hangs below the knee`, '1 cm or more', `${(colo.curto * 100).toFixed(1)} cm at worst (${colo.onde})`, colo.curto >= 0.01)
 if (cabelo.medidos) conferir('pony tail: sharpest corner between two faces', 'up to 45 degrees', `${cabelo.quina.toFixed(0)} degrees (${cabelo.onde})`, cabelo.quina <= 45)
 
+// A rigid tab can clear the shawl while hovering well above it. Measure both inner corners of the back hem and its centre.
+function pontaSolta(toalha, ponto, xale) {
+  const a = new Vector3(...ponto(toalha.at(-4))), b = new Vector3(...ponto(toalha.at(-3)))
+  const alvos = [a, b, a.clone().lerp(b, 0.5)], menor = [Infinity, Infinity, Infinity], t = new Triangle(), q = new Vector3()
+  for (const [[p, r, s]] of xale) {
+    t.a.fromArray(p); t.b.fromArray(r); t.c.fromArray(s)
+    alvos.forEach((v, i) => { menor[i] = Math.min(menor[i], t.closestPointToPoint(v, q).distanceToSquared(v)) })
+  }
+  return 1000 * Math.sqrt(Math.max(...menor))
+}
+
 // A fresh pose misses the frames where the previous gesture still pulls on the cloth.
 // Keep the same body through standing, working, sitting down, resuming work and standing still again.
 const CASOS = [
   [77, 'abaixar', [['toalha', 'colete'], ['toalha', 'xale'], ['xale', 'colete']]],
-  [317, 'olhar', [['toalha', 'xale']]],
-  [797, 'conversar', [['toalha', 'xale']]],
+  ...[317, 797].flatMap((id) => ['olhar', 'conversar'].map((gesto) => [id, gesto, [['toalha', 'xale'], ['toalha', 'manto'], ['toalha', 'colete'], ['xale', 'manto'], ['xale', 'colete']]])),
   [437, 'abaixar', [['toalha', 'colete'], ['toalha', 'xale']]],
   [773, 'abaixar', [['toalha', 'colete'], ['alcas', 'colete'], ['alcas', 'tronco']]],
   [459, 'serrar', [['tranca', 'xale']]],
@@ -132,17 +143,26 @@ const CASOS = [
   [532, 'abaixar', [['rede', 'colete'], ['rede', 'tronco']]],
 ]
 if (soMovimento || primeira === 1) for (const nivel of [0, 1, 2]) {
-  for (const [id, gesto, pares] of CASOS) {
-    if (nivel === 2 && pares[0][0] === 'rede') continue // The distant mesh has no rope.
+  for (const [id, gesto, roupas] of CASOS) {
+    if (nivel === 2 && roupas[0][0] === 'rede') continue // The distant mesh has no rope.
     const quem = pessoa(id), r = vestir(quem), e = novoEstado(r, medidas(r)), malhas = new Map()
     const b = { ...quem, roupa: r, nasceu: -10, andou: 0, ang: 0, x: 0, z: 0, andando: false, carga: null, obra: null }
+    // The sleeve comes out below the side hem. A cut through the middle of the shawl is visible even from the side.
+    const pares = r.xale == null ? roupas : [...roupas, ['xale', 'braco']]
+    const medirPonta = r.toalha && r.xale != null && r.manto == null
+    let folga = 0, quadro = 0
     const piores = pares.map(() => ({ cm: 0, f: '-' }))
     for (let f = -12; f < 180; f++) {
       b.gesto = f < 0 || f >= 150 ? null : f >= 90 && f < 120 ? 'sentar' : gesto
       b.trabalhando = !!b.gesto
       const q = animar(e, b, 10 + f / 30, () => 0, false)
       if (e.modo !== (b.gesto ?? 'parado')) throw Error(`${id}: unexpected pose ${e.modo}`)
-      const { faces } = naPose(malhaPara(malhas, r, nivel, q), e, b)
+      const M = malhaPara(malhas, r, nivel, q), { faces, ponto } = naPose(M, e, b)
+      if (medirPonta) {
+        const mm = pontaSolta(M.partes.toalha, ponto, faces('xale'))
+        if (!Number.isFinite(mm)) throw Error(`${id}: invalid towel or shawl`)
+        if (mm > folga) { folga = mm; quadro = f }
+      }
       pares.forEach(([a, b], i) => {
         const A = faces(a), B = faces(b)
         if (!A.length || !B.length) throw Error(`${id}: missing ${a} or ${b}`)
@@ -150,6 +170,11 @@ if (soMovimento || primeira === 1) for (const nivel of [0, 1, 2]) {
         if (!Number.isFinite(cm)) throw Error(`${id}: invalid geometry for ${a} / ${b}`)
         if (cm > piores[i].cm) piores[i] = { cm, f }
       })
+    }
+    if (medirPonta) {
+      // Allow more room for the long straight spans of the coarser cloth.
+      const limite = [14, 16, 21][nivel]
+      conferir(`${id} towel resting on the back of the shawl, detail ${nivel}`, `up to ${limite} mm`, `${folga.toFixed(1)} mm, frame ${quadro}`, folga <= limite)
     }
     pares.forEach(([a, b], i) => {
       const { cm, f } = piores[i]
