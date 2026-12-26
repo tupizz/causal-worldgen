@@ -118,10 +118,10 @@ for (const [cima, nome, , dia, dobrado] of PARES) if (pior[cima]) for (const [k,
 if (colo.medidos) conferir(`short apron on people seated: its end hangs below the knee`, '1 cm or more', `${(colo.curto * 100).toFixed(1)} cm at worst (${colo.onde})`, colo.curto >= 0.01)
 if (cabelo.medidos) conferir('pony tail: sharpest corner between two faces', 'up to 45 degrees', `${cabelo.quina.toFixed(0)} degrees (${cabelo.onde})`, cabelo.quina <= 45)
 
-// The shawl covers the shoulder to halfway down the upper arm. Cut the triangles there in the rest pose,
+// Check the whole upper arm down to the elbow. Cut the triangles there in the rest pose,
 // including on the distant mesh where a single long face reaches nearly to the elbow.
 function ombros(M, ponto, m) {
-  const ate = m.ombroY - m.braco / 2, a = []
+  const ate = m.ombroY - m.braco, a = []
   for (const k of M.tri.braco) {
     const poligono = []
     for (let j = 0; j < 3; j++) {
@@ -151,9 +151,8 @@ function pontaSolta(toalha, ponto, xale) {
 // A fresh pose misses the frames where the previous gesture still pulls on the cloth.
 // Keep the same body through standing, working, sitting down, resuming work and standing still again.
 const CASOS = [
-  [77, 'abaixar', [['toalha', 'colete'], ['toalha', 'xale'], ['xale', 'colete']]],
+  ...[77, 437].flatMap((id) => ['abaixar', 'servir'].map((gesto) => [id, gesto, [['toalha', 'colete'], ['toalha', 'xale'], ['xale', 'colete']]])),
   ...[317, 797].flatMap((id) => ['olhar', 'conversar'].map((gesto) => [id, gesto, [['toalha', 'xale'], ['toalha', 'manto'], ['toalha', 'colete'], ['xale', 'manto'], ['xale', 'colete']]])),
-  [437, 'abaixar', [['toalha', 'colete'], ['toalha', 'xale']]],
   [773, 'abaixar', [['toalha', 'colete'], ['alcas', 'colete'], ['alcas', 'tronco']]],
   [459, 'serrar', [['tranca', 'xale']]],
   [107, 'conversar', [['xale', 'colete']]],
@@ -169,8 +168,8 @@ if (soMovimento || primeira === 1) for (const nivel of [0, 1, 2]) {
     // The sleeve comes out below the side hem. A cut through the middle of the shawl is visible even from the side.
     const pares = r.xale == null ? roupas : [...roupas, ['xale', 'braco']]
     const medirPonta = r.toalha && r.xale != null && r.manto == null
-    // Looking into the distance brings a bare forearm across the chest. Track its contact separately from the sleeve exit.
-    const olha = gesto === 'olhar' && r.xale != null
+    // Serving and looking into the distance bring the forearm against the chest. Keep that contact separate from the sleeve exit.
+    const cruza = (gesto === 'olhar' || gesto === 'servir') && r.xale != null
     let folga = 0, quadro = 0, contato = 0, quando = 0
     const piores = pares.map(() => ({ cm: 0, f: '-' }))
     for (let f = -12; f < 180; f++) {
@@ -185,8 +184,8 @@ if (soMovimento || primeira === 1) for (const nivel of [0, 1, 2]) {
         if (mm > folga) { folga = mm; quadro = f }
       }
       pares.forEach(([a, b], i) => {
-        const A = faces(a), B = olha && b === 'braco' ? ombros(M, ponto, e.m) : faces(b)
-        if (olha && b === 'braco') {
+        const A = faces(a), B = cruza && b === 'braco' ? ombros(M, ponto, e.m) : faces(b)
+        if (cruza && b === 'braco') {
           const total = cruzamento(A, faces(b))
           if (!Number.isFinite(total)) throw Error(`${id}: invalid arm or shawl`)
           if (total > contato) { contato = total; quando = f }
@@ -200,12 +199,12 @@ if (soMovimento || primeira === 1) for (const nivel of [0, 1, 2]) {
     if (medirPonta) {
       // Allow more room for the long straight spans of the coarser cloth.
       const limite = [14, 16, 21][nivel]
-      conferir(`${id} towel resting on the back of the shawl, detail ${nivel}`, `up to ${limite} mm`, `${folga.toFixed(1)} mm, frame ${quadro}`, folga <= limite)
+      conferir(`${id} ${gesto}, towel resting on the back of the shawl, detail ${nivel}`, `up to ${limite} mm`, `${folga.toFixed(1)} mm, frame ${quadro}`, folga <= limite)
     }
-    if (olha) console.log(`     ${id} looking, detail ${nivel}, full arm against the shawl including the forearm: ${contato.toFixed(3)} cm, frame ${quando}`)
+    if (cruza) console.log(`     ${id} ${gesto}, detail ${nivel}, full arm against the shawl including the forearm: ${contato.toFixed(3)} cm, frame ${quando}`)
     pares.forEach(([a, b], i) => {
       const { cm, f } = piores[i]
-      conferir(`${id} ${gesto} and back, detail ${nivel}, ${a} / ${olha && b === 'braco' ? 'shoulder' : b}`, 'no crossing', `${cm.toFixed(3)} cm, frame ${f}`, cm === 0)
+      conferir(`${id} ${gesto} and back, detail ${nivel}, ${a} / ${cruza && b === 'braco' ? 'upper arm' : b}`, 'no crossing', `${cm.toFixed(3)} cm, frame ${f}`, cm === 0)
     })
   }
   // Both pieces ride the head. The knot must actually meet the cloth, even in the coarser profiles.
