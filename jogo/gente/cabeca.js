@@ -151,11 +151,19 @@ export function cabeca(F, r, m, nivel) {
   // One plait: a single soft cord that swells and leans to a side with every turn, not a string of beads.
   const tranca = (x, y0, z0, comp, peso0, z1 = z0, chega = 1) => {
     const voltas = [6, 4, 2][nivel], n = voltas * 2 + 1
+    // The roots follow the head, the ends rest on the chest or on the shawl at the back.
+    // The tie moves with the last turn of the plait.
+    const peso = (t) => {
+      if (!x && r.xale == null) return queda(peso0 * (1 - t))
+      const peito = x ? 0.85 * suave(0.15, 0.85, t) : 0.6 * suave(0.35, 1, t)
+      const cabeca = peso0 * (1 - t) * (1 - peito)
+      return ['cabeca', 'peito', 'cabelo', cabeca, peito]
+    }
     F.parte('tranca', () => F.anel(Array.from({ length: n }, (_, i) => {
       const t = i / (n - 1), cheia = i & 1, lado = cheia ? ((i >> 1) & 1 ? 1 : -1) : 0, raio = 0.032 * k * (1 - t * 0.45) * (cheia ? 1 : i === 0 || i === n - 1 ? 0.55 : 0.86)
-      return { p: [x * (1 + t * 0.15) + lado * 0.005 * k, y0 + 0.02 * k - (comp + 0.02 * k) * t, z0 + (z1 - z0) * Math.min(1, t / chega) - (z1 > z0 ? 0 : 0.018) * Math.sin(t * PI)], rx: raio, rz: raio * 0.84, cor: sombrear(hair, cheia ? ((i >> 1) & 1 ? 1.08 : 0.98) : 0.82), peso: queda(peso0 * (1 - t)) }
+      return { p: [x * (1 + t * 0.15) + lado * 0.005 * k, y0 + 0.02 * k - (comp + 0.02 * k) * t, z0 + (z1 - z0) * Math.min(1, t / chega) - (z1 > z0 ? 0 : 0.018) * Math.sin(t * PI)], rx: raio, rz: raio * 0.84, cor: sombrear(hair, cheia ? ((i >> 1) & 1 ? 1.08 : 0.98) : 0.82), peso: peso(t) }
     }), [9, 6, 5][nivel], { pontaA: true, pontaB: true }))
-    F.bola([x * 1.16, y0 - comp - 0.006, z1], 0.012, 0.016, 0.012, r.faixa, queda(0), [8, 6, 4][nivel], [4, 3, 2][nivel])
+    F.bola([x * 1.16, y0 - comp - 0.006, z1], 0.012, 0.016, 0.012, r.faixa, peso(1), [8, 6, 4][nivel], [4, 3, 2][nivel])
   }
   if (p === 'tranca') { const y0 = hc - 0.03 * k, comp = Math.min(0.2 * k, y0 - cestoAlto); tranca(0, y0, atras - 0.004, comp, 0.85, Math.min(atras - 0.004, livre(y0 - comp, 0.02 * k))) }
   // One at each side falls forward over the shoulder and lies on the chest.
@@ -207,11 +215,13 @@ export function cabeca(F, r, m, nivel) {
   if (ch === 'gorro') { const canela = (c, s, g) => sombrear(cc, Math.floor(g * 8) & 1 && nivel < 2 ? 0.86 : 1.02); copa([aro(0.045, 0.133, 0.137, canela), aro(0.092, 0.137, 0.141, canela), aro(0.093, 0.125, 0.129, cc), aro(0.155, 0.105, 0.108, cc, -0.012), aro(0.19, 0.055, 0.057, cc, -0.03), aro(0.2, 0.012, 0.012, cc, -0.045)], undefined, { pontaB: true }); if (nivel < 2) F.bola([0, hc + 0.208 * k, -0.052 * k], 0.028 * k, 0.026 * k, 0.028 * k, sombrear(cc, 1.15), 'cabeca', 7, 4) }
   if (ch === 'touca') copa([aro(0.055, 0.126, 0.13, 0xf1ede2), aro(0.098, 0.12, 0.124, 0xfbf8f0), aro(0.14, 0.158, 0.162, 0xfbf8f0), aro(0.19, 0.15, 0.152, 0xfbf8f0, -0.008), aro(0.215, 0.07, 0.072, 0xfbf8f0, -0.012)], undefined, { pontaB: true, cor: 0xfbf8f0, peso: 'cabeca' })
   if (ch === 'lenco') {
-    casco({ de: (g) => -0.5 + 0.98 * suave(-0.1, 0.98, Math.sin(g)), e: assenta(1.1, 1.045), cor: (g, t) => (t < 0.14 && nivel < 2 ? sombrear(cc, 0.8) : cc), filas: FIL >> 1 })
+    F.parte('lenco', () => casco({ de: (g) => -0.5 + 0.98 * suave(-0.1, 0.98, Math.sin(g)), e: assenta(1.1, 1.045), cor: (g, t) => (t < 0.14 && nivel < 2 ? sombrear(cc, 0.8) : cc), filas: FIL >> 1 }))
     // Where a plait or a tail comes out from under it there is no room for the knot.
     if (!['tranca', 'rabo'].includes(p)) {
-      F.bola([0, hc - 0.05 * k, -RZ * 1.14], 0.028, 0.025, 0.022, sombrear(cc, 0.9), 'cabeca', 7, 4)
-      for (const d of [-1, 1]) F.haste([d * 0.01, hc - 0.055 * k, -RZ * 1.15], [d * 0.045, hc - 0.15 * k, -RZ * 1.18], 0.022 * k, 0.003, cc, ['cabeca', 'cabelo', 0.35], nivel ? 4 : 6)
+      // Fit the knot to the back of the actual cloth, including its coarser silhouettes.
+      const y = hc - 0.04 * k, z = F.fundo(F.pano(['lenco']), 0, y) - 0.012
+      F.parte('noLenco', () => F.bola([0, y, z], 0.028, 0.025, 0.022, sombrear(cc, 0.9), 'cabeca', 7, 4))
+      for (const d of [-1, 1]) F.haste([d * 0.01, y - 0.005, z], [d * 0.045, hc - 0.15 * k, z - 0.005], 0.022 * k, 0.003, cc, ['cabeca', 'cabelo', 0.35], nivel ? 4 : 6)
     }
   }
   if (ch === 'faixa') casco({ de: linha(0.42, 0.18, -0.12), ate: linha(0.68, 0.44, 0.14), e: p === 'calvo' || p === 'raspado' ? 1.075 : 1.12, cor: cc, filas: 2 })
