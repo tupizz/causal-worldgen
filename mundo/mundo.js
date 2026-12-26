@@ -298,12 +298,13 @@ function criar(leva) {
   for (const p of pedacos.values()) if (p.r) soltarPedaco(p)
   for (const o of obras.values()) if (o.malha) soltarObra(o)
   pedacos.clear(); obras.clear(); ar.outraTerra(); faixas.clear(); visiveis = []; obrasVistas = []; pedidos = []
-  vivos = []; moradores.limpar(); for (const s of canteiros.sitios.values()) contato.devolver(s.rente); canteiros.limpar(); pedidas.clear(); relogio.abrir()
+  vivos = []; moradores.limpar(); for (const s of canteiros.sitios.values()) contato.devolver(s.rente); canteiros.limpar(); pedidas.clear()
   for (const n of nomes.values()) n.el.remove(); nomes.clear(); emOrdem = null; folhas = []
   fecharCartao()
   abrirMundo(leva)
 }
 function abrirMundo(leva) {
+  relogio.abrir()
   bruto = criarEngine(mundo)
   comeco = leva ? null : { fica: true }
   comecando = false
