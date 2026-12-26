@@ -34,7 +34,7 @@ timeline
     [Moving shoulders](https://github.com/tupizz/causal-worldgen/commit/d4445fd) then gained separate folds for shawls and towels.
 11. **Desktop startup.** The browser now starts workers during WebGL setup, shares the starting plan and prepares resident meshes before their first appearance.
     [The measurements](startup.md) separate early frame gaps from the delay after pressing a key.
-12. **A walk through the rules.** [The guide](https://causal-worldgen.vercel.app/how-it-works) follows the mill at Fonte das Hortas from terrain to finished village.
+12. **A walk through the rules.** [The guide](https://causal-worldgen.vercel.app/how-it-works) follows the mill at Ribeira do Lobo from terrain to finished village.
     Each layer opens the same seed in the live world.
 
 `git log --reverse --oneline` shows every step.

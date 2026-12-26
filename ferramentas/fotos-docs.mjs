@@ -90,7 +90,7 @@ async function olhar(p, { x, z, alt, giro, camada = 5 }) {
   await cheio(p)
   await quadros(p, 8)
 }
-// The square of the village the page opens on, with its tavern, once its people and building sites have arrived.
+// The square of Fonte das Hortas, a second village in seed 7, with its tavern and building sites.
 const PRACA = { x: -307, z: -168 }
 async function povoado(p) {
   await p.waitForFunction(() => mundo.moradores.vilas.size > 0 && [...mundo.moradores.vilas.values()].every(Boolean) && mundo.canteiros.sitios.size > 0, null, { timeout: 120000 })

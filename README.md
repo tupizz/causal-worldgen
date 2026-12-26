@@ -45,16 +45,16 @@ flowchart LR
 
 Each step reads the ones before it.
 Rain runs downhill into rivers, villages seek water and flat ground, and roads join the villages.
-The [building rules](engine/regras.js) explain why the water mill in [Fonte das Hortas](https://causal-worldgen.vercel.app/world?m=7&camada=4) stands so close to the square.
+The [building rules](engine/regras.js) explain why the water mill in [Ribeira do Lobo](https://causal-worldgen.vercel.app/world?m=7&camada=4) stands so close to the square.
 Run this example from the repository root with Node.js.
 
 ```js
 import { criarEngine } from './engine/engine.js'
 const mundo = criarEngine({ semente: 7, lingua: 'en' })
-console.log(mundo.porque(-307, -154))
+console.log(mundo.porque(291, -142))
 // { nome: 'Water mill',
-//   razoes: ['A wheel needs a current, and here the Rio do Cervo carries the rain of 14 hectares.',
-//            'It is 14 m from the square, the nearest good stretch of river to the houses.'], ... }
+//   razoes: ['A wheel needs a current, and here the Rio das Pedras carries the rain of 8 hectares.',
+//            'It is 17 m from the square, the nearest good stretch of river to the houses.'], ... }
 ```
 
 Without `lingua: 'en'` the engine answers in Portuguese.

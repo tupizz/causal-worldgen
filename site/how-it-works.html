@@ -119,7 +119,7 @@
         <span class="numero" data-pt="01 / Como fizemos">01 / How we built it</span>
         <h1 data-pt="Por que o moinho fica aqui?">Why is the mill here?</h1>
       </div>
-      <p data-pt="Em Fonte das Hortas, o rio reúne a chuva de 14 hectares. A apenas 14 metros da praça, a correnteza já move uma roda. Foi assim que o mundo escolheu o lugar do moinho.">At Fonte das Hortas, the river collects rain from 14 hectares of land. Just 14 metres from the square, the current can turn a wheel. That’s how the world chose a site for the mill.</p>
+      <p data-pt="Em Ribeira do Lobo, o Rio das Pedras reúne a chuva de 8 hectares. A 17 metros da praça fica o trecho mais próximo das casas com correnteza para mover a roda do moinho.">At Ribeira do Lobo, the Rio das Pedras collects rain from 8 hectares of land. The closest stretch with enough current to turn a mill wheel lies 17 metres from the square.</p>
     </div>
     <div class="dupla">
       <div class="foto">
@@ -127,7 +127,7 @@
         <span id="moinho" data-pt="Moinho">Water mill</span>
       </div>
       <div>
-        <div class="linha"><span data-pt="Mundo 7">World 7</span><span>Fonte das Hortas</span></div>
+        <div class="linha"><span data-pt="Mundo 7">World 7</span><span>Ribeira do Lobo</span></div>
         <div class="opcoes" id="camadas" role="group" aria-label="World layers" data-pt-label="Camadas do mundo">
           <button data-pt="Relevo">Terrain</button>
           <button data-pt="Água">Water</button>
@@ -177,7 +177,7 @@
       <div>
         <span class="numero" data-pt="03 / Dia e noite">03 / Day and night</span>
         <h2 data-pt="Um dia em seis minutos">A day in six minutes</h2>
-        <p data-pt="O relógio que move o sol também leva os moradores ao trabalho e de volta para casa. Compare a mesma praça em quatro horários.">The clock that moves the sun also sends villagers to work and brings them home. Watch the same square at four times of day.</p>
+        <p data-pt="O relógio que move o sol também leva os moradores ao trabalho e de volta para casa. Veja a praça de outra vila, Fonte das Hortas, em quatro horários.">The clock that moves the sun also sends villagers to work and brings them home. Watch the square in another village, Fonte das Hortas, at four times of day.</p>
       </div>
       <div class="relogio">
         <div class="opcoes" id="horas" role="group" aria-label="Time of day" data-pt-label="Hora do dia">
@@ -240,7 +240,7 @@
   escolhas('camadas', 'motivo', (i, nome) => {
     const img = document.getElementById('mapa')
     img.src = '/media/layer-' + i + '.webp'
-    img.alt = 'Fonte das Hortas / ' + nome
+    img.alt = document.querySelector('.linha span:last-child').textContent + ' / ' + nome
     document.getElementById('moinho').hidden = i < 4
     const link = document.getElementById('explorar')
     const url = new URL(link.href)
