@@ -12,6 +12,7 @@ const MISTURA = 0.55 // seconds to pass from one thing to another
 
 // Short cloth over the lap: how far it comes down to lie on the thighs, how much it bunches up to the knee, and where it hangs from there.
 const LARGO = 1.15, RASO = 0.62 // how much wider and how much flatter the cloth lies on a lap than it hangs
+const FUNDILHO = 0.03 // how far back the seat of short cloth goes with both thighs bent, so it stays behind them
 function colo(r, m) {
   const q = panoDe(r, m); if (!q.curto) return null
   // As far as the nearest spot of the thigh allows, from its top to its outer side.
@@ -290,10 +291,10 @@ function solver(e, ctx, g, obj, dt, anda, k, chao, tempo) {
   // The lap moves forward off the hips as it folds: a tunic as soon as one thigh lifts, a long skirt only when both do, or a stride would pull it apart.
   const senta = b.roupa.saia ? ambas : cai, curto = e.pano
   filho(W, P, O.saiaF, O.quadril, -(vai + frenteP) * (b.roupa.saia || b.roupa.avental == null ? 1 : 0.55 + 0.45 * cai) + solto * 0.12, 0, e.solto[2] * 0.3, 0, curto ? -curto.desce * cai : 0, curto ? curto.frente * cai : 0.12 * senta)
-  filho(W, P, O.saiaT, O.quadril, tras + atrasP, 0, e.solto[2] * 0.5)
+  filho(W, P, O.saiaT, O.quadril, tras + atrasP, 0, e.solto[2] * 0.5, 0, 0, curto ? -FUNDILHO * ambas : 0)
   if (curto) {
     // A tunic or a short apron lies on both thighs as far as the knee, and what is left of it hangs from there with the shins.
-    encurtar(W, O.saiaF, 1 + (curto.junta - 1) * cai); alargar(W, O.saiaF, 1 + (LARGO - 1) * cai); achatar(W, O.saiaF, 1 + (RASO - 1) * cai); achatar(W, O.saiaT, 1 - 0.4 * ambas)
+    encurtar(W, O.saiaF, 1 + (curto.junta - 1) * cai); alargar(W, O.saiaF, 1 + (LARGO - 1) * cai); achatar(W, O.saiaF, 1 + (RASO - 1) * cai); achatar(W, O.saiaT, 1 - 0.4 * ambas); alargar(W, O.saiaT, 1 + (LARGO - 1) * cai)
     const J = e.info.joelhos, i0 = O.joelho * 12, f0 = O.saiaF * 12, f = Math.max(0, Math.min(e.info.canela0, e.info.canela1)) * 0.5, cf = Math.cos(f), sf = Math.sin(f)
     em(W, O.saiaF, 0, P[O.joelho * 3 + 1] - P[O.saiaF * 3 + 1], 0, s)
     // Its middle and the spots over both knees clear the shins. Standing it is one with the cloth above; the more the thigh bends, the more it hangs.
