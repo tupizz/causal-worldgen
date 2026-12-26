@@ -1,6 +1,8 @@
 # Documentation
 
-Start with the idea, then how things are made.
+Start with [the interactive guide](https://causal-worldgen.vercel.app/how-it-works).
+Follow the river to the mill in world 7, then open that same layer in the running world.
+The guide is also available [in Portuguese](https://causal-worldgen.vercel.app/how-it-works?lang=pt).
 
 - [The idea](idea.md): what we set out to do, the principles and what they cost.
 - [How the assets are made](assets.md): from a seed to the screen, for every kind of thing.
@@ -15,6 +17,7 @@ Start with the idea, then how things are made.
 - [Rendering](rendering.md): light and the hour of the day, ground, water, clouds and buildings from afar.
 - [The living village](living-village.md): building sites, residents, their days and their nights.
 - [The builder game](builder-game.md): how the game is played and built.
+- [Opening the world](startup.md) covers the worker queue, first visits, cache returns, frame gaps and camera response. [Startup data](startup.csv) · [Presentation data](presentation.csv)
 - [Performance](performance.md): budgets and how to measure.
 - [Testing](testing.md): what the checks cover.
 - [Glossary](glossary.md): the Portuguese names in the code.

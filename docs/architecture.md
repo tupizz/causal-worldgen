@@ -27,21 +27,29 @@ flowchart TB
 
 ## The endless world page
 
-The heavy work runs in web workers, so the screen does not stop while land is being computed.
-They also paint the textures of the ground and of the walls while the page opens.
-Where a viewer forbids workers, the page does the same work itself in small bites.
+Web workers find the starting village and paint textures while the page sets up WebGL.
+The first plan travels with each worker’s first terrain tile so adjacent tiles can reuse the same roads and plots.
+Where a viewer forbids workers, the page does the work itself in small steps.
+The [startup walkthrough](startup.md) explains how the queue balances terrain, buildings and people.
 
 ```mermaid
 sequenceDiagram
   participant P as page (mundo.js)
   participant W as workers (oficina.js)
   participant E as engine
-  P->>W: terrain square (level, i, j)
+  P->>W: choose starting village from seed and dials
+  W-->>P: centre and starting plan
+  P->>W: terrain square (level, i, j) with plan on first use
   W->>E: ground, water, climate, lots, plants
   E-->>W: numbers
   W-->>P: typed arrays, transferred
-  P->>W: building (lot id)
-  W-->>P: meshes of its pieces
+  par Buildings
+    P->>W: building (lot id)
+    W-->>P: meshes of its pieces
+  and Village life on larger pools
+    P->>W: village and current time
+    W-->>P: schedules and initial desktop meshes
+  end
   P->>W: touch (a line of sight)
   W->>E: porque(x, z, hora)
   E-->>P: name, reasons, outline
@@ -75,4 +83,7 @@ The world and the builder pages carry their code compressed and unpack it in the
 To compress another page, set `comprimir: true` on it in `ferramentas/build.mjs`.
 The build stops if a page would carry the path of your home folder.
 
-`ferramentas/site.mjs` builds the pages again and lays them out in `dist/` for the website, next to the home page in `site/`.
+[`ferramentas/site.mjs`](../ferramentas/site.mjs) builds the four live demos and puts them in `dist/` alongside [the home page](../site/index.html) and [the interactive guide](../site/how-it-works.html).
+It inlines [the language switch](../site/idioma.js) on both reading pages and copies the selected pictures from `docs/media/`.
+The guide uses captures of world 7, so readers can compare layers without starting WebGL.
+Its layer link passes the seed, layer and chosen language to the live renderer.

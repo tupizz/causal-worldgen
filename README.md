@@ -1,10 +1,13 @@
 # causal-worldgen
 
-A from-scratch procedural world where every river, road, house and person is there for a reason the engine can state.
+Rain feeds a river, its current turns a mill, and the village grows around the crossing.
+Explore a world generated in your browser and tap any spot to ask why it looks the way it does.
+
+**[Explore the world][world] · [How we built it][guide] · [Documentation](docs/README.md)**
 
 ![The same piece of land as each cause is added: relief, water, climate, roads, houses, plants](docs/media/layers.gif)
 
-**Live demo:** <https://causal-worldgen.vercel.app>
+## [Live demo](https://causal-worldgen.vercel.app)
 
 | Page | What it is |
 | --- | --- |
@@ -12,15 +15,17 @@ A from-scratch procedural world where every river, road, house and person is the
 | [Builder game][builder] | Raise a village piece by piece, with neighbours and hired builders. |
 | [Village][village] | A whole village assembling itself from thousands of pieces and plants. |
 | [Plant bench][plants] | Each of the 29 plant species up close. |
+| [How we built it][guide] | Step through six layers of a real seed, compare the same square at four hours and see how startup changed. |
 
 The pages and the engine's explanations speak English and Portuguese.
-The website opens in English and `?lang=pt` gives Portuguese; the built files open in Portuguese and `?lang=en` gives English.
+The website opens in English. Add `?lang=pt` for [Portuguese](https://causal-worldgen.vercel.app/?lang=pt).
+The standalone files open in Portuguese and accept `?lang=en`.
 
 ## The idea
 
-Most generated worlds put things down by chance and filters.
-Here each thing is there because of something else: the mill needs a current, the roof is thatch because wheat grows next door.
-No texture, model or sound file is loaded, so every shape and surface is computed in the browser.
+The same rules that choose a plot also record the reasons for choosing it.
+The mill needs a current. A thatched roof may owe its straw to the wheat next door.
+The running world generates its models, textures and sound in the browser.
 The story and the principles are in [the idea](docs/idea.md).
 
 In the endless world a day passes in six minutes, and people live by it.
@@ -39,19 +44,31 @@ flowchart LR
 ```
 
 Each step reads the ones before it.
-Rain runs down the relief and makes rivers, villages look for water and flat ground, roads join villages, and [rules](engine/regras.js) give each building the place it likes and keep the reason:
+Rain runs downhill into rivers, villages seek water and flat ground, and roads join the villages.
+The [building rules](engine/regras.js) explain why the water mill in [Fonte das Hortas](https://causal-worldgen.vercel.app/world?m=7&camada=4) stands so close to the square.
+Run this example from the repository root with Node.js.
 
 ```js
 import { criarEngine } from './engine/engine.js'
 const mundo = criarEngine({ semente: 7, lingua: 'en' })
-mundo.porque(-529, 56)
+console.log(mundo.porque(-307, -154))
 // { nome: 'Water mill',
-//   razoes: ['A wheel needs a current, and here the Rio do Salgueiro carries the rain of 3 hectares.',
-//            'It is 53 m from the square, the nearest good stretch of river to the houses.'], ... }
+//   razoes: ['A wheel needs a current, and here the Rio do Cervo carries the rain of 14 hectares.',
+//            'It is 14 m from the square, the nearest good stretch of river to the houses.'], ... }
 ```
 
 Without `lingua: 'en'` the engine answers in Portuguese.
 The world is the same in both, and village and river names stay Portuguese.
+
+## Opening the world
+
+The browser starts the terrain and the graphics setup together.
+Workers reuse the village plan and prepare the first residents while the houses go up.
+
+In 44 paired local visits on one desktop, the median time to the first villager fell from **4.84 to 3.53 seconds**.
+Across the first four seconds of those visits, gaps over 50 ms fell from **121 to 16**.
+In a separate test, the time between a key press and a visible camera turn grew by about 13 ms.
+See [the startup measurements](docs/startup.md) for first visits, returns, memory use, raw observations and limits.
 
 ## How the assets are made
 
@@ -106,9 +123,8 @@ See [testing](docs/testing.md) for what each one covers.
 
 ## Limits
 
-- Phones are tested only as Chrome emulations of their size and touch, never on a real device.
-- Safari and Firefox are not tested.
-- The browser tests use Chrome with the Metal graphics backend, so they were run on macOS only.
+- Automated phone tests emulate the screen and touch input. The desktop speed measurements do not predict phone performance.
+- The main browser suite runs in Chrome on macOS. Separate checks cover Brave and a WebKit touch path. Full Safari and Firefox coverage remains open.
 - Village and river names stay Portuguese in English too.
 - The world is seen from above at a fixed angle: there is no first-person view and nothing underground.
 - What the builder game saves and how far a village has grown stay in your browser's storage.
@@ -126,3 +142,4 @@ The [documentation index](docs/README.md) lists every page, from the [architectu
 [builder]: https://causal-worldgen.vercel.app/builder
 [village]: https://causal-worldgen.vercel.app/village
 [plants]: https://causal-worldgen.vercel.app/plants
+[guide]: https://causal-worldgen.vercel.app/how-it-works

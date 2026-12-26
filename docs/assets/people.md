@@ -24,7 +24,7 @@ If they differ in fewer than 4, it rolls again, up to 12 times, and keeps the be
 
 ![A villager in four steps: joints, rings around them, body and clothes, then head, hair and hat](../media/assets/person-layers.webp)
 
-1. **Joints.** `medidas` in [`jogo/gente/corpo.js`](../../jogo/gente/corpo.js) places 31 bones from the person's own measures.
+1. **Joints.** `medidas` in [`jogo/gente/corpo.js`](../../jogo/gente/corpo.js) sets up 36 bones, including five for the shawl and folds near the shoulders.
 2. **Rings.** [`jogo/gente/forma.js`](../../jogo/gente/forma.js) is a small modeller. A limb is a stack of rings, each with its own radius, and each corner is tied to up to three bones.
 3. **Body and clothes.** [`jogo/gente/roupa.js`](../../jogo/gente/roupa.js) runs one skin from neck to ankle and lays clothes over it: sleeves, skirt, apron, vest, shawl, cloak, boots.
    Each layer is shaped by what is already under it: `vestirSobre`, `porCima` and `sobre` in `forma.js` look for the outermost cloth there and settle just outside it, so a towel lies on the shawl and not on the chest below.
@@ -33,6 +33,12 @@ If they differ in fewer than 4, it rolls again, up to 12 times, and keeps the be
 A ring shared between two bones bends smoothly at an elbow or a knee.
 The reason for building the whole person as one mesh is that the graphics card can then draw a crowd in one go, reading each person's bones from a small texture ([`jogo/bonecos.js`](../../jogo/bonecos.js)).
 There are three levels of detail, chosen by how large a person is on the screen.
+
+The innkeeper’s towel shows why the order matters.
+It must sit over the vest and shawl, follow the shoulder when the arm lifts and settle again when the arm drops.
+The shawl uses separate left, right and front controls and two folds near the neck.
+This lets a raised arm lift the cloth without pulling the entire chest along.
+The tests sample the motion between poses as well as the poses themselves.
 
 ## Gestures are told as targets
 
@@ -81,7 +87,7 @@ const one = village[0].roupa
 console.log(`${medidas(one).P.length / 3} bones`)
 for (const level of [0, 1, 2]) console.log(`level ${level}: ${malhaDe(one, level).idx.length / 3} triangles`)
 // the two most alike differ in 4 of 12 things
-// 31 bones
+// 36 bones
 // level 0: 7047 triangles
 // level 1: 2825 triangles
 // level 2: 1109 triangles

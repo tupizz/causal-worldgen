@@ -29,7 +29,7 @@ It runs these six, which also work on their own:
 | `node ferramentas/conferir-vila.mjs 32` | Village geometry from the pieces alone, without the planner's own rules. |
 | `node ferramentas/conferir-jogo.mjs 32` | Whole games played by a robot: every site reachable, nobody through walls, coins add up, a saved game comes back the same. |
 | `node ferramentas/conferir-mundo.mjs 12 500` | 12 worlds from seed 500, and five where a resident once walked on water or through a wall: rivers, bridges, roads, houses, residents over whole days and nights, where and when there is mist, what gives dust, and the numbers quoted in explanations. |
-| `node ferramentas/conferir-roupa.mjs 48` | 48 people of every trade in seven poses: no towel, shawl, strap, rope or plait goes through what lies under it, a short apron hangs from the knees of whoever sits, a pony tail has no corners. |
+| `node ferramentas/conferir-roupa.mjs 48` | Measures how far clothing layers intersect across trades and poses. Also checks selected movements at three levels of detail, scarf knots, seated aprons and ponytails. |
 | `node ferramentas/conferir-lingua.mjs` | The engine in Portuguese and English: the same world from the same seed, and no Portuguese in the English sentences. |
 
 ## In the browser
@@ -50,6 +50,15 @@ npm run test:browser
 | `node ferramentas/testar-materia.mjs` | Checks that contact shade darkens without touching the light of the sun. Give it an older page and it also compares how much each one sparkles as the view slides. Then it moves the clock: clear air at midday, mist at half past six that does not hide the village, the answer that explains it, and dust that shows and settles. |
 | `node ferramentas/testar-gente.mjs` | Measures the residents where the page puts them: variety, faces, feet, hands, tools. |
 | `node ferramentas/testar-lingua.mjs` | Uses the website in English and looks for Portuguese on screen, then checks that Portuguese is there where it should be. Run `npm run build` and `npm run build:site` first. |
+
+For just the home page, guide and language handoff, run `node ferramentas/testar-lingua.mjs home guide portuguese` after both builds.
+It follows the guide link in both languages, decodes six captures, checks the world and layer in the destination, switches the square through four hours and keeps the reader’s section when switching languages.
+The guide pictures come from `node ferramentas/fotos-docs.mjs guia` for the layers and `node ferramentas/fotos-docs.mjs horas` for the clock.
+Both use seed 7 and require Chrome and ffmpeg.
+
+Run `node ferramentas/testar-marcador-webkit.mjs` separately with Playwright WebKit installed or set `WEBKIT_EXECUTABLE_PATH` to a compatible executable.
+It taps the next building marker and waits for progress on that specific site.
+It writes the resulting screen to `fotos/marcador-webkit.png`.
 
 To judge people by eye, `node ferramentas/fotos-gente.mjs scenes.json folder [root of the sources]` photographs chosen people up close.
 Give it the root of an older copy and the same scenes come out for that version, ready to lay side by side.
@@ -78,10 +87,11 @@ node ferramentas/fotos-paginas.mjs pages folder       # the village, the game an
 
 The package has a script for each tool: `docs:pictures`, `photos:village`, `video:towers`, `video:game`, `measure:world` and `measure:game`, run with `npm run`.
 
-## What is not tested
+## Coverage limits
 
-- No real phone. Phone sizes and touch are emulated by Chrome.
-- No Safari and no Firefox.
-- The browser tests start Chrome with the Metal backend, so they have only been run on macOS.
+- The automated phone tests emulate screen size and touch input. Measuring heat and battery use requires a physical device.
+- The WebKit marker check covers one interaction. There is no full Safari or Firefox suite.
+- The main browser tests use Chrome on macOS with Metal. The [startup study](startup.md) uses Brave on the same platform.
 
-GitHub Actions builds the pages and the website and runs `npm run check` on every push; it does not run the browser tests.
+GitHub Actions builds the pages and the website and runs `npm run check` on every push.
+The browser tests run separately.
