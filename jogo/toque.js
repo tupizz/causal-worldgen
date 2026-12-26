@@ -31,7 +31,6 @@ export function criarToque(tela, anel, boia, { tocar, pegou, zoom, aproximar, ac
     const [a, b] = par()
     abertura = Math.hypot(a.x - b.x, a.y - b.y) * zoom()
   }
-  for (const alvo of [tela, boia]) alvo.addEventListener('pointerdown', desce)
   tela.addEventListener('pointermove', (e) => {
     const d = dedos.get(e.pointerId)
     if (!d) return
@@ -62,7 +61,13 @@ export function criarToque(tela, anel, boia, { tocar, pegou, zoom, aproximar, ac
     // Sound and vibration may only start from a finger that lifts.
     if (e.type === 'pointerup') acordar()
   }
-  for (const f of ['pointerup', 'pointercancel', 'lostpointercapture']) tela.addEventListener(f, fim)
+  // WebKit can end a quick tap on the marker even when the canvas has pointer capture.
+  for (const alvo of [tela, boia]) {
+    alvo.addEventListener('pointerdown', desce)
+    alvo.addEventListener('pointerup', fim)
+    alvo.addEventListener('pointercancel', fim)
+  }
+  tela.addEventListener('lostpointercapture', fim)
   return {
     soltar,
     get segurando() { return alavanca !== null },
