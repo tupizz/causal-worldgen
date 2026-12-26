@@ -153,6 +153,26 @@ const CENAS = {
         conferir(nome, 'foto, mundo e camada de acordo', url, cabe && foto.endsWith('/layer-' + k + '.webp') && new URL(url).pathname === '/world' && parametros.get('m') === '7' && parametros.get('camada') === String(k) && (parametros.get('lang') === 'pt') === pt)
       }
       conferir(nome, 'cada camada explica sua causa', legendas.size, legendas.size === 6 && [...legendas].some((l) => l.includes(pt ? 'correnteza' : 'current')))
+      // Two villages in this seed have mills. Read the actual card at the opening camera.
+      const vila = await p.innerText('.linha span:last-child'), entrada = await p.innerText('.titulo p')
+      const jogo = await ctx.newPage()
+      try {
+        await jogo.setViewportSize({ width: 1280, height: 800 })
+        await jogo.goto(await p.locator('#explorar').evaluate(a => a.href))
+        await jogo.waitForSelector('#nomes .nome.on', { timeout: 60000 })
+        const nomes = await jogo.locator('#nomes .nome.on').allTextContents()
+        conferir(nome, 'vila da abertura no guia', nomes, nomes.includes(vila) && entrada.includes(vila))
+        const ponto = await jogo.waitForFunction(() => {
+          const o = [...mundo.obras.values()].find(o => o.tipo === 'moinho d’água' && o.malha?.grupo.visible)
+          if (!o) return false
+          const v = mundo.camera.position.clone().set(o.x, o.y + o.alto * 0.55, o.z).project(mundo.camera)
+          return [(1 + v.x) * innerWidth / 2, (1 - v.y) * innerHeight / 2]
+        }, null, { timeout: 60000 })
+        await jogo.mouse.click(...await ponto.jsonValue())
+        const cartao = await jogo.innerText('#cartao:not([hidden])')
+        const area = cartao.match(/(\d+) hectares/)?.[1], distancia = cartao.match(/(\d+) m /)?.[1]
+        conferir(nome, 'chuva e distância no cartão do moinho', cartao, cartao.includes(vila) && !!area && !!distancia && entrada.includes(area + ' hectares') && entrada.includes(distancia + (pt ? ' metros' : ' metres')))
+      } finally { await jogo.close() }
       const horarios = new Set()
       for (const b of await p.$$('#horas button')) {
         await b.click()
@@ -164,7 +184,7 @@ const CENAS = {
       const noite = await p.innerText('#rotina')
       conferir(nome, 'quatro vistas da praça, a última de noite', noite, horarios.size === 4 && noite.includes(pt ? 'dorme' : 'sleep'))
       await p.click('a[href="#startup"]')
-      if (!pt) await emIngles(nome, pagina, ['Ler em português', 'Fonte das Hortas', 'Rio do Cervo'])
+      if (!pt) await emIngles(nome, pagina, ['Ler em português', vila, 'Fonte das Hortas', 'Rio das Pedras'])
       else {
         await p.click('#lingua')
         await p.waitForSelector('html[lang="en"]')

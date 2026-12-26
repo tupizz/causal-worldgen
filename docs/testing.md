@@ -53,6 +53,7 @@ npm run test:browser
 
 For just the home page, guide and language handoff, run `node ferramentas/testar-lingua.mjs home guide portuguese` after both builds.
 It follows the guide link in both languages, decodes six captures, checks the world and layer in the destination, switches the square through four hours and keeps the reader’s section when switching languages.
+It also opens world 7 and clicks the mill to compare the village name, catchment area and distance from the square with the guide.
 The guide pictures come from `node ferramentas/fotos-docs.mjs guia` for the layers and `node ferramentas/fotos-docs.mjs horas` for the clock.
 Both use seed 7 and require Chrome and ffmpeg.
 
