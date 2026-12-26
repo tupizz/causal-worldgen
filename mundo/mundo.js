@@ -43,6 +43,33 @@ const CE = Math.cos(ELEVACAO), SE = Math.sin(ELEVACAO), PERTO = 5.5, LONGE = 150
 const TROCA = pequeno ? [17, 50] : [21, 62]
 const LADO_DO_SOLO = pequeno ? 256 : 512
 
+// --- which world ---
+const numero = (v) => (Number.isFinite(+v) && v !== null && v !== '' ? Math.abs(Math.floor(+v)) % 100000 : null)
+const inicio = new URLSearchParams(location.hash.slice(1)), DIAIS = ['agua', 'serra', 'mata', 'gente']
+const mundo = { lingua: LINGUA, semente: numero(inicio.get('m')) ?? numero(url.get('m')) ?? 1, ajustes: Object.fromEntries(DIAIS.map((k) => [k, limitar(+(inicio.get(k) ?? url.get(k) ?? 50) || 0, 0, 100) / 100])) }
+// `?hora=18.5` holds the page at one hour, so a picture can be taken twice.
+const horaFixa = url.has('hora') ? ((+url.get('hora') % 24) + 24) % 24 : null
+const relogio = criarRelogio(mundo, horaFixa)
+let sombraViva = false, semSombraHa = 0
+let versao = 0, bruto = null // `bruto` only knows the big shapes; good enough to guess which squares are in sight
+const vista = { x: 0, z: 0, y: 0, alt: 40, giro: Math.PI / 4 }, alvo = { ...vista }
+const pedacos = new Map(), obras = new Map(), oficiais = criarOficiais({ sozinho: url.has('sozinho') })
+let nivel = 1, quer = 1, visiveis = [], folhas = [], obrasVistas = [], pinturas = [['uSolos', { faz: 'solos', lado: LADO_DO_SOLO }], ['uPele', { faz: 'pele' }]], pintadas = 0, comeco = null, sombraVelha = true, passo = 5
+const PINTURAS = pinturas.length, chave = (n, i, j) => `${n}/${i}/${j}`
+
+// All turns of one model share its geometry. Ask for it once, even when different workers are free.
+const porModelo = new Map()
+FICHAS.forEach(({ sp, v }, i) => {
+  const k = `${sp}/${v}`
+  if (!porModelo.has(k)) porModelo.set(k, [])
+  porModelo.get(k).push(i)
+})
+const modelosFaltando = [...porModelo.values()]
+let modelos = 0, comecando = false, pergunta = null
+// Start the village and textures while the page acquires its WebGL context. Replies arrive after this script.
+oficiais.escolher(proximo)
+abrirMundo(true)
+
 // --- stage ---
 const renderer = new THREE.WebGLRenderer({ canvas: $('cena'), antialias: true, preserveDrawingBuffer: captura, powerPreference: 'high-performance' })
 // Asking the graphics card whether each shader compiled makes the page wait for it: only the tools ask.
@@ -67,20 +94,6 @@ const poeira = criarPoeira(uni, { pequeno, calmo: matchMedia('(prefers-reduced-m
 const lumes = criarLumes(uni); cena.add(lumes.malha)
 const moradores = criarMoradores(), canteiros = criarCanteiros({ cena, matPredio, uni })
 for (const m of new Set(bonecos.grupo.children.map((o) => o.material))) comNevoa(m, uni)
-
-// --- which world ---
-const numero = (v) => (Number.isFinite(+v) && v !== null && v !== '' ? Math.abs(Math.floor(+v)) % 100000 : null)
-const inicio = new URLSearchParams(location.hash.slice(1)), DIAIS = ['agua', 'serra', 'mata', 'gente']
-const mundo = { lingua: LINGUA, semente: numero(inicio.get('m')) ?? numero(url.get('m')) ?? 1, ajustes: Object.fromEntries(DIAIS.map((k) => [k, limitar(+(inicio.get(k) ?? url.get(k) ?? 50) || 0, 0, 100) / 100])) }
-// `?hora=18.5` holds the page at one hour, so a picture can be taken twice.
-const horaFixa = url.has('hora') ? ((+url.get('hora') % 24) + 24) % 24 : null
-const relogio = criarRelogio(mundo, horaFixa)
-let sombraViva = false, semSombraHa = 0
-let versao = 0, bruto = null // `bruto` only knows the big shapes; good enough to guess which squares are in sight
-const vista = { x: 0, z: 0, y: 0, alt: 40, giro: Math.PI / 4 }, alvo = { ...vista }
-const pedacos = new Map(), obras = new Map(), oficiais = criarOficiais({ sozinho: url.has('sozinho') })
-let nivel = 1, quer = 1, visiveis = [], folhas = [], obrasVistas = [], modelosFaltando = [...FICHAS.keys()], pinturas = [['uSolos', { faz: 'solos', lado: LADO_DO_SOLO }], ['uPele', { faz: 'pele' }]], pintadas = 0, comeco = null, sombraVelha = true, passo = 5
-const PINTURAS = pinturas.length, chave = (n, i, j) => `${n}/${i}/${j}`
 
 // --- what the camera sees ---
 const dir = () => ({ dx: Math.cos(vista.giro), dz: -Math.sin(vista.giro), fx: Math.sin(vista.giro), fz: Math.cos(vista.giro) })
@@ -109,6 +122,8 @@ let pedidos = []
 // Village life has a line of its own, one order at a time, so it never holds back the land.
 let vivos = [], vivendo = 0, enxugando = 0
 function planejar() {
+  // Textures sometimes arrive before the starting village. The origin is not the camera's destination.
+  if (!comeco) return
   const h = alvo.alt, q = h < TROCA[0] ? 0 : h < TROCA[1] ? 1 : 2
   // A little slack, so standing on the limit does not swing back and forth.
   if (q !== quer && !(Math.abs(h - TROCA[Math.min(q, quer)]) < h * 0.06)) quer = q
@@ -167,13 +182,22 @@ function vestirObras() {
 }
 const esbocoDe = new Map() // which sketch stands for each building
 const naTela = (o) => { const { dx, dz, fx, fz } = dir(), x = o.x - vista.x, z = o.z - vista.z, H = vista.alt, R = o.raio + 3; return Math.abs(x * dx + z * dz) < H * camera.aspecto + R && Math.abs(-(x * fx + z * fz) * SE + (o.y - vista.y + o.alto / 2) * CE) < H + R + o.alto }
-oficiais.escolher(() => {
+function proximo() {
   const v = versao, deste = (f) => (r) => { if (v === versao && r) f(r) }
   if (pergunta) { const { pedido, pronto } = pergunta; pergunta = null; return { pedido: { ...pedido, mundo }, pronto: deste(pronto) } }
   if (!comeco && !comecando) { comecando = true; return { pedido: { faz: 'comecar', mundo }, pronto: (r) => { comecando = false; if (v === versao && r) chegar(r); else planejar() } } }
   // The land waits for what it is made of, and all of it is painted at once by whoever is free.
   if (pinturas.length) { const q = pinturas.shift(); return { pedido: q[1], pronto: (r) => { if (!r) { pinturas.push(q); return } chegou(uni[q[0]].value, r.dados); if (++pintadas === PINTURAS) planejar() } } }
-  if (modelosFaltando.length) { const f = modelosFaltando.shift(); return { pedido: { faz: 'modelo', ficha: f }, pronto: (r) => { if (!r) { modelosFaltando.push(f); return } figuras.receber(f, r); if (++modelos === FICHAS.length) { figuras.prontas(); sombraVelha = true } } } }
+  // The worker that found the village already knows its roads and lots. Give it the central square straight away.
+  if (modelosFaltando.length && !(comeco && !pedacos.size && pedidos.length)) {
+    const giros = modelosFaltando.shift()
+    return { pedido: { faz: 'modelo', ficha: giros[0] }, pronto: (r) => {
+      if (!r) { modelosFaltando.push(giros); return }
+      figuras.receber(giros, r)
+      modelos += giros.length
+      if (modelos === FICHAS.length) { figuras.prontas(); sombraVelha = true }
+    } }
+  }
   while (pedidos.length) {
     const p = pedidos.shift()
     if (p.k) {
@@ -196,8 +220,7 @@ oficiais.escolher(() => {
   const o = !enxugando && oficiais.total > 1 && nivel < 2 && quer < 2 && obrasVistas.map((q) => obras.get(q.id)).find((q) => q?.malha && !q.enxuta)
   if (o) { o.enxuta = true; enxugando++; return { pedido: { faz: 'enxugar', mundo, id: o.id, x: o.x, z: o.z }, pronto: (r) => { enxugando--; if (r && obras.get(o.id) === o) o.malha.enxugar(r.partes) } } }
   return null
-})
-let modelos = 0, comecando = false, pergunta = null
+}
 
 function receberPedaco(p, r) {
   const L = LADO[p.n], g = new Firme(), x0 = p.i * L, z0 = p.j * L, meio = (r.baixo + r.alto) / 2, esfera = new THREE.Sphere(new THREE.Vector3(L / 2, meio, L / 2), L * 0.72 + (r.alto - r.baixo) / 2 + 6)
@@ -264,6 +287,9 @@ function criar(leva) {
   vivos = []; moradores.limpar(); for (const s of canteiros.sitios.values()) contato.devolver(s.rente); canteiros.limpar(); pedidas.clear(); relogio.abrir()
   for (const n of nomes.values()) n.el.remove(); nomes.clear(); emOrdem = null; folhas = []
   fecharCartao()
+  abrirMundo(leva)
+}
+function abrirMundo(leva) {
   bruto = criarEngine(mundo)
   comeco = leva ? null : { fica: true }
   comecando = false
@@ -573,7 +599,6 @@ function quadro(agora) {
 }
 medir()
 mostrar(+(url.get('camada') ?? 5))
-criar(true)
 if (url.has('alt')) { vista.alt = alvo.alt = +url.get('alt') }
 window.mundo = { luz, poeira, secura, luzes: LUZES, contato, get hora() { return horaVista }, nuvens, bonecos, camera, vista, alvo, raio, elevacao: SE, gente: () => aVista, relogio, moradores, canteiros, mundo, uni, renderer, pedacos, obras, perguntar, mostrar, criar, figuras, cena, oficiais, get resposta() { return resposta }, get apurando() { return enxugando }, get nivel() { return nivel }, get visiveis() { return visiveis.length }, get escala() { return escala }, cheio: () => modelos === FICHAS.length && pintadas === PINTURAS && !!comeco && oficiais.ocupados <= vivendo + enxugando && !pedidos.length && nivel === quer && visiveis.length > 0 && !(nivel === 2 && semRetrato), retratos, get retratadas() { return retratadas.length }, troca: TROCA,
   ver(x, z, alt, giro) { Object.assign(alvo, { x, z }); if (alt) alvo.alt = alt; if (giro !== undefined) alvo.giro = giro; mudou = true } }

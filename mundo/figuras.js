@@ -41,18 +41,22 @@ export function criarFiguras(renderer, uni, elevacao, { reduz = 1 } = {}) {
   }
   // Room each model takes on the picture, the same from every side.
   const medidas = (contorno, elev) => { let R = 0, a = Infinity, b = -Infinity; const c = Math.cos(elev), s = Math.sin(elev); for (let i = 0; i < contorno.length; i += 2) { const r = contorno[i], h = contorno[i + 1] * c; if (r > R) R = r; if (h - r * s < a) a = h - r * s; if (h + r * s > b) b = h + r * s } const f = 0.03 * (b - a); return [R * 1.05, a - f, b + f] }
-  const porModelo = new Map(), contornos = []
-  function receber(i, m) {
-    const f = FICHAS[i], k = `${f.sp}/${f.v}`, q = porModelo.get(k) ?? porModelo.set(k, geometriaDe(m)).get(k), malha = new THREE.InstancedMesh(q, mats.folha, 1)
+  const contornos = []
+  function receber(giros, m) {
+    const g = geometriaDe(m)
+    for (const i of giros) orientar(i, g, m.contorno)
+  }
+  function orientar(i, g, contorno) {
+    const f = FICHAS[i], malha = new THREE.InstancedMesh(g, mats.folha, 1)
     malha.setMatrixAt(0, new THREE.Matrix4().makeRotationAxis(eixoY, f.giro))
     malha.frustumCulled = false
     malhas[i] = malha
     if (!lugar[i]) return
     // Three.js asks for this to put things in order; a model is alone in its picture, so there is no need to go over its corners.
     malha.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1)
-    const [u, v, l] = lugar[i], [R, a, b] = medidas(m.contorno, elevacao), pad = 1
+    const [u, v, l] = lugar[i], [R, a, b] = medidas(contorno, elevacao), pad = 1
     dados.set([(u + pad) / LARG, (v + pad) / ALT, (l - pad * 2) / LARG, (l - pad * 2) / ALT, R, a, b, 0, 0, 0, 0, 0], i * 12)
-    contornos[i] = m.contorno
+    contornos[i] = contorno
   }
   const todas = () => [...lugar.keys()].filter((i) => lugar[i] && malhas[i]), doOlho = (i) => [dados[i * 12 + 4], dados[i * 12 + 5], dados[i * 12 + 6]], doSol = (i) => [dados[i * 12 + 4], dados[i * 12 + 8], dados[i * 12 + 9]]
   // Takes the pictures of `lista` again, each in its own place. `ultima`: the smaller copies of the whole sheet are made after these.
