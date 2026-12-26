@@ -116,7 +116,9 @@ export function corpo(F, r, m, nivel) {
   }
   // --- apron ---
   // Bands lie on whatever is already worn there: each edge finds its own way out, so none sinks into a vest or an apron.
-  const alto = m.ombroY - 0.07, CORPO = ['tronco', 'braco', 'gola', 'colete', 'peitilho', 'avental'], ombro = (x, k = 0.3) => ['peito', x < 0 ? 'bracoE' : 'bracoD', 1 - k * Math.min(1, Math.max(0, Math.abs(x) / (lo + 0.034 * gr) - 0.35) / 0.65)]
+  const alto = m.ombroY - 0.07, CORPO = ['tronco', 'braco', 'gola', 'colete', 'peitilho', 'avental']
+  // All layers share the same shoulder weights. Only their sides follow a swinging arm.
+  const ombro = (x) => ['peito', x < 0 ? 'bracoE' : 'bracoD', 1 - 0.3 * suave(0.55, 1, Math.abs(x) / (lo + 0.034 * gr))]
   // A bag strap runs across the waist fold. The distant mesh bridges that fold in a single span.
   const faixa = (nome, sob, via, larga, grossa, cor, some = false) => {
     const Q = F.pano(sob), folga = some ? 0.005 : nivel === 2 ? 0.015 : 0.007, pares = via.map((p, i) => {
@@ -200,8 +202,7 @@ export function corpo(F, r, m, nivel) {
   if (r.xale != null) {
     const cor = r.xale, barra = (g, c, s) => -0.05 * Math.pow(Math.max(0, Math.abs(s) - 0.35), 1.2) * 1.6 + 0.02 * Math.abs(c)
     // It lies over everything worn on the chest and back, so it is let out wherever something under it stands proud.
-    // Only the sides follow a swinging arm. Pulling the front with it would drag the shawl into the vest.
-    const pende = (c, s) => ombro(c * (lo + 0.034 * gr), 0.3 * (s > 0 ? suave(0.55, 0.9, Math.abs(c)) : 1))
+    const pende = (c) => ombro(c * (lo + 0.034 * gr))
     F.vestirSobre('xale', ['tronco', 'gola', 'colete', 'peitilho', 'alcas', 'rede', 'manto'], 0.008, alto, () => F.anel([{ p: [0, m.pescoco + 0.004, -0.004], rx: 0.052, rz: 0.052, cor: sombrear(cor, 0.82), peso: 'peito' }, { p: [0, m.ombroY + 0.036, -0.004], rx: lo * 0.82, rz: 0.084 * gr, peso: (c) => ombro(c * lo * 0.82) }, { p: [0, m.ombroY - 0.012, 0], rx: lo + 0.036 * gr, rz: 0.1 * gr, peso: pende, dy: (g, c, s) => barra(g, c, s) * 0.45 }, { p: [0, m.peito + 0.055, 0], rx: lo + 0.034 * gr, rz: 0.112 * gr, peso: pende, dy: barra, cor: (c, s, g) => sombrear(cor, Math.floor(g * 6) & 1 ? 1.1 : 0.9) }], [22, 13, 8][nivel], { cor: (c, s, g) => sombrear(cor, 1 + 0.08 * Math.cos(g * 9)) }))
   }
   if (r.rede && nivel < 2 && r.xale != null) corda()
