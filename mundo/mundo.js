@@ -214,8 +214,8 @@ function proximo() {
       if (modelos === FICHAS.length) { figuras.prontas(); sombraVelha = true }
     } }
   }
-  // A large desktop pool can run the village alongside the land. Keep smaller pools on the view first.
-  if (vivos.length && !vivendo && (oficiais.total > 4 || !pedidos.length)) {
+  // Dispatch the visible ground first. Larger pools can then plan village life alongside the buildings.
+  if (vivos.length && !vivendo && (!pedidos.length || (oficiais.total > 4 && !pedidos[0].k))) {
     const p = vivos.shift(), pronto = (f) => (r) => { vivendo--; if (v === versao && r) f(r) }
     vivendo++
     if (p.vida) {
