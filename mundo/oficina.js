@@ -3,7 +3,9 @@ import { criarEngine } from '../engine/engine.js'
 import { construir, ALTURA } from '../engine/construir.js'
 import { paraDentro, distancia } from '../engine/povo.js'
 import { NO } from '../engine/terra.js'
-import { vidaDaVila } from '../engine/crescer.js'
+import { vidaDaVila, estadoDe } from '../engine/crescer.js'
+import { malhaDe } from '../jogo/gente/malha.js'
+import { vestirVila } from './moradores.js'
 import { planoDeObra } from '../engine/obra.js'
 import { degrau } from '../engine/nucleo.js'
 import { nevoaDoPedaco, nevoaFina, FINO } from './nevoa.js'
@@ -174,9 +176,25 @@ export function criarOficina() {
     if (!v) return { x: 0, y: m.solo(0, 0), z: 0 }
     // Between the square and the first house to be built, so the work is in sight on arrival.
     const f = m.planta(v).futuros[0]
-    return f ? { x: (v.x + f.x * 2) / 3, y: f.y, z: (v.z + f.z * 2) / 3, nome: v.nome } : { x: v.x, y: v.y, z: v.z, nome: v.nome }
+    const vila = { i: v.i, j: v.j }
+    return f ? { vila, x: (v.x + f.x * 2) / 3, y: f.y, z: (v.z + f.z * 2) / 3, nome: v.nome } : { vila, x: v.x, y: v.y, z: v.z, nome: v.nome }
   }
-  const FAZER = { solos: ({ lado }) => ({ dados: pintarSolos(lado) }), pele: () => ({ dados: pintarPele() }), terreno, obra, enxugar, tocar, comecar, vida: ({ i, j }) => { const v = m.povo.sitios.em(i, j); return v ? vidaDaVila(m, v) : null }, canteiro, modelo: ({ ficha }) => { const { pos, nor, cor, vento, fol, idx, tronco } = moldar(FICHAS[ficha]); return { pos: pos.slice(), nor: nor.slice(), cor: cor.slice(), vento: vento.slice(), fol: fol.slice(), idx: idx.slice(), tronco, contorno: FICHAS[ficha].lado ? contornoDe(pos) : null } } }
+  // Send the starting village with its residents already dressed. The clock and the current gesture
+  // still choose who is visible and what they carry on each frame, including after a change of tool.
+  function vida({ i, j, preparar }) {
+    const v = m.povo.sitios.em(i, j)
+    if (!v) return null
+    const r = vidaDaVila(m, v)
+    if (preparar != null) {
+      vestirVila(r)
+      for (const p of r.gente) {
+        const estado = estadoDe(p, preparar)
+        if (estado && !estado.s.some) p.vivo.malhas = [0, 1].map((n) => malhaDe(p.vivo.roupa, n))
+      }
+    }
+    return r
+  }
+  const FAZER = { solos: ({ lado }) => ({ dados: pintarSolos(lado) }), pele: () => ({ dados: pintarPele() }), terreno, obra, enxugar, tocar, comecar, vida, canteiro, modelo: ({ ficha }) => { const { pos, nor, cor, vento, fol, idx, tronco } = moldar(FICHAS[ficha]); return { pos: pos.slice(), nor: nor.slice(), cor: cor.slice(), vento: vento.slice(), fol: fol.slice(), idx: idx.slice(), tronco, contorno: FICHAS[ficha].lado ? contornoDe(pos) : null } } }
   return {
     fazer(pedido) {
       const k = pedido.mundo && JSON.stringify(pedido.mundo)

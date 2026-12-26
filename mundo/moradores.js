@@ -25,16 +25,20 @@ export function criarRelogio(mundo, fixa = null) {
   }
 }
 
+export function vestirVila(r) {
+  for (const p of r.gente) {
+    p.vivo = { id: p.id + 1, tipo: 'vizinho', nasceu: -1, some: null, andou: 0, ang: 0, x: 0, y: 0, z: 0, ox: 0, oz: 0, nome: p.nome, vila: r.v.nome, fem: p.fem, idade: p.idade, oficio: { mestre: 'pedreiro', carpinteiro: 'carpinteiro' }[p.funcao] ?? p.papel, cargo: p.fem ? { 'Mestre pedreiro': 'Mestra pedreira', Carpinteiro: 'Carpinteira' }[p.cargo] ?? p.cargo : p.cargo }
+  }
+  // Dressed together, so that nobody in a village comes out as a copy of a neighbour.
+  vestirGrupo(r.gente.map((p) => p.vivo))
+}
+
 export function criarMoradores() {
   const vilas = new Map() // id -> what the worker answered, or null while it thinks
   let aVista = []
 
   function receber(id, r) {
-    for (const p of r.gente) {
-      p.vivo = { id: p.id + 1, tipo: 'vizinho', nasceu: -1, some: null, andou: 0, ang: 0, x: 0, y: 0, z: 0, ox: 0, oz: 0, nome: p.nome, vila: r.v.nome, fem: p.fem, idade: p.idade, oficio: { mestre: 'pedreiro', carpinteiro: 'carpinteiro' }[p.funcao] ?? p.papel, cargo: p.fem ? { 'Mestre pedreiro': 'Mestra pedreira', Carpinteiro: 'Carpinteira' }[p.cargo] ?? p.cargo : p.cargo }
-    }
-    // Dressed together, so that nobody in a village comes out as a copy of a neighbour.
-    vestirGrupo(r.gente.map((p) => p.vivo))
+    if (!r.gente[0]?.vivo) vestirVila(r)
     r.noturnos = r.gente.filter((p) => p.dia.some((s) => s.luz))
     vilas.set(id, r)
   }
@@ -98,11 +102,16 @@ export function criarMoradores() {
     }
     return l
   }
+  // A level of detail can still hold its last pose after the village leaves the world.
+  function esquecer(id) {
+    const r = vilas.get(id)
+    if (r) for (const p of r.gente) p.vivo.malhas = null
+    vilas.delete(id)
+  }
   return {
-    vilas, receber, andar, lanternas,
+    vilas, receber, andar, lanternas, esquecer,
     get aVista() { return aVista },
     pedir(id) { if (vilas.has(id)) return false; vilas.set(id, null); return true },
-    esquecer(id) { vilas.delete(id) },
-    limpar() { vilas.clear(); aVista = [] },
+    limpar() { for (const id of vilas.keys()) esquecer(id); aVista = [] },
   }
 }

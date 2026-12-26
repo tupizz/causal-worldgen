@@ -215,7 +215,11 @@ function proximo() {
   if (vivos.length && !vivendo && (oficiais.total > 4 || !pedidos.length)) {
     const p = vivos.shift(), pronto = (f) => (r) => { vivendo--; if (v === versao && r) f(r) }
     vivendo++
-    if (p.vida) return { pedido: { faz: 'vida', mundo, i: p.vida.i, j: p.vida.j }, pronto: pronto((r) => { moradores.receber(p.vida.id, r); mudou = true }) }
+    if (p.vida) {
+      const { i, j, id } = p.vida
+      const inicial = !pequeno && !oficiais.local && comeco?.vila?.i === i && comeco.vila.j === j
+      return { pedido: { faz: 'vida', mundo, i, j, preparar: inicial ? relogio.agora : null }, pronto: pronto((r) => { moradores.receber(id, r); mudou = true }) }
+    }
     const q = p.canteiro
     return { pedido: { faz: 'canteiro', mundo, i: q.i, j: q.j, k: q.k }, pronto: pronto((r) => { canteiros.receber(q.chave, q.obra, r); canteiros.sitios.get(q.chave).rente = contato.guardar(r.rente); sombraVelha = true }) }
   }
