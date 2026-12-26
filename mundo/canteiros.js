@@ -52,13 +52,18 @@ export function criarCanteiros({ cena, matPredio, uni }) {
   }
 
   // Use the first layer's material for the warm-up so its program lives until the site arrives.
-  let primeira = null
+  let primeira = null, sombraDoMonte
   function preparar(renderer, camera) {
     primeira = roupa()
     const monte = new THREE.InstancedMesh(geos.madeira, matMonte, 1)
     monte.setColorAt(0, cor)
     monte.add(new THREE.Mesh(new THREE.BufferGeometry(), primeira.solido))
     renderer.compile(monte, camera, cena)
+    // The same instancing and back faces the shadow pass uses for heaps.
+    sombraDoMonte = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.BackSide })
+    monte.material = sombraDoMonte
+    monte.children[0].material = primeira.sombra
+    return monte
   }
 
   function receber(chave, obra, r) {
@@ -80,6 +85,7 @@ export function criarCanteiros({ cena, matPredio, uni }) {
         e.setMatrixAt(i, M.compose(v.add({ x: m.x, y: m.y, z: m.z }), Q, um))
         e.setColorAt(i, cor.setHex(q.cor).multiplyScalar(0.86 + ((i * 0.382) % 1) * 0.28))
       }
+      e.customDepthMaterial = sombraDoMonte
       e.castShadow = e.receiveShadow = true; e.count = 0; e.computeBoundingSphere?.()
       e.frustumCulled = false; e.visible = false; cena.add(e)
       return { ...m, malha: e, cada: q.cada }

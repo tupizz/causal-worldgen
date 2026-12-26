@@ -116,7 +116,8 @@ export function criarFiguras(renderer, uni, elevacao, { reduz = 1 } = {}) {
       vec3 c = t.rgb / t.a; c = c * c * vTom;
       gl_FragColor = vec4(comAr(c * mix(uNaSombra, vec3(1.0), getShadowMask() * vNuvem), vPe), a);`)
   }
-  const sombra = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide })
+  // Match the depth pass for alpha-to-coverage leaves when compiling ahead of the first shadow.
+  const sombra = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide, alphaTest: 0.5 })
   sombra.customProgramCacheKey = () => 'mundo-figuras-sombra'
   sombra.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uni, proprios)
@@ -140,7 +141,7 @@ export function criarFiguras(renderer, uni, elevacao, { reduz = 1 } = {}) {
   }
   const virarSombra = (s) => { const r = Math.hypot(s.x, s.z); daSombra.rumo.copy(s); proprios.uLadoSol.value.set(s.z / r, 0, -s.x / r); proprios.uCimaSol.value = 1 / r }
   return {
-    alvo, alvoSol, vivos, malhas, receber, material: mat,
+    alvo, alvoSol, vivos, malhas, receber, material: mat, sombra,
     // Every outline of the crowns as the sun sees them, at once.
     prontas() { daSombra.fila = []; contornar(SOL, todas()); virarSombra(SOL); girado = null },
     // Keeps up with the light, a few pictures a frame. True when the shadows of the plants have moved.

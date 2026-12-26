@@ -105,8 +105,11 @@ if (!pequeno && renderer.extensions.has('KHR_parallel_shader_compile')) {
   renderer.compile(new THREE.Mesh(g, [matChao, matAgua]), camera, cena)
   renderer.compile(bonecos.grupo, camera, cena)
   renderer.compile(poeira.malha, camera, cena)
-  canteiros.preparar(renderer, camera)
+  const sombras = canteiros.preparar(renderer, camera)
   renderer.setRenderTarget(figuras.alvoSol)
+  contato.compilar()
+  sombras.add(new THREE.Mesh(g, [matPredio.pronto.sombra, figuras.sombra, bonecos.grupo.children[0].customDepthMaterial]))
+  renderer.compile(sombras, camera, cena)
   renderer.compile(refletidos, camera, cena)
   renderer.setRenderTarget(null)
 }
