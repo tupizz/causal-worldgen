@@ -15,13 +15,13 @@ export function tronco(r, m) {
   return (y) => { let i = 0; while (i < l.length - 2 && y > l[i + 1][0]) i++; const a = l[i], b = l[i + 1], t = (y - a[0]) / (b[0] - a[0]); return [lerp(a[1], b[1], t), lerp(a[2], b[2], t), lerp(a[3], b[3], t)] }
 }
 // Which bones carry the trunk at height y.
-const doTronco = (m) => (y, z = 0) => {
+const doTronco = (m) => (y, z = 0, topo = 'peito') => {
   if (y <= m.H + 0.02) return 'quadril'
-  if (y >= m.peito) return 'peito'
+  if (y >= m.peito) return topo
   // The inside of a bend has less room. Spread it over the belly so the lower rows never roll up through the chest.
   const baixo = m.H + 0.02, meio = m.cintura + 0.02, q = Math.max(0, (meio - y) / (meio - baixo))
   const peito = lerp(Math.max(0, (y - meio) / (m.peito - meio)), (y - baixo) / (m.peito - baixo), suave(0, 0.08 * m.gr, z))
-  return ['quadril', 'cintura', 'peito', q, 1 - q - peito]
+  return ['quadril', 'cintura', topo, q, 1 - q - peito]
 }
 
 // Where the hem of the skirt or tunic falls, how wide it hangs, and whether it is short: cloth that ends by the knee or above it lies on the lap
@@ -34,7 +34,7 @@ export function panoDe(r, m) {
 }
 
 export function corpo(F, r, m, nivel) {
-  const { gr, lo, lq } = m, t = tronco(r, m), P = doTronco(m), S = [18, 11, 7][nivel]
+  const { gr, lo, lq, alcasDeCarga } = m, t = tronco(r, m), P = doTronco(m), S = [18, 11, 7][nivel]
   const saia = r.saia, longa = saia && (r.roupaTopo === 'vestido' || r.comprimento > 0.3)
   const topo = r.roupaTopo === 'blusa' ? (r.colete ? r.tunica2 : misturar(r.tunica2, 0xf2ead8, 0.6)) : r.roupaTopo === 'camisa' ? misturar(r.tunica, LINHO, 0.45) : r.tunica
   const saiaCor = r.tunica, calca = r.calca, pele = r.pele
@@ -138,8 +138,11 @@ export function corpo(F, r, m, nivel) {
     const [a, meio, b] = [-larga, 0, larga].map((d) => F.porCima(sob, x + d, folga, alto, frente, tras, n))
     for (const l of [a, meio, b]) {
       l[0][2] += solta; l[1][2] += solta / 3
-      // Taper the clearance behind the shoulder so the towel curls back onto the shawl.
-      if (solta && r.xale != null) { l[n - 1][2] += folga * 0.65; l[n - 2][2] += folga * 0.3 }
+      // Leave room over the moving front fold and taper the clearance behind the shoulder.
+      if (solta && r.xale != null) {
+        for (const p of l) p[2] += 0.004 * suave(0.03, 0.09, p[2])
+        l[n - 1][2] += folga * 0.65; l[n - 2][2] += folga * 0.3
+      }
     }
     F.parte(nome, () => F.tira(a.map((p, i) => {
       const q = a[Math.max(0, i - 1)], s = a[Math.min(n - 1, i + 1)], dy = s[1] - q[1], dz = s[2] - q[2], l = Math.hypot(dy, dz) || 1, fora = [0, -dz / l, dy / l]
@@ -195,7 +198,7 @@ export function corpo(F, r, m, nivel) {
   } }
   if (r.rede && nivel < 2 && r.xale == null) corda()
   // Straps of a load on the back: over each shoulder and down the chest to under the arm. Under a shawl only a stub shows.
-  if ((r.cesto || r.mochila) && nivel < 2) for (const d of [-1, 1]) {
+  if (alcasDeCarga && nivel < 2) for (const d of [-1, 1]) {
     noOmbro('alcas', CORPO, d * 0.064, 0.015, 0.005, r.xale != null ? m.ombroY : m.peito - 0.045, m.peito + 0.035, [10, 7][nivel], sombrear(r.cesto ? 0xb48a4e : 0x7d6043, 0.85), 0.005, (p) => P(p[1], p[2]))
   }
   if (r.manto != null) {
@@ -205,21 +208,25 @@ export function corpo(F, r, m, nivel) {
   }
   if (r.xale != null) {
     const cor = r.xale
-    // The hem arches over the upper arm. Let the outside move with the sleeve while the middle stays on the chest.
+    // The hem arches over the upper arm. The front can gather at the collar without pulling up the back.
     const lado = (c, s) => suave(0.12, 0.61, Math.abs(c)) * suave(-0.87, -0.55, s)
     const barra = (g, c, s) => -0.05 * Math.pow(Math.max(0, Math.abs(s) - 0.35), 1.2) * 1.6 + 0.02 * Math.abs(c) + 0.046 * suave(0.24, 0.63, Math.abs(c)) * suave(-0.84, -0.54, s)
-    const manga = (peso) => (c, s) => ['peito', c < 0 ? 'xaleE' : 'xaleD', 1 - peso * lado(c, s)]
+    const gola = (c, s) => s > 0 ? ['peito', c < 0 ? 'dobraE' : 'dobraD', 1 - suave(0.02, 0.46, Math.abs(c)) * suave(0.1, 0.52, s)] : ombro(c * lo * 0.82)
+    const manga = (peso) => (c, s) => {
+      const braco = peso * lado(c, s), dobra = Math.min(1, Math.abs(c) * 2.8) * suave(0.1, 0.55, s)
+      return [s > 0.7 ? 'xaleF' : 'peito', c < 0 ? 'xaleE' : 'xaleD', c < 0 ? 'dobraE' : 'dobraD', (1 - braco) * (1 - dobra), braco]
+    }
     // The back flares over the cloak all the way to its hem, even between the widely spaced corners of a distant mesh.
     const costas = (g, c, s) => 1 + (r.manto != null ? 0.31 * Math.max(0, -s) ** 2 : 0)
-    F.vestirSobre('xale', ['tronco', 'gola', 'colete', 'peitilho', 'alcas', 'rede', 'manto'], 0.008, alto, () => F.anel([
+    F.vestirSobre('xale', ['tronco', 'gola', 'colete', 'peitilho', 'alcas', 'rede', 'manto'], alcasDeCarga ? 0.01 : 0.008, alto, () => F.anel([
       { p: [0, m.pescoco + 0.004, -0.004], rx: 0.052, rz: 0.052, cor: sombrear(cor, 0.82), peso: 'peito' },
-      { p: [0, m.ombroY + 0.036, -0.004], rx: lo * 0.82, rz: 0.084 * gr, peso: (c) => ombro(c * lo * 0.82) },
+      { p: [0, m.ombroY + 0.036, -0.004], rx: lo * 0.82, rz: 0.084 * gr, peso: gola },
       { p: [0, m.ombroY - 0.012, 0], rx: lo + 0.037 * gr, rz: 0.1 * gr, peso: manga(0.58), dy: (g, c, s) => barra(g, c, s) * 0.47, r: costas },
       { p: [0, m.peito + 0.055, 0], rx: lo + 0.05 * gr, rz: 0.112 * gr, peso: manga(1), dy: barra, r: costas, cor: (c, s, g) => sombrear(cor, Math.floor(g * 6) & 1 ? 1.1 : 0.9) },
-    ], [48, 18, 12][nivel], { cor: (c, s, g) => sombrear(cor, 1 + 0.08 * Math.cos(g * 9)) }))
+    ], [48, 18, alcasDeCarga ? 14 : 12][nivel], { cor: (c, s, g) => sombrear(cor, 1 + 0.08 * Math.cos(g * 9)) }))
   }
   if (r.rede && nivel < 2 && r.xale != null) corda()
-  if (r.cesto || r.mochila) {
+  if (alcasDeCarga) {
     const costas = F.pano(['tronco', 'colete', 'alcas', 'rede', 'manto', 'xale']), z = Math.min(-t(m.peito)[1] - 0.075, ...[[m.cintura + 0.02, 0.06, 0.045], [(m.cintura + m.peito) / 2 + 0.02, 0.0725, 0.0535], [m.peito + 0.02, 0.085, 0.062], [m.ombroY, 0.095, 0.07]].flatMap(([y, rx, rz]) => [-0.8, -0.4, 0, 0.4, 0.8].map((c) => F.fundo(costas, c * rx, y) - 0.012 - rz * Math.sqrt(1 - c * c)))), vime = r.cesto ? 0xb48a4e : 0x7d6043
     F.parte('cesto', () => F.anel([[m.cintura + 0.02, 0.06, 0.045], [m.peito + 0.02, 0.085, 0.062], [m.ombroY, 0.095, 0.07], [m.ombroY + 0.006, 0.08, 0.056]].map(([y, rx, rz], i) => ({ p: [0, y, z], rx, rz, cor: (c, s, g) => sombrear(vime, (Math.floor(g * 5) + i) & 1 && nivel < 2 ? 0.8 : 1.04) })), [14, 9, 6][nivel], { peso: 'peito', pontaA: true, pontaB: true }))
     if (r.cesto && nivel < 2) for (let i = 0; i < 4; i++) F.bola([(i - 1.5) * 0.038, m.ombroY + 0.012 + (i % 2) * 0.012, z], 0.028, 0.024, 0.028, [0xc75d3f, 0xd9b968, 0x8a9a52, 0xc79a4d][i], 'peito', 6, 3)
@@ -228,12 +235,14 @@ export function corpo(F, r, m, nivel) {
     F.anel([{ p: [0, m.pescoco - 0.026, 0], rx: 0.068, rz: 0.066 }, { p: [0, m.pescoco + 0.009, -0.003], rx: 0.053, rz: 0.052 }], [12, 8, 5][nivel], { cor: r.lencoPescoco, peso: 'peito' })
     F.haste([0, m.pescoco - 0.015, 0.062], [0.012, m.ombroY - 0.055, t(m.ombroY - 0.055)[1] + 0.014], 0.02, 0.003, sombrear(r.lencoPescoco, 0.9), 'peito', 5)
   }
-  // The fold over the shoulder moves a little with the shawl. Both ends can still hang from it.
+  // A raised forearm lifts the front end of the towel with the shawl. Its back still hangs free.
   const daToalha = ([x, y, z]) => {
-    if (r.xale == null || y <= m.peito) return P(y, z)
+    if (r.xale == null) return P(y, z)
+    const topo = z > 0 && y < m.ombroY ? 'xaleF' : 'peito'
+    if (y <= m.peito) return P(y, z, topo)
     const lado = suave(0.25, 0.55, Math.abs(x) / (lo + 0.043 * gr))
     const cai = suave(m.ombroY + 0.075, m.ombroY + 0.015, y) * suave(m.ombroY - 0.07, m.ombroY + 0.03, y) * 0.3
-    return ['peito', x < 0 ? 'xaleE' : 'xaleD', 1 - lado * cai]
+    return [topo, x < 0 ? 'xaleE' : 'xaleD', 1 - lado * cai]
   }
   if (r.toalha) {
     const folga = nivel === 2 ? 0.017 : r.manto != null && r.xale != null ? 0.014 : 0.011
