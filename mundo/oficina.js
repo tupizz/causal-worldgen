@@ -173,15 +173,20 @@ export function criarOficina() {
     for (let raio = 1; raio < 5 && !v; raio++) for (const q of m.povo.vilasPerto(0, 0, raio)) if (!v || q.casas - Math.hypot(q.x, q.z) * 0.006 > v.casas - Math.hypot(v.x, v.z) * 0.006) v = q
     if (!v) return { x: 0, y: m.solo(0, 0), z: 0 }
     // Between the square and the first house to be built, so the work is in sight on arrival.
-    const f = m.povo.planta.em(v.i, v.j).futuros[0]
+    const f = m.planta(v).futuros[0]
     return f ? { x: (v.x + f.x * 2) / 3, y: f.y, z: (v.z + f.z * 2) / 3, nome: v.nome } : { x: v.x, y: v.y, z: v.z, nome: v.nome }
   }
   const FAZER = { solos: ({ lado }) => ({ dados: pintarSolos(lado) }), pele: () => ({ dados: pintarPele() }), terreno, obra, enxugar, tocar, comecar, vida: ({ i, j }) => { const v = m.povo.sitios.em(i, j); return v ? vidaDaVila(m, v) : null }, canteiro, modelo: ({ ficha }) => { const { pos, nor, cor, vento, fol, idx, tronco } = moldar(FICHAS[ficha]); return { pos: pos.slice(), nor: nor.slice(), cor: cor.slice(), vento: vento.slice(), fol: fol.slice(), idx: idx.slice(), tronco, contorno: FICHAS[ficha].lado ? contornoDe(pos) : null } } }
   return {
     fazer(pedido) {
       const k = pedido.mundo && JSON.stringify(pedido.mundo)
-      if (k && k !== receita) { m = criarEngine(pedido.mundo); receita = k; lampadas = new Map() }
-      return FAZER[pedido.faz](pedido)
+      // Share only the work done to choose a fresh starting point, never the history of a visit.
+      // The worker message copies the maps, so every engine can evict cells independently.
+      const partida = k && k !== receita && pedido.repartir ? { locais: new Map(), plantas: new Map(), estradas: new Map() } : null
+      if (k && k !== receita) { m = criarEngine({ ...pedido.mundo, partida: partida ?? pedido.partida }); receita = k; lampadas = new Map() }
+      const r = FAZER[pedido.faz](pedido)
+      if (partida) r.partida = partida
+      return r
     },
     oferecer,
   }

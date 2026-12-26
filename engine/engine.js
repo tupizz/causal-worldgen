@@ -18,8 +18,8 @@ import { criarGente } from './gente.js'
 import { falar } from './lingua.js'
 
 export const AJUSTES = { agua: 0.5, serra: 0.5, mata: 0.5, gente: 0.5 }
-export function criarEngine({ semente = 1, ajustes = {}, regras = REGRAS, lingua = 'pt' } = {}) {
-  const a = { ...AJUSTES, ...ajustes }, diz = falar(lingua), camada = criarCamadas(), terra = criarTerra({ semente, ajustes: a, camada }), povo = criarPovo({ semente, ajustes: a, camada, terra, regras, diz })
+export function criarEngine({ semente = 1, ajustes = {}, regras = REGRAS, lingua = 'pt', partida } = {}) {
+  const a = { ...AJUSTES, ...ajustes }, diz = falar(lingua), camada = criarCamadas(), terra = criarTerra({ semente, ajustes: a, camada }), povo = criarPovo({ semente, ajustes: a, camada, terra, regras, diz, partida })
   const { solo, V, T } = povo, { P } = terra, porque = criarPorque({ terra, povo, diz }), mato = criarMato({ semente, ajustes: a, terra, povo }), neblina = criarNeblina({ terra, povo, diz })
   return {
     semente, ajustes: a, lingua, diz, camada, terra, povo, solo, P, V, T, mato, neblina, gente: criarGente({ semente, terra, povo, mato, diz }),

@@ -37,7 +37,7 @@ const aoLongo = (pts, passo) => {
   return r
 }
 
-export function criarPovo({ semente, ajustes, camada, terra, regras, diz }) {
+export function criarPovo({ semente, ajustes, camada, terra, regras, diz, partida }) {
   const { gente } = ajustes, { solo: solo1, P } = terra
 
   // --- a place to live: water close by, but above the floods; flat; with soil that grows something ---
@@ -58,7 +58,7 @@ export function criarPovo({ semente, ajustes, camada, terra, regras, diz }) {
     if (!m) return null
     const casas = Math.round(limitar(4.2 + (m.nota - corte) * 8.5 + s.mais(1.5), 3, 14) * (0.75 + 0.5 * gente))
     return { ...m, i, j, id: `v${i},${j}`, y: solo1(m.x, m.z), casas, r: casas > 7 ? 3.7 : 2.7, nome: `${s.um(NOMES[0])} ${s.um(NOMES[1])}`, tipo: casas > 9 ? 'Vila' : casas > 5 ? 'Aldeia' : 'Lugarejo' }
-  })
+  }, partida?.locais)
   const vilasPerto = (i, j, n) => { const r = []; for (let a = -n; a <= n; a++) for (let b = -n; b <= n; b++) { const v = sitios.em(i + a, j + b); if (v) r.push(v) } return r }
 
   // --- who needs a road to whom: two villages are joined unless a third one stands between them ---
@@ -163,7 +163,7 @@ export function criarPovo({ semente, ajustes, camada, terra, regras, diz }) {
     return afastar(encurtar(cru, 2.5))
   }
 
-  const feitas = new Map()
+  const feitas = partida?.estradas ?? new Map()
   const estrada = (a, b) => {
     const id = `${a.id}>${b.id}`
     if (feitas.has(id)) return feitas.get(id)
@@ -381,7 +381,7 @@ export function criarPovo({ semente, ajustes, camada, terra, regras, diz }) {
     for (const t of lotes) t.porque = regras.find((r) => r.nome === t.regra).porque(t, contexto)
     const futuros = crescimento(contexto, todas, cabe, medir, acessos)
     return { v, lotes, futuros, acessos, alcance: R.alcance, entradas: R.entradas }
-  })
+  }, partida?.plantas)
 
   // --- the next houses: the rule that made the village goes on looking, a little further along the same streets ---
   // They come from a drawing of their own, so asking for them never moves what already stands.

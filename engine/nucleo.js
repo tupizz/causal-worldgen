@@ -29,8 +29,7 @@ export function criarRuido(semente) {
 const FAZENDO = Symbol('fazendo')
 export function criarCamadas({ guarda = 5000 } = {}) {
   const pilha = []
-  return (nome, tamanho, fazer) => {
-    const feitas = new Map()
+  return (nome, tamanho, fazer, feitas = new Map()) => {
     const em = (i, j) => {
       const k = i * 2097152 + j, v = feitas.get(k)
       if (v !== undefined && v !== FAZENDO) return v

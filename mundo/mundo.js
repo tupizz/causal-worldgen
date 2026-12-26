@@ -53,7 +53,7 @@ const relogio = criarRelogio(mundo, horaFixa)
 let sombraViva = false, semSombraHa = 0
 let versao = 0, bruto = null // `bruto` only knows the big shapes; good enough to guess which squares are in sight
 const vista = { x: 0, z: 0, y: 0, alt: 40, giro: Math.PI / 4 }, alvo = { ...vista }
-const pedacos = new Map(), obras = new Map(), oficiais = criarOficiais({ sozinho: url.has('sozinho') })
+const pedacos = new Map(), obras = new Map(), oficiais = criarOficiais({ sozinho: url.has('sozinho'), maximo: pequeno ? 4 : 6 })
 let nivel = 1, quer = 1, visiveis = [], folhas = [], obrasVistas = [], pinturas = [['uSolos', { faz: 'solos', lado: LADO_DO_SOLO }], ['uPele', { faz: 'pele' }]], pintadas = 0, comeco = null, sombraVelha = true, passo = 5
 const PINTURAS = pinturas.length, chave = (n, i, j) => `${n}/${i}/${j}`
 
@@ -66,6 +66,7 @@ FICHAS.forEach(({ sp, v }, i) => {
 })
 const modelosFaltando = [...porModelo.values()]
 let modelos = 0, comecando = false, pergunta = null
+let pedidos = [], vivos = [], vivendo = 0, enxugando = 0
 // Start the village and textures while the page acquires its WebGL context. Replies arrive after this script.
 oficiais.escolher(proximo)
 abrirMundo(true)
@@ -133,9 +134,6 @@ function emVista(n, sobra = 0) {
 }
 
 // --- what to ask for next ---
-let pedidos = []
-// Village life has a line of its own, one order at a time, so it never holds back the land.
-let vivos = [], vivendo = 0, enxugando = 0
 function planejar() {
   // Textures sometimes arrive before the starting village. The origin is not the camera's destination.
   if (!comeco) return
@@ -200,7 +198,7 @@ const naTela = (o) => { const { dx, dz, fx, fz } = dir(), x = o.x - vista.x, z =
 function proximo() {
   const v = versao, deste = (f) => (r) => { if (v === versao && r) f(r) }
   if (pergunta) { const { pedido, pronto } = pergunta; pergunta = null; return { pedido: { ...pedido, mundo }, pronto: deste(pronto) } }
-  if (!comeco && !comecando) { comecando = true; return { pedido: { faz: 'comecar', mundo }, pronto: (r) => { comecando = false; if (v === versao && r) chegar(r); else planejar() } } }
+  if (!comeco && !comecando) { comecando = true; return { pedido: { faz: 'comecar', mundo, repartir: oficiais.total > 1 }, pronto: (r) => { comecando = false; if (v === versao && r) chegar(r); else planejar() } } }
   // The land waits for what it is made of, and all of it is painted at once by whoever is free.
   if (pinturas.length) { const q = pinturas.shift(); return { pedido: q[1], pronto: (r) => { if (!r) { pinturas.push(q); return } chegou(uni[q[0]].value, r.dados); if (++pintadas === PINTURAS) planejar() } } }
   // The worker that found the village already knows its roads and lots. Give it the central square straight away.
@@ -213,23 +211,24 @@ function proximo() {
       if (modelos === FICHAS.length) { figuras.prontas(); sombraVelha = true }
     } }
   }
-  while (pedidos.length) {
-    const p = pedidos.shift()
-    if (p.k) {
-      if (pedacos.has(p.k)) continue
-      pedacos.set(p.k, { ...p })
-      return { pedido: { faz: 'terreno', mundo, nivel: p.n, i: p.i, j: p.j }, pronto: (r) => { if (v !== versao) return; if (!r) { pedacos.delete(p.k); return } receberPedaco(p, r) } }
-    }
-    if (obras.has(p.id)) continue
-    obras.set(p.id, { ...p })
-    return { pedido: { faz: 'obra', mundo, id: p.id, x: p.x, z: p.z }, pronto: (r) => { if (v !== versao) return; if (!r) { obras.delete(p.id); return } receberObra(p, r) } }
-  }
-  if (vivos.length && !vivendo) {
+  // A large desktop pool can run the village alongside the land. Keep smaller pools on the view first.
+  if (vivos.length && !vivendo && (oficiais.total > 4 || !pedidos.length)) {
     const p = vivos.shift(), pronto = (f) => (r) => { vivendo--; if (v === versao && r) f(r) }
     vivendo++
     if (p.vida) return { pedido: { faz: 'vida', mundo, i: p.vida.i, j: p.vida.j }, pronto: pronto((r) => { moradores.receber(p.vida.id, r); mudou = true }) }
     const q = p.canteiro
     return { pedido: { faz: 'canteiro', mundo, i: q.i, j: q.j, k: q.k }, pronto: pronto((r) => { canteiros.receber(q.chave, q.obra, r); canteiros.sitios.get(q.chave).rente = contato.guardar(r.rente); sombraVelha = true }) }
+  }
+  while (pedidos.length) {
+    const p = pedidos.shift()
+    if (p.k) {
+      if (pedacos.has(p.k)) continue
+      pedacos.set(p.k, { ...p })
+      return { partida: comeco.partida, pedido: { faz: 'terreno', mundo, nivel: p.n, i: p.i, j: p.j }, pronto: (r) => { if (v !== versao) return; if (!r) { pedacos.delete(p.k); return } receberPedaco(p, r) } }
+    }
+    if (obras.has(p.id)) continue
+    obras.set(p.id, { ...p })
+    return { pedido: { faz: 'obra', mundo, id: p.id, x: p.x, z: p.z }, pronto: (r) => { if (v !== versao) return; if (!r) { obras.delete(p.id); return } receberObra(p, r) } }
   }
   // Nothing left to ask: the buildings in sight are gone over again, one at a time, to leave out the faces nobody can see.
   const o = !enxugando && oficiais.total > 1 && nivel < 2 && quer < 2 && obrasVistas.map((q) => obras.get(q.id)).find((q) => q?.malha && !q.enxuta)
