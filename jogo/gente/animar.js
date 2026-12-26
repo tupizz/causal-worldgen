@@ -316,6 +316,19 @@ function solver(e, ctx, g, obj, dt, anda, k, chao, tempo) {
     // Folded into a lap the cloth bunches, so the front shortens as it moves forward and the hem still ends at the knee.
     encurtar(W, O.saiaF, 1 - 0.5 * senta)
   }
+  // The elbows lift the shawl without twisting it about the arm. Measure their direction in the chest's frame:
+  // leaning over a bench should leave the cloth alone unless an arm actually rises against it.
+  if (r.xale != null) for (const br of [O.bracoE, O.bracoD]) {
+    const i = br * 12, cotovelo = (br + 1) * 12, p = O.peito * 12
+    const x = W[cotovelo + 3] - W[i + 3], y = W[cotovelo + 7] - W[i + 7], z = W[cotovelo + 11] - W[i + 11]
+    const direcao = (c) => (W[p + c] * x + W[p + c + 4] * y + W[p + c + 8] * z) / m.braco
+    const sobe = suave((1 + direcao(1)) * 1.25), abre = suave((Math.abs(direcao(0)) - 0.68) * 4), frente = direcao(2)
+    const dobra = Math.max(0, frente) * sobe, ombro = br === O.bracoE ? O.xaleE : O.xaleD
+    // The hem gathers over the shoulder and folds back as the elbow comes forward.
+    filho(W, P, ombro, O.peito, -0.36 * frente * sobe, 0, 0, 0, 0.044 * sobe + 0.012 + 0.02 * abre, -0.024 * dobra)
+    encurtar(W, ombro, 1 - 0.7 * sobe)
+    achatar(W, ombro, 1 - 0.34 * dobra)
+  }
   // Hair falls straight down as the head moves, but no further than what it lies on: the back, or the chest for a plait at each side.
   const frente = b.roupa.penteado === 'duasTrancas', queda = Math.max(0, h[1] + C[CIN] + C[PEI]) * 0.5
   filho(W, P, O.cabelo, O.cabeca, solto * 0.9 - Math.min(0, h[1]) * (frente ? 1 : 1.6) - Math.min(queda, Math.max(0, h[1]) * (frente ? 0.8 : 0.2)), 0, e.solto[2] - C[CAB + 2])

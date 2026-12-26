@@ -117,7 +117,7 @@ export function corpo(F, r, m, nivel) {
   // --- apron ---
   // Bands lie on whatever is already worn there: each edge finds its own way out, so none sinks into a vest or an apron.
   const alto = m.ombroY - 0.07, CORPO = ['tronco', 'braco', 'gola', 'colete', 'peitilho', 'avental']
-  // All layers share the same shoulder weights. Only their sides follow a swinging arm.
+  // Near the neck the layers follow the chest. Only the outer shoulder follows the arm.
   const ombro = (x) => ['peito', x < 0 ? 'bracoE' : 'bracoD', 1 - 0.3 * suave(0.55, 1, Math.abs(x) / (lo + 0.034 * gr))]
   // A bag strap runs across the waist fold. The distant mesh bridges that fold in a single span.
   const faixa = (nome, sob, via, larga, grossa, cor, some = false) => {
@@ -136,7 +136,11 @@ export function corpo(F, r, m, nivel) {
   // A band thrown over a shoulder at side `x`, front end and back end at those heights.
   const noOmbro = (nome, sob, x, larga, grossa, frente, tras, n, cor, folga, peso, solta = 0) => {
     const [a, meio, b] = [-larga, 0, larga].map((d) => F.porCima(sob, x + d, folga, alto, frente, tras, n))
-    for (const l of [a, meio, b]) { l[0][2] += solta; l[1][2] += solta / 3 }
+    for (const l of [a, meio, b]) {
+      l[0][2] += solta; l[1][2] += solta / 3
+      // Taper the clearance behind the shoulder so the towel curls back onto the shawl.
+      if (solta && r.xale != null) { l[n - 1][2] += folga * 0.65; l[n - 2][2] += folga * 0.3 }
+    }
     F.parte(nome, () => F.tira(a.map((p, i) => {
       const q = a[Math.max(0, i - 1)], s = a[Math.min(n - 1, i + 1)], dy = s[1] - q[1], dz = s[2] - q[2], l = Math.hypot(dy, dz) || 1, fora = [0, -dz / l, dy / l]
       const sobe = Math.max(0, (meio[i][1] - (p[1] + b[i][1]) / 2) * fora[1] + (meio[i][2] - (p[2] + b[i][2]) / 2) * fora[2]), em = (v) => v.map((w, k) => w + fora[k] * sobe)
@@ -200,10 +204,19 @@ export function corpo(F, r, m, nivel) {
     if (nivel < 2) F.bola([0, m.pescoco - 0.012, 0.062], 0.014, 0.014, 0.008, 0xc7a75a, 'peito', 6, 3)
   }
   if (r.xale != null) {
-    const cor = r.xale, barra = (g, c, s) => -0.05 * Math.pow(Math.max(0, Math.abs(s) - 0.35), 1.2) * 1.6 + 0.02 * Math.abs(c)
-    // It lies over everything worn on the chest and back, so it is let out wherever something under it stands proud.
-    const pende = (c) => ombro(c * (lo + 0.034 * gr))
-    F.vestirSobre('xale', ['tronco', 'gola', 'colete', 'peitilho', 'alcas', 'rede', 'manto'], 0.008, alto, () => F.anel([{ p: [0, m.pescoco + 0.004, -0.004], rx: 0.052, rz: 0.052, cor: sombrear(cor, 0.82), peso: 'peito' }, { p: [0, m.ombroY + 0.036, -0.004], rx: lo * 0.82, rz: 0.084 * gr, peso: (c) => ombro(c * lo * 0.82) }, { p: [0, m.ombroY - 0.012, 0], rx: lo + 0.036 * gr, rz: 0.1 * gr, peso: pende, dy: (g, c, s) => barra(g, c, s) * 0.45 }, { p: [0, m.peito + 0.055, 0], rx: lo + 0.034 * gr, rz: 0.112 * gr, peso: pende, dy: barra, cor: (c, s, g) => sombrear(cor, Math.floor(g * 6) & 1 ? 1.1 : 0.9) }], [22, 13, 8][nivel], { cor: (c, s, g) => sombrear(cor, 1 + 0.08 * Math.cos(g * 9)) }))
+    const cor = r.xale
+    // The hem arches over the upper arm. Let the outside move with the sleeve while the middle stays on the chest.
+    const lado = (c, s) => suave(0.12, 0.61, Math.abs(c)) * suave(-0.87, -0.55, s)
+    const barra = (g, c, s) => -0.05 * Math.pow(Math.max(0, Math.abs(s) - 0.35), 1.2) * 1.6 + 0.02 * Math.abs(c) + 0.046 * suave(0.24, 0.63, Math.abs(c)) * suave(-0.84, -0.54, s)
+    const manga = (peso) => (c, s) => ['peito', c < 0 ? 'xaleE' : 'xaleD', 1 - peso * lado(c, s)]
+    // The back flares over the cloak all the way to its hem, even between the widely spaced corners of a distant mesh.
+    const costas = (g, c, s) => 1 + (r.manto != null ? 0.31 * Math.max(0, -s) ** 2 : 0)
+    F.vestirSobre('xale', ['tronco', 'gola', 'colete', 'peitilho', 'alcas', 'rede', 'manto'], 0.008, alto, () => F.anel([
+      { p: [0, m.pescoco + 0.004, -0.004], rx: 0.052, rz: 0.052, cor: sombrear(cor, 0.82), peso: 'peito' },
+      { p: [0, m.ombroY + 0.036, -0.004], rx: lo * 0.82, rz: 0.084 * gr, peso: (c) => ombro(c * lo * 0.82) },
+      { p: [0, m.ombroY - 0.012, 0], rx: lo + 0.037 * gr, rz: 0.1 * gr, peso: manga(0.58), dy: (g, c, s) => barra(g, c, s) * 0.47, r: costas },
+      { p: [0, m.peito + 0.055, 0], rx: lo + 0.05 * gr, rz: 0.112 * gr, peso: manga(1), dy: barra, r: costas, cor: (c, s, g) => sombrear(cor, Math.floor(g * 6) & 1 ? 1.1 : 0.9) },
+    ], [48, 18, 12][nivel], { cor: (c, s, g) => sombrear(cor, 1 + 0.08 * Math.cos(g * 9)) }))
   }
   if (r.rede && nivel < 2 && r.xale != null) corda()
   if (r.cesto || r.mochila) {
@@ -215,7 +228,15 @@ export function corpo(F, r, m, nivel) {
     F.anel([{ p: [0, m.pescoco - 0.026, 0], rx: 0.068, rz: 0.066 }, { p: [0, m.pescoco + 0.009, -0.003], rx: 0.053, rz: 0.052 }], [12, 8, 5][nivel], { cor: r.lencoPescoco, peso: 'peito' })
     F.haste([0, m.pescoco - 0.015, 0.062], [0.012, m.ombroY - 0.055, t(m.ombroY - 0.055)[1] + 0.014], 0.02, 0.003, sombrear(r.lencoPescoco, 0.9), 'peito', 5)
   }
-  // The towel goes over all of it, tight on the shoulder and falling straight in front and behind, with the shawl or the shoulder it lies on.
-  // Its front end hangs a little free, for when its owner bends.
-  if (r.toalha) noOmbro('toalha', [...CORPO, 'alcas', 'manto', 'xale'], -lo * 0.55, 0.028, 0.008, m.peito - 0.035, m.peito + 0.02, [13, 8, 5][nivel], LINHO, nivel === 2 ? 0.017 : 0.011, (p) => (r.xale != null && p[1] > m.peito ? ombro(p[0]) : P(p[1], p[2])), 0.012)
+  // The fold over the shoulder moves a little with the shawl. Both ends can still hang from it.
+  const daToalha = ([x, y, z]) => {
+    if (r.xale == null || y <= m.peito) return P(y, z)
+    const lado = suave(0.25, 0.55, Math.abs(x) / (lo + 0.043 * gr))
+    const cai = suave(m.ombroY + 0.075, m.ombroY + 0.015, y) * suave(m.ombroY - 0.07, m.ombroY + 0.03, y) * 0.3
+    return ['peito', x < 0 ? 'xaleE' : 'xaleD', 1 - lado * cai]
+  }
+  if (r.toalha) {
+    const folga = nivel === 2 ? 0.017 : r.manto != null && r.xale != null ? 0.014 : 0.011
+    noOmbro('toalha', [...CORPO, 'alcas', 'manto', 'xale'], -lo * 0.55, 0.028, 0.008, m.peito - 0.035, m.peito + 0.02, [13, r.xale == null ? 8 : 9, 5][nivel], LINHO, folga, daToalha, 0.012)
+  }
 }
