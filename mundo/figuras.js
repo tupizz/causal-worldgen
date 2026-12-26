@@ -140,7 +140,7 @@ export function criarFiguras(renderer, uni, elevacao, { reduz = 1 } = {}) {
   }
   const virarSombra = (s) => { const r = Math.hypot(s.x, s.z); daSombra.rumo.copy(s); proprios.uLadoSol.value.set(s.z / r, 0, -s.x / r); proprios.uCimaSol.value = 1 / r }
   return {
-    alvo, alvoSol, vivos, malhas, receber,
+    alvo, alvoSol, vivos, malhas, receber, material: mat,
     // Every outline of the crowns as the sun sees them, at once.
     prontas() { daSombra.fila = []; contornar(SOL, todas()); virarSombra(SOL); girado = null },
     // Keeps up with the light, a few pictures a frame. True when the shadows of the plants have moved.

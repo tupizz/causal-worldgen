@@ -95,6 +95,21 @@ const lumes = criarLumes(uni); cena.add(lumes.malha)
 const moradores = criarMoradores(), canteiros = criarCanteiros({ cena, matPredio, uni })
 for (const m of new Set(bonecos.grupo.children.map((o) => o.material))) comNevoa(m, uni)
 
+// Link the programs while the workers build the village. Reading program parameters on the first draw
+// can otherwise stop a whole frame for each new material. Reflections use the linear offscreen variants.
+if (!pequeno && renderer.extensions.has('KHR_parallel_shader_compile')) {
+  const g = new THREE.BufferGeometry(), refletidos = new THREE.Mesh(g, [figuras.material, matPredio.pronto.solido])
+  refletidos.add(new THREE.InstancedMesh(g, figuras.vivos.folha, 1))
+  renderer.compile(refletidos, camera, cena)
+  renderer.compile(new THREE.Mesh(g, [matChao, matAgua]), camera, cena)
+  renderer.compile(bonecos.grupo, camera, cena)
+  renderer.compile(poeira.malha, camera, cena)
+  canteiros.preparar(renderer, camera)
+  renderer.setRenderTarget(figuras.alvoSol)
+  renderer.compile(refletidos, camera, cena)
+  renderer.setRenderTarget(null)
+}
+
 // --- what the camera sees ---
 const dir = () => ({ dx: Math.cos(vista.giro), dz: -Math.sin(vista.giro), fx: Math.sin(vista.giro), fz: Math.cos(vista.giro) })
 const faixas = new Map() // lowest and highest ground of a square, guessed
@@ -189,7 +204,7 @@ function proximo() {
   // The land waits for what it is made of, and all of it is painted at once by whoever is free.
   if (pinturas.length) { const q = pinturas.shift(); return { pedido: q[1], pronto: (r) => { if (!r) { pinturas.push(q); return } chegou(uni[q[0]].value, r.dados); if (++pintadas === PINTURAS) planejar() } } }
   // The worker that found the village already knows its roads and lots. Give it the central square straight away.
-  if (modelosFaltando.length && !(comeco && !pedacos.size && pedidos.length)) {
+  if (modelosFaltando.length && !(oficiais.total >= 4 && comeco && !pedacos.size && pedidos.length)) {
     const giros = modelosFaltando.shift()
     return { pedido: { faz: 'modelo', ficha: giros[0] }, pronto: (r) => {
       if (!r) { modelosFaltando.push(giros); return }
