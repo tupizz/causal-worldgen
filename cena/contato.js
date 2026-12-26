@@ -59,6 +59,10 @@ export function criarContato(renderer, uni, { pequeno, camadas = 0, celas = 96, 
     renderer.setRenderTarget(antes); renderer.setClearColor(limpa, alfa); renderer.autoClear = auto; renderer.shadowMap.needsUpdate = sombra
   }
   return {
+    compilar() {
+      renderer.compile(moveis, olho)
+      renderer.compile(new THREE.Mesh(new THREE.BufferGeometry(), matMarca), olho)
+    },
     LADO, alvo: parado, sujar() { sujo = true },
     // The room of a building in the stack, or -1 when there is none left: it then keeps the plain shade of its plot.
     guardar({ luz, mx, mz }) { const c = vagas.pop() ?? -1; if (c < 0) return null; atlas.image.data.set(luz, c * celas * celas); atlas.addLayerUpdate(c); atlas.needsUpdate = true; return { c, mx, mz } },

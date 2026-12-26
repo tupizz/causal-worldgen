@@ -51,11 +51,27 @@ export function criarCanteiros({ cena, matPredio, uni }) {
     return { ...k, uDe, uAte }
   }
 
+  // Use the first layer's material for the warm-up so its program lives until the site arrives.
+  let primeira = null, sombraDoMonte
+  function preparar(renderer, camera) {
+    primeira = roupa()
+    const monte = new THREE.InstancedMesh(geos.madeira, matMonte, 1)
+    monte.setColorAt(0, cor)
+    monte.add(new THREE.Mesh(new THREE.BufferGeometry(), primeira.solido))
+    renderer.compile(monte, camera, cena)
+    // The same instancing and back faces the shadow pass uses for heaps.
+    sombraDoMonte = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.BackSide })
+    monte.material = sombraDoMonte
+    monte.children[0].material = primeira.sombra
+    return monte
+  }
+
   function receber(chave, obra, r) {
     const lote = obra.lote, camadas = []
     for (const [nome, c] of Object.entries(r.camadas)) {
       if (!c.n) continue
-      const malha = malhaDePredio(c.partes, matPredio, lote), k = roupa(), tempos = obra.camadas[nome]
+      const malha = malhaDePredio(c.partes, matPredio, lote), k = primeira ?? roupa(), tempos = obra.camadas[nome]
+      primeira = null
       malha.vestir(k); malha.grupo.visible = false; cena.add(malha.grupo)
       // Times in each list only grow, so how many pieces are in or out is a search away.
       camadas.push({ nome, n: c.n, malha, k, poe: nome === 'mato' ? null : Array.from(tempos.poe).sort((a, b) => a - b), tira: Array.from(tempos.tira).sort((a, b) => a - b), janela: '' })
@@ -69,6 +85,7 @@ export function criarCanteiros({ cena, matPredio, uni }) {
         e.setMatrixAt(i, M.compose(v.add({ x: m.x, y: m.y, z: m.z }), Q, um))
         e.setColorAt(i, cor.setHex(q.cor).multiplyScalar(0.86 + ((i * 0.382) % 1) * 0.28))
       }
+      e.customDepthMaterial = sombraDoMonte
       e.castShadow = e.receiveShadow = true; e.count = 0; e.computeBoundingSphere?.()
       e.frustumCulled = false; e.visible = false; cena.add(e)
       return { ...m, malha: e, cada: q.cada }
@@ -119,7 +136,7 @@ export function criarCanteiros({ cena, matPredio, uni }) {
     for (const m of s.montes) { cena.remove(m.malha); m.malha.dispose() }
   }
   return {
-    sitios, receber, atualizar, tocar, etapaEm,
+    sitios, preparar, receber, atualizar, tocar, etapaEm,
     limpar() { for (const s of sitios.values()) liberar(s); sitios.clear() },
   }
 }

@@ -124,7 +124,7 @@ export function criarBonecos(uni) {
       if (l.chave !== quer.chave || l.r !== r) {
         // Building a body takes a moment: a few per frame, so nobody makes the picture stutter.
         if (novos > 1 && performance.now() - inicio > 5) { l.visto = quadro; continue }
-        const malha = malhaDe(r, n.nivel, quer)
+        const malha = malhaDe(r, n.nivel, quer, b.malhas?.[n.nivel])
         n.gravar(i, malha); l.partes = malha.partes; l.chave = quer.chave; l.r = r; novos++
       }
       l.visto = quadro; algum = true

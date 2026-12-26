@@ -41,18 +41,22 @@ export function criarFiguras(renderer, uni, elevacao, { reduz = 1 } = {}) {
   }
   // Room each model takes on the picture, the same from every side.
   const medidas = (contorno, elev) => { let R = 0, a = Infinity, b = -Infinity; const c = Math.cos(elev), s = Math.sin(elev); for (let i = 0; i < contorno.length; i += 2) { const r = contorno[i], h = contorno[i + 1] * c; if (r > R) R = r; if (h - r * s < a) a = h - r * s; if (h + r * s > b) b = h + r * s } const f = 0.03 * (b - a); return [R * 1.05, a - f, b + f] }
-  const porModelo = new Map(), contornos = []
-  function receber(i, m) {
-    const f = FICHAS[i], k = `${f.sp}/${f.v}`, q = porModelo.get(k) ?? porModelo.set(k, geometriaDe(m)).get(k), malha = new THREE.InstancedMesh(q, mats.folha, 1)
+  const contornos = []
+  function receber(giros, m) {
+    const g = geometriaDe(m)
+    for (const i of giros) orientar(i, g, m.contorno)
+  }
+  function orientar(i, g, contorno) {
+    const f = FICHAS[i], malha = new THREE.InstancedMesh(g, mats.folha, 1)
     malha.setMatrixAt(0, new THREE.Matrix4().makeRotationAxis(eixoY, f.giro))
     malha.frustumCulled = false
     malhas[i] = malha
     if (!lugar[i]) return
     // Three.js asks for this to put things in order; a model is alone in its picture, so there is no need to go over its corners.
     malha.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1)
-    const [u, v, l] = lugar[i], [R, a, b] = medidas(m.contorno, elevacao), pad = 1
+    const [u, v, l] = lugar[i], [R, a, b] = medidas(contorno, elevacao), pad = 1
     dados.set([(u + pad) / LARG, (v + pad) / ALT, (l - pad * 2) / LARG, (l - pad * 2) / ALT, R, a, b, 0, 0, 0, 0, 0], i * 12)
-    contornos[i] = m.contorno
+    contornos[i] = contorno
   }
   const todas = () => [...lugar.keys()].filter((i) => lugar[i] && malhas[i]), doOlho = (i) => [dados[i * 12 + 4], dados[i * 12 + 5], dados[i * 12 + 6]], doSol = (i) => [dados[i * 12 + 4], dados[i * 12 + 8], dados[i * 12 + 9]]
   // Takes the pictures of `lista` again, each in its own place. `ultima`: the smaller copies of the whole sheet are made after these.
@@ -112,7 +116,8 @@ export function criarFiguras(renderer, uni, elevacao, { reduz = 1 } = {}) {
       vec3 c = t.rgb / t.a; c = c * c * vTom;
       gl_FragColor = vec4(comAr(c * mix(uNaSombra, vec3(1.0), getShadowMask() * vNuvem), vPe), a);`)
   }
-  const sombra = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide })
+  // Match the depth pass for alpha-to-coverage leaves when compiling ahead of the first shadow.
+  const sombra = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide, alphaTest: 0.5 })
   sombra.customProgramCacheKey = () => 'mundo-figuras-sombra'
   sombra.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uni, proprios)
@@ -136,7 +141,7 @@ export function criarFiguras(renderer, uni, elevacao, { reduz = 1 } = {}) {
   }
   const virarSombra = (s) => { const r = Math.hypot(s.x, s.z); daSombra.rumo.copy(s); proprios.uLadoSol.value.set(s.z / r, 0, -s.x / r); proprios.uCimaSol.value = 1 / r }
   return {
-    alvo, alvoSol, vivos, malhas, receber,
+    alvo, alvoSol, vivos, malhas, receber, material: mat, sombra,
     // Every outline of the crowns as the sun sees them, at once.
     prontas() { daSombra.fila = []; contornar(SOL, todas()); virarSombra(SOL); girado = null },
     // Keeps up with the light, a few pictures a frame. True when the shadows of the plants have moved.
