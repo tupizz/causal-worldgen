@@ -121,6 +121,8 @@ if (cabelo.medidos) conferir('pony tail: sharpest corner between two faces', 'up
 // Keep the same body through standing, working, sitting down, resuming work and standing still again.
 const CASOS = [
   [77, 'abaixar', [['toalha', 'colete'], ['toalha', 'xale'], ['xale', 'colete']]],
+  [317, 'olhar', [['toalha', 'xale']]],
+  [797, 'conversar', [['toalha', 'xale']]],
   [437, 'abaixar', [['toalha', 'colete'], ['toalha', 'xale']]],
   [773, 'abaixar', [['toalha', 'colete'], ['alcas', 'colete'], ['alcas', 'tronco']]],
   [459, 'serrar', [['tranca', 'xale']]],
