@@ -24,7 +24,11 @@ function corta(A, B) {
   const a = trecho(A, da), b = trecho(B, db)
   return a && b ? Math.max(0, Math.min(a[1], b[1]) - Math.max(a[0], b[0])) : 0
 }
-const caixa = (P) => [0, 1, 2].flatMap((k) => [Math.min(P[0][k], P[1][k], P[2][k]), Math.max(P[0][k], P[1][k], P[2][k])])
+function caixa(P) {
+  const a = []
+  for (let k = 0; k < 3; k++) a.push(Math.min(P[0][k], P[1][k], P[2][k]), Math.max(P[0][k], P[1][k], P[2][k]))
+  return a
+}
 const longe = (a, b) => a[0] >= b[1] || b[0] >= a[1] || a[2] >= b[3] || b[2] >= a[3] || a[4] >= b[5] || b[4] >= a[5]
 
 function pessoa(id) {
@@ -64,7 +68,7 @@ function naPose(M, e, b) {
 
 function cruzamento(A, B) {
   let cm = 0
-  for (const [Q, cq] of B) for (const [P, cp] of A) if (!longe(cp, cq)) cm += corta(P, Q) * 100
+  for (const [Q, cq] of B) for (const a of A) if (!longe(a[1], cq)) cm += corta(a[0], Q) * 100
   return cm
 }
 
@@ -121,11 +125,13 @@ const CASOS = [
   [773, 'abaixar', [['toalha', 'colete'], ['alcas', 'colete'], ['alcas', 'tronco']]],
   [459, 'serrar', [['tranca', 'xale']]],
   [107, 'conversar', [['xale', 'colete']]],
+  [321, 'colher', [['tranca', 'xale']]],
+  [472, 'abaixar', [['rede', 'colete'], ['rede', 'tronco']]],
   [532, 'abaixar', [['rede', 'colete'], ['rede', 'tronco']]],
 ]
 if (soMovimento || primeira === 1) for (const nivel of [0, 1, 2]) {
   for (const [id, gesto, pares] of CASOS) {
-    if (id === 532 && nivel === 2) continue // The distant mesh has no rope.
+    if (nivel === 2 && pares[0][0] === 'rede') continue // The distant mesh has no rope.
     const quem = pessoa(id), r = vestir(quem), e = novoEstado(r, medidas(r)), malhas = new Map()
     const b = { ...quem, roupa: r, nasceu: -10, andou: 0, ang: 0, x: 0, z: 0, andando: false, carga: null, obra: null }
     const piores = pares.map(() => ({ cm: 0, f: '-' }))
@@ -139,6 +145,7 @@ if (soMovimento || primeira === 1) for (const nivel of [0, 1, 2]) {
         const A = faces(a), B = faces(b)
         if (!A.length || !B.length) throw Error(`${id}: missing ${a} or ${b}`)
         const cm = cruzamento(A, B)
+        if (!Number.isFinite(cm)) throw Error(`${id}: invalid geometry for ${a} / ${b}`)
         if (cm > piores[i].cm) piores[i] = { cm, f }
       })
     }
