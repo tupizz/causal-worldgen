@@ -1,4 +1,4 @@
-// Builds the website into dist/: the home page of site/, the four pages at clean addresses and their pictures.
+// Builds the home page, guide, four interactive pages and their pictures into dist/.
 // The website speaks English and `?lang=pt` gives Portuguese.
 // Run `node ferramentas/site.mjs`. SITE_URL changes the address written into the sharing tags.
 import { execFileSync } from 'node:child_process'
@@ -12,7 +12,9 @@ const paginas = [
   { de: 'vila.html', para: 'village', titulo: 'Village', pt: 'Vila', texto: 'A whole village assembling itself piece by piece.' },
   { de: 'bancada.html', para: 'plants', titulo: 'Plant bench', pt: 'Bancada de plantas', texto: 'Each plant of the world, up close.' },
 ]
-const PICTURES = ['world-village.webp', 'phone-world.webp', 'builder.webp', 'village.webp', 'plants.webp', 'social.jpg']
+const PICTURES = ['world-village.webp', 'phone-world.webp', 'builder.webp', 'village.webp', 'plants.webp', 'social.jpg',
+  'world-hours.webp', ...Array.from({ length: 6 }, (_, i) => `layer-${i}.webp`),
+  'assets/stone-steps.webp', 'assets/tree-steps.webp', 'assets/person-layers.webp']
 
 const ICON = `<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M4 15 16 5l12 10v13H4z' fill='%23f2a81d'/%3E%3C/svg%3E">`
 
@@ -36,13 +38,20 @@ function trocar(arquivo, marca, por) {
 
 execFileSync(process.execPath, [raiz + 'ferramentas/build.mjs', ...paginas.map((p) => p.de)], { stdio: 'inherit' })
 rmSync(dist, { recursive: true, force: true })
-mkdirSync(dist + 'media', { recursive: true })
+mkdirSync(dist + 'media/assets', { recursive: true })
 for (const f of PICTURES) copyFileSync(raiz + 'docs/media/' + f, dist + 'media/' + f)
-writeFileSync(dist + 'index.html', trocar(raiz + 'site/index.html', /<!--meta-->/, etiquetas('causal-worldgen', 'A from-scratch procedural world where every river, road, house and person is there for a reason the engine can state.', '/')))
+const idioma = readFileSync(raiz + 'site/idioma.js', 'utf8')
+function montar(nome, titulo, texto, pt) {
+  const html = trocar(raiz + 'site/' + nome + '.html', /<!--meta-->/, etiquetas(titulo, texto, nome === 'index' ? '/' : '/' + nome))
+  if (!html.includes('<!--idioma-->')) throw new Error(nome + ': missing language switch')
+  writeFileSync(dist + nome + '.html', html.replace('<!--idioma-->', () => `<script>\n${idioma}</script>`).replace('<title>', `<title data-pt="${atributo(pt)}">`))
+}
+montar('index', 'causal-worldgen', 'Explore a procedural world and ask why each river, road, building and person is there.', 'causal-worldgen')
+montar('how-it-works', 'How we built it | causal-worldgen', 'Follow one village from rainfall to a working mill, watch its day unfold and see how we cut pauses at startup.', 'Como fizemos | causal-worldgen')
 // A built page is published in Portuguese; on the website it is published in English, with the Portuguese title beside it.
 for (const p of paginas) {
   const arquivo = `${dist}${p.para}.html`, titulo = `${p.titulo} - causal-worldgen`
   writeFileSync(arquivo, trocar(raiz + p.de, /<title[^>]*>[^<]*<\/title>/, etiquetas(titulo, p.texto, '/' + p.para).replace('<title>', `<title data-pt="${atributo(p.pt)} - causal-worldgen">`)))
   writeFileSync(arquivo, trocar(arquivo, /<html lang="pt-BR">/, '<html lang="en">'))
 }
-console.log('dist/', paginas.map((p) => '/' + p.para).join(' '))
+console.log('dist/ /how-it-works', paginas.map((p) => '/' + p.para).join(' '))

@@ -13,11 +13,16 @@
   a { color: inherit; text-underline-offset: 4px; text-decoration-color: var(--fio) }
   a:hover { text-decoration-color: var(--ambar) }
   :focus-visible { outline: 2px solid var(--ambar); outline-offset: 3px }
-  header { position: relative; padding-block: clamp(32px, 7vw, 72px) clamp(24px, 4vw, 40px) }
-  #lingua { position: absolute; top: 12px; right: clamp(16px, 4vw, 40px); min-width: 40px; min-height: 40px; display: grid; place-items: center; font-size: 13px; color: var(--fraca); text-decoration: none; border-radius: 10px; box-shadow: 0 0 0 1px var(--fio) }
+  header { padding-block: clamp(24px, 5vw, 56px) clamp(20px, 3vw, 32px) }
+  .topo { display: flex; justify-content: space-between; align-items: center }
+  #lingua { min-width: 40px; min-height: 40px; display: grid; place-items: center; font-size: 13px; color: var(--fraca); text-decoration: none; border-radius: 10px; box-shadow: 0 0 0 1px var(--fio) }
   #lingua:hover { color: var(--tinta); background: var(--placa) }
   h1 { font-size: clamp(26px, 5vw, 46px); font-weight: 400; line-height: 1.1; letter-spacing: -.03em }
-  header p { margin-top: 16px; max-width: 58ch; color: var(--fraca); text-wrap: pretty }
+  .intro { display: flex; gap: 12px 36px; justify-content: space-between; align-items: center; margin-top: 16px }
+  header p { max-width: 62ch; color: var(--fraca); text-wrap: pretty }
+  .guia { display: inline-flex; align-items: center; gap: 16px; flex-shrink: 0; text-decoration: none; background: var(--tinta); color: var(--fundo); padding: 11px 18px; font-size: 14px; border-radius: 8px }
+  .guia::after { content: "→"; color: var(--ambar) }
+  .guia:hover { box-shadow: 0 0 0 2px var(--ambar) }
   figure a, .outras a { display: block; text-decoration: none }
   .quadro { display: block; overflow: hidden; border-radius: 12px; box-shadow: 0 0 0 1px var(--fio), 0 24px 48px -32px rgb(0 0 0 / .45); background: var(--placa) }
   .quadro img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .4s cubic-bezier(.2, 0, 0, 1) }
@@ -32,15 +37,21 @@
   footer { display: flex; flex-wrap: wrap; gap: 8px 28px; padding-block: 56px 40px; color: var(--fraca); font-size: 13px }
   footer a { padding-block: 8px }
   @media (max-width: 760px) {
+    .intro { align-items: flex-start; flex-direction: column }
     .mundo .quadro { aspect-ratio: 4 / 5 }
     .outras { grid-template-columns: 1fr }
   }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important } }
 </style>
 <header>
-  <a id="lingua" href="?lang=pt" hreflang="pt-BR" lang="pt-BR" aria-label="Ler em português">PT</a>
-  <h1>causal-worldgen</h1>
-  <p data-pt="Um mundo procedural feito do zero, onde cada rio, estrada, casa e pessoa está ali por uma razão que o motor sabe dizer.">A from-scratch procedural world where every river, road, house and person is there for a reason the engine can state.</p>
+  <div class="topo">
+    <h1>causal-worldgen</h1>
+    <a id="lingua" href="?lang=pt" hreflang="pt-BR" lang="pt-BR" aria-label="Ler em português">PT</a>
+  </div>
+  <div class="intro">
+    <p data-pt="A chuva traça o rio. A correnteza decide onde fica o moinho. Explore um mundo feito no navegador e toque em qualquer lugar para descobrir por que ele é assim.">Rain traces a river. The current decides where the mill goes. Explore a world built in your browser and tap any spot to find out why it looks the way it does.</p>
+    <a class="guia" href="/how-it-works" data-pt="Como fizemos">How we built it</a>
+  </div>
 </header>
 <main>
   <figure class="mundo">
@@ -62,15 +73,5 @@
   <a href="https://github.com/tupizz/causal-worldgen" data-pt="Código">Source</a>
   <a href="https://github.com/tupizz/causal-worldgen/blob/main/docs/README.md" data-pt="Documentação">Documentation</a>
 </footer>
-<script>
-  // English is what is written above; ?lang=pt swaps in the Portuguese kept beside it and carries the choice to the pages.
-  if (new URLSearchParams(location.search).get('lang')?.toLowerCase().startsWith('pt')) {
-    document.documentElement.lang = 'pt-BR'
-    for (const e of document.querySelectorAll('[data-pt]')) e.textContent = e.dataset.pt
-    for (const e of document.querySelectorAll('[data-pt-alt]')) e.alt = e.dataset.ptAlt
-    for (const a of document.querySelectorAll('a[href^="/"]')) a.href += '?lang=pt'
-    const troca = document.getElementById('lingua')
-    Object.assign(troca, { href: '?lang=en', hreflang: 'en', lang: 'en', textContent: 'EN', ariaLabel: 'Read in English' })
-  }
-</script>
+<!--idioma-->
 </html>
