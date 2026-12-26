@@ -207,10 +207,10 @@ export function cabeca(F, r, m, nivel) {
   if (ch === 'gorro') { const canela = (c, s, g) => sombrear(cc, Math.floor(g * 8) & 1 && nivel < 2 ? 0.86 : 1.02); copa([aro(0.045, 0.133, 0.137, canela), aro(0.092, 0.137, 0.141, canela), aro(0.093, 0.125, 0.129, cc), aro(0.155, 0.105, 0.108, cc, -0.012), aro(0.19, 0.055, 0.057, cc, -0.03), aro(0.2, 0.012, 0.012, cc, -0.045)], undefined, { pontaB: true }); if (nivel < 2) F.bola([0, hc + 0.208 * k, -0.052 * k], 0.028 * k, 0.026 * k, 0.028 * k, sombrear(cc, 1.15), 'cabeca', 7, 4) }
   if (ch === 'touca') copa([aro(0.055, 0.126, 0.13, 0xf1ede2), aro(0.098, 0.12, 0.124, 0xfbf8f0), aro(0.14, 0.158, 0.162, 0xfbf8f0), aro(0.19, 0.15, 0.152, 0xfbf8f0, -0.008), aro(0.215, 0.07, 0.072, 0xfbf8f0, -0.012)], undefined, { pontaB: true, cor: 0xfbf8f0, peso: 'cabeca' })
   if (ch === 'lenco') {
-    casco({ de: (g) => -0.5 + 0.98 * suave(-0.1, 0.98, Math.sin(g)), e: assenta(1.1, 1.045), cor: (g, t) => (t < 0.14 && nivel < 2 ? sombrear(cc, 0.8) : cc), filas: FIL >> 1 })
+    F.parte('lenco', () => casco({ de: (g) => -0.5 + 0.98 * suave(-0.1, 0.98, Math.sin(g)), e: assenta(1.1, 1.045), cor: (g, t) => (t < 0.14 && nivel < 2 ? sombrear(cc, 0.8) : cc), filas: FIL >> 1 }))
     // Where a plait or a tail comes out from under it there is no room for the knot.
     if (!['tranca', 'rabo'].includes(p)) {
-      F.bola([0, hc - 0.05 * k, -RZ * 1.14], 0.028, 0.025, 0.022, sombrear(cc, 0.9), 'cabeca', 7, 4)
+      F.parte('noLenco', () => F.bola([0, hc - 0.05 * k, -RZ * 1.14], 0.028, 0.025, 0.022, sombrear(cc, 0.9), 'cabeca', 7, 4))
       for (const d of [-1, 1]) F.haste([d * 0.01, hc - 0.055 * k, -RZ * 1.15], [d * 0.045, hc - 0.15 * k, -RZ * 1.18], 0.022 * k, 0.003, cc, ['cabeca', 'cabelo', 0.35], nivel ? 4 : 6)
     }
   }
