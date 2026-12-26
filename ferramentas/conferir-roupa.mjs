@@ -135,6 +135,7 @@ const CASOS = [
   ...[77, 437].flatMap((id) => ['abaixar', 'servir'].map((gesto) => [id, gesto, [['toalha', 'colete'], ['toalha', 'xale'], ['xale', 'colete']]])),
   ...[317, 797].flatMap((id) => ['olhar', 'conversar'].map((gesto) => [id, gesto, [['toalha', 'xale'], ['toalha', 'manto'], ['toalha', 'colete'], ['xale', 'manto'], ['xale', 'colete']]])),
   [773, 'abaixar', [['toalha', 'colete'], ['alcas', 'colete'], ['alcas', 'tronco']]],
+  ...['fiar', 'olhar'].map((gesto) => [355, gesto, [['xale', 'colete']]]),
   [459, 'serrar', [['tranca', 'xale']]],
   [107, 'conversar', [['xale', 'colete']]],
   [321, 'colher', [['tranca', 'xale']]],
@@ -150,6 +151,7 @@ if (soMovimento || primeira === 1) for (const nivel of [0, 1, 2]) {
     const pares = [...roupas]
     if (r.xale != null) {
       pares.push(['xale', 'braco'])
+      if ((r.cesto || r.mochila) && nivel < 2) pares.push(['xale', 'alcas'])
       if (r.toalha) pares.push(['toalha', 'braco'])
     }
     const medirPonta = r.toalha && r.xale != null && r.manto == null
