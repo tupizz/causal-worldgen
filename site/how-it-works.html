@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<!--meta-->
+<style>
+  :root { --paper:#f6f5ed; --ink:#1b322b; --soft:#50635b; --line:#cbd2c8; --accent:#f6b942; --panel:#e7ebdd; --mono:Menlo,Consolas,monospace }
+  @media (prefers-color-scheme:dark) { :root { --paper:#151c19; --ink:#eef2e6; --soft:#bbcabf; --line:#42524a; --panel:#212e27 } }
+  * { box-sizing:border-box; margin:0 }
+  body { font:17px/1.56 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; background:var(--paper); color:var(--ink); max-width:1280px; margin:auto; padding:0 max(5vw,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(5vw,env(safe-area-inset-left)) }
+  a { color:inherit; text-decoration-thickness:1px; text-underline-offset:.27em }
+  a:hover { text-decoration-color:var(--accent); text-decoration-thickness:3px }
+  :focus-visible { outline:3px solid var(--soft); outline-offset:3px }
+  header, nav, footer, .links, .titulo, .linha { display:flex; align-items:center; gap:12px 28px; flex-wrap:wrap }
+  header, footer { padding:20px 0; font:14px/1.5 var(--mono) }
+  header { border-bottom:1px solid var(--line); padding-top:max(16px,env(safe-area-inset-top)) }
+  header a { text-decoration:none }
+  header a:hover { text-decoration:underline }
+  header > a:first-child { margin-right:auto; font-size:17px; letter-spacing:-.045em }
+  #lingua { padding:10px; border:1px solid var(--line); border-radius:8px }
+  main > section { padding:clamp(40px,5vw,76px) 0; border-bottom:1px solid var(--line) }
+  .titulo { justify-content:space-between; align-items:end; margin-bottom:30px }
+  h1,h2 { font:normal clamp(36px,4.3vw,60px)/1.04 Georgia,serif; letter-spacing:-.047em; text-wrap:balance }
+  h1 { font-size:clamp(44px,5.6vw,76px); max-width:13ch }
+  p { text-wrap:pretty }
+  p + p { margin-top:14px }
+  .titulo > p { width:43%; max-width:45ch; font-size:clamp(17px,1.5vw,20px); line-height:1.5; color:var(--soft) }
+  .numero { display:block; font:600 12px/1.4 var(--mono); text-transform:uppercase; letter-spacing:.1em; color:var(--soft); margin-bottom:16px }
+  .dupla { display:grid; grid-template-columns:minmax(0,1.72fr) minmax(300px,1fr); align-items:center; gap:clamp(24px,4vw,64px) }
+  .foto { width:100%; aspect-ratio:8/5; border-radius:12px; background:var(--panel); display:block; height:auto; overflow:hidden; position:relative }
+  .foto::after { position:absolute; inset:0; content:""; border-radius:inherit; box-shadow:inset 0 0 0 1px #292b2414; pointer-events:none }
+  #mapa { width:100%; height:auto; display:block }
+  #moinho { position:absolute; left:23.5%; top:44%; transform:translate(-50%,calc(-100% - 14px)); color:#1b322b; background:var(--accent); padding:4px 8px; border-radius:5px; box-shadow:0 2px 6px #17201840; font:600 12px/1.4 var(--mono) }
+  #moinho::after { content:""; position:absolute; top:99%; left:calc(50% - 6px); border:6px solid transparent; border-top:10px solid var(--accent) }
+  #praca { width:201%; height:auto; position:absolute; inset:0 auto auto 0 }
+  .opcoes { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin:14px 0 18px }
+  button { font:500 14px/1.2 var(--mono); cursor:pointer; color:inherit; background:transparent; border:1px solid var(--line); border-radius:6px; padding:0 3px; min-height:44px }
+  button:hover { border-color:var(--soft) }
+  button[aria-pressed=true] { background:var(--accent); color:#202b22; border-color:var(--accent); font-weight:bold }
+  #motivo { min-height:8em }
+  #motivo p, #rotina p { margin:0 }
+  .linha, .links { font:14px/1.5 var(--mono); margin-top:22px }
+  .linha { justify-content:space-between; color:var(--soft); margin-top:0 }
+  .acao { display:inline-block; background:var(--ink); color:var(--paper); padding:13px 19px; text-decoration:none; font:14px/1.5 var(--mono); border-radius:7px }
+  .acao::after { content:" →"; padding-left:8px }
+  .acao:hover { box-shadow:0 0 0 2px var(--accent) }
+  .partes { display:grid; grid-template-columns:repeat(3,1fr); gap:4vw; margin-top:36px }
+  .partes article { border-top:3px solid var(--line); padding-top:18px; display:flex; flex-direction:column; align-items:start }
+  .partes a { margin-top:auto; font:14px/1.5 var(--mono) }
+  /* Frame the illustrations above their printed English captions in both languages. */
+  .desenho { position:relative; width:100%; aspect-ratio:8/3; overflow:hidden; background:#ebe8df; border-radius:8px; margin-bottom:18px }
+  .desenho img { display:block; position:absolute; width:100%; height:auto }
+  .pedra img { top:25%; clip-path:inset(0 0 20%) }
+  .arvore img { bottom:16%; clip-path:inset(50% 0 8%) }
+  .pessoa img { top:-3%; clip-path:inset(0 0 10%) }
+  h3 { font:normal 28px/1.2 Georgia,serif; letter-spacing:-.035em }
+  .partes p { color:var(--soft); margin:12px 0 22px }
+  #dia { display:grid; grid-template-columns:1fr 1.2fr; gap:5vw; align-items:center }
+  #dia h2, #startup h2 { margin-bottom:18px }
+  #horas { grid-template-columns:repeat(4,1fr) }
+  #rotina { min-height:4.7em; color:var(--soft) }
+  #startup { display:grid; grid-template-columns:.95fr 1.05fr; gap:4vw; align-items:start }
+  .medidas { background:var(--panel); padding:clamp(18px,3vw,36px); border-radius:12px }
+  table { border-collapse:collapse; width:100%; text-align:left; font-size:16px; line-height:1.4 }
+  th,td { padding:14px 0; vertical-align:baseline }
+  tbody tr { border-top:1px solid var(--line) }
+  tbody th { font-weight:500; padding-right:8px }
+  thead th,td { text-align:right; white-space:nowrap; font:14px/1.5 var(--mono); padding-left:12px }
+  td:last-child { font-weight:bold }
+  .medidas p { font-size:14px; color:var(--soft); margin-top:12px }
+  footer { padding-block:34px 48px; justify-content:space-between }
+  @media (max-width:950px) {
+    header { gap:12px 18px }
+    .titulo { display:block }
+    .titulo > p { width:auto; max-width:62ch; margin-top:18px }
+    h1 { max-width:none }
+    .dupla,#dia,#startup { grid-template-columns:1fr; gap:22px }
+    #camadas { grid-template-columns:repeat(6,1fr) }
+    #motivo, #rotina { min-height:3.2em }
+    #dia .foto { grid-row:2 }
+    #dia .texto { display:contents }
+    #dia .relogio { grid-row:3 }
+    p { max-width:65ch }
+  }
+  @media (max-width:720px) {
+    nav { order:3; width:100%; font-size:clamp(11px,3.2vw,14px); gap:6px; justify-content:space-between }
+    nav a { padding:6px 0 }
+    header { padding-block:12px; gap:6px }
+    body { font-size:16px }
+    .titulo { margin-bottom:20px }
+    .partes { grid-template-columns:1fr; gap:32px }
+    .partes p { margin-bottom:12px }
+    #camadas { grid-template-columns:repeat(3,1fr) }
+    #motivo { min-height:6.3em }
+    #rotina { min-height:4.7em }
+    #horas { margin-top:0 }
+    .links { gap:16px }
+    .linha { font-size:12px; gap:4px 10px }
+    button,thead th,td { font-size:13px }
+    table { font-size:14px }
+    h1 { font-size:clamp(37px,9vw,50px) }
+    footer { flex-direction:column; align-items:start }
+  }
+</style>
+<header>
+  <a href="/">← causal-worldgen</a>
+  <nav>
+    <a href="#craft" data-pt="Construção">Craft</a>
+    <a href="#dia" data-pt="Dia e noite">Day and night</a>
+    <a href="#startup" data-pt="Desempenho">Performance</a>
+  </nav>
+  <a id="lingua" href="?lang=pt" hreflang="pt-BR" lang="pt-BR" aria-label="Ler em português">PT</a>
+</header>
+<main>
+  <section>
+    <div class="titulo">
+      <div>
+        <span class="numero" data-pt="01 / Como fizemos">01 / How we built it</span>
+        <h1 data-pt="Por que o moinho fica aqui?">Why is the mill here?</h1>
+      </div>
+      <p data-pt="Em Fonte das Hortas, o rio reúne a chuva de 14 hectares. A apenas 14 metros da praça, a correnteza já move uma roda. Foi assim que o mundo escolheu o lugar do moinho.">At Fonte das Hortas, the river collects rain from 14 hectares of land. Just 14 metres from the square, the current can turn a wheel. That’s how the world chose a site for the mill.</p>
+    </div>
+    <div class="dupla">
+      <div class="foto">
+        <img id="mapa" src="/media/layer-5.webp" width="1200" height="750" fetchpriority="high" alt="Trees along the river and crops around the village square" data-pt-alt="Árvores nas margens do rio e lavouras em volta da praça">
+        <span id="moinho" data-pt="Moinho">Water mill</span>
+      </div>
+      <div>
+        <div class="linha"><span data-pt="Mundo 7">World 7</span><span>Fonte das Hortas</span></div>
+        <div class="opcoes" id="camadas" role="group" aria-label="World layers" data-pt-label="Camadas do mundo">
+          <button data-pt="Relevo">Terrain</button>
+          <button data-pt="Água">Water</button>
+          <button data-pt="Clima">Climate</button>
+          <button data-pt="Estradas">Roads</button>
+          <button data-pt="Casas">Houses</button>
+          <button data-pt="Plantas" aria-pressed="true">Plants</button>
+        </div>
+        <div id="motivo" aria-live="polite">
+          <p hidden data-pt="Começamos com um número, a semente. Ele define tanto as encostas largas como as pequenas dobras do chão. Com a mesma semente e os mesmos ajustes, você encontra o mesmo vale.">We start with a number called a seed. It sets the broad slopes and the smaller folds in the ground. Use the same seed and settings and you’ll find this valley again.</p>
+          <p hidden data-pt="Cada ponto da encosta manda a chuva para o vizinho mais baixo. Quanto mais água se junta, mais largo fica o rio. Uma depressão pode virar lago e transbordar pelo ponto mais baixo da borda.">Each point on the slope sends rain to its lowest neighbour. As more water gathers, the river widens. A hollow can fill into a lake and spill over its lowest rim.</p>
+          <p hidden data-pt="O vento traz chuva do oeste. As montanhas deixam a encosta do outro lado mais seca. Perto da água, o solo retém umidade. Essas diferenças ajudam a decidir onde plantar.">Wind brings rain from the west. Mountains leave the land behind them drier. Soil along the banks stays damp. Those differences help decide where to plant.</p>
+          <p hidden data-pt="As vilas procuram água, terra fértil e pouco declive. As estradas ligam esses lugares e evitam subidas íngremes. Repare nos dois pontos onde a estrada cruza o rio. Ali vão as pontes.">Villages need water, fertile soil and fairly level ground. Roads connect those sites and avoid steep climbs. Look for the two crossings on the bend. That’s where the bridges go.</p>
+          <p hidden data-pt="O poço fica no centro da praça. O moinho procura correnteza perto das casas. Cada construção escolhe entre os terrenos livres e guarda o motivo da escolha. Toque numa delas no mundo para ler a resposta.">The well takes the centre of the square. The mill looks for a current close to the houses. Each building picks a free plot and keeps the reason for its choice. Tap one in the live world to read the answer.</p>
+          <p data-pt="Veja os salgueiros na margem. Cada espécie procura o solo e a umidade de que precisa, longe das ruas e dos lotes ocupados. Escolha Relevo e avance pelas camadas para ver a vila nascer.">Notice the willows along the bank. Each species seeks the right soil and moisture, clear of streets and occupied plots. Start at Terrain and step through the layers to see the village take shape.</p>
+        </div>
+        <div class="links"><a class="acao" id="explorar" href="/world?m=7&amp;camada=5" data-pt="Abrir esta camada">Open this layer</a></div>
+      </div>
+    </div>
+  </section>
+  <section id="craft">
+    <span class="numero" data-pt="02 / Construção">02 / Craft</span>
+    <h2 data-pt="Da pedra à praça">From a stone to a square</h2>
+    <div class="partes">
+      <article>
+        <div class="desenho pedra"><img src="/media/assets/stone-steps.webp" loading="lazy" alt="Orange cuts wear away the edges of a block" data-pt-alt="Os cortes em laranja desgastam as quinas de um bloco"></div>
+        <h3 data-pt="Uma parede">A wall</h3>
+        <p data-pt="Para fazer uma pedra, cortamos as quinas de um bloco. Juntamos as pedras em fileiras com espaço para as janelas. Na montagem, cada peça espera pelo apoio debaixo dela.">To make a stone, we shave the corners off a block. Stones go into rows with gaps for windows. During assembly each piece waits for its support underneath.</p>
+        <a href="/village" data-pt="Ver a vila se erguer →">Watch the village rise →</a>
+      </article>
+      <article>
+        <div class="desenho arvore"><img src="/media/assets/tree-steps.webp" loading="lazy" alt="A branching skeleton gains thickness and leaves" data-pt-alt="Os galhos ganham espessura e folhas"></div>
+        <h3 data-pt="Uma árvore">A tree</h3>
+        <p data-pt="Espalhamos pontos no espaço que a copa vai ocupar. As pontas dos galhos crescem na direção dos pontos próximos. O desenho dos galhos muda de árvore para árvore.">We scatter points inside the space the crown will fill. Branch tips grow towards nearby points. A different scatter gives the next tree its own silhouette.</p>
+        <a href="/plants" data-pt="Examinar as plantas →">Inspect the plants →</a>
+      </article>
+      <article>
+        <div class="desenho pessoa"><img src="/media/assets/person-layers.webp" loading="lazy" alt="Joints, body mesh, work clothes and a face" data-pt-alt="Articulações, corpo, roupa de trabalho e rosto"></div>
+        <h3 data-pt="Um pedreiro">A mason</h3>
+        <p data-pt="Montamos o corpo com anéis em volta de um esqueleto e vestimos cada peça por cima da anterior. Para bater o martelo, marcamos onde deve cair a pancada. O braço calcula a posição do cotovelo.">We build a body from rings around a skeleton, then fit the clothes one layer at a time. To swing a hammer, we set the point of impact. The arm works out where the elbow goes.</p>
+        <a href="/builder" data-pt="Construir com os moradores →">Build with the villagers →</a>
+      </article>
+    </div>
+  </section>
+  <section id="dia">
+    <div class="texto">
+      <div>
+        <span class="numero" data-pt="03 / Dia e noite">03 / Day and night</span>
+        <h2 data-pt="Um dia em seis minutos">A day in six minutes</h2>
+        <p data-pt="O relógio que move o sol também leva os moradores ao trabalho e de volta para casa. Compare a mesma praça em quatro horários.">The clock that moves the sun also sends villagers to work and brings them home. Watch the same square at four times of day.</p>
+      </div>
+      <div class="relogio">
+        <div class="opcoes" id="horas" role="group" aria-label="Time of day" data-pt-label="Hora do dia">
+          <button aria-pressed="true">06:30</button><button>11:00</button><button>18:15</button><button>22:00</button>
+        </div>
+        <div id="rotina" aria-live="polite">
+          <p data-pt="Pela manhã, a névoa se acumula nas baixadas úmidas. Ela se dissipa conforme o dia esquenta.">Morning mist pools in damp low ground and thins as the day warms up.</p>
+          <p hidden data-pt="O sol alto encurta as sombras. Em chão seco, passos e pancadas na obra levantam poeira.">The high sun shortens shadows. On dry ground, footsteps and blows at a building site kick up dust.</p>
+          <p hidden data-pt="As sombras se esticam pela praça. Quando a luz cai, as casas começam a acender as janelas.">Shadows stretch across the square. As daylight fades, windows begin to light up.</p>
+          <p hidden data-pt="A maioria dorme. As luzes se apagam de casa em casa. Quem ainda está na rua leva uma lanterna.">Most villagers sleep. The lights go out house by house. Anyone still outside carries a lantern.</p>
+        </div>
+      </div>
+    </div>
+    <div class="foto"><img id="praca" src="/media/world-hours.webp" loading="lazy" alt="Village square at 06:30" data-pt-alt="Praça da vila às 06:30" width="1608" height="1008"></div>
+  </section>
+  <section id="startup">
+    <div>
+      <span class="numero" data-pt="04 / Desempenho">04 / Performance</span>
+      <h2 data-pt="A vila aparece mais cedo">The village appears sooner</h2>
+      <p data-pt="Antes, o navegador parava para montar os moradores quando eles iam aparecer. Agora ele começa pelo chão visível, reaproveita a planta da vila e prepara os moradores em segundo plano enquanto constrói as casas.">The browser used to pause to assemble villagers just as they came into view. Now it starts with visible ground, shares the village plan and prepares the people in the background while it builds the houses.</p>
+      <p data-pt="Os moradores chegaram antes nas 44 comparações. O primeiro giro da câmera ainda tem um custo. Em um teste separado, a espera entre apertar a tecla e ver o giro aumentou cerca de 13 ms.">Villagers arrived sooner in all 44 comparisons. The first camera turn still has a cost. In a separate test, the wait from pressing the key to seeing the turn grew by about 13 ms.</p>
+      <div class="links"><a href="https://github.com/tupizz/causal-worldgen/blob/main/docs/startup.md" data-pt="Ver os dados e o método (em inglês) ↗">Read the data and method ↗</a></div>
+    </div>
+    <div class="medidas">
+      <span class="numero" data-pt="44 pares de visitas no computador">44 paired desktop visits</span>
+      <table>
+        <thead><tr><th></th><th scope="col" data-pt="Antes">Before</th><th scope="col" data-pt="Depois">After</th></tr></thead>
+        <tbody>
+          <tr><th scope="row" data-pt="Primeira vista utilizável">First usable view</th><td data-pt="1,94 s">1.94 s</td><td data-pt="1,78 s">1.78 s</td></tr>
+          <tr><th scope="row" data-pt="Primeiro morador">First villager</th><td data-pt="4,84 s">4.84 s</td><td data-pt="3,53 s">3.53 s</td></tr>
+          <tr><th scope="row" data-pt="Pausas acima de 50 ms">Pauses over 50 ms</th><td>121</td><td>16</td></tr>
+        </tbody>
+      </table>
+      <p data-pt="Os tempos são medianas. Somamos as pausas nos quatro primeiros segundos de cada visita. Usamos o Brave em um Mac M5 Max, com os arquivos locais, sem medir o tempo de internet.">Times are medians. We counted pauses across the first four seconds of every visit. We ran Brave on one Mac M5 Max with local files, excluding internet download time.</p>
+    </div>
+  </section>
+</main>
+<footer>
+  <a class="acao" href="/world?m=7" data-pt="Explorar o mundo 7">Explore world 7</a>
+  <a href="https://github.com/tupizz/causal-worldgen/blob/main/docs/README.md" data-pt="Documentação (em inglês) ↗">Documentation ↗</a>
+  <a href="https://github.com/tupizz/causal-worldgen" data-pt="Código no GitHub ↗">Source on GitHub ↗</a>
+</footer>
+<!--idioma-->
+<script>
+  // Real captures of one seed. Only load the selected layer, without starting a second WebGL scene.
+  function escolhas(grupo, painel, atualizar) {
+    const botoes = document.querySelectorAll('#' + grupo + ' button')
+    const textos = document.querySelectorAll('#' + painel + ' p')
+    botoes.forEach((b, i) => {
+      b.setAttribute('aria-pressed', !textos[i].hidden)
+      b.addEventListener('click', () => {
+        botoes.forEach((outro, j) => {
+          outro.setAttribute('aria-pressed', i === j)
+          textos[j].hidden = i !== j
+        })
+        atualizar(i, b.textContent)
+      })
+    })
+  }
+  escolhas('camadas', 'motivo', (i, nome) => {
+    const img = document.getElementById('mapa')
+    img.src = '/media/layer-' + i + '.webp'
+    img.alt = 'Fonte das Hortas / ' + nome
+    document.getElementById('moinho').hidden = i < 4
+    const link = document.getElementById('explorar')
+    const url = new URL(link.href)
+    url.searchParams.set('camada', i)
+    link.href = url.href
+  })
+  escolhas('horas', 'rotina', (i, hora) => {
+    // The four 800 by 500 frames have an eight-pixel gutter.
+    const img = document.getElementById('praca')
+    img.style.left = i % 2 ? '-101%' : '0'
+    img.style.top = i > 1 ? '-101.6%' : '0'
+    img.alt = (pt ? 'Praça da vila às ' : 'Village square at ') + hora
+  })
+</script>
+</html>

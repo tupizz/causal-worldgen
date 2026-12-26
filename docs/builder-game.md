@@ -28,7 +28,10 @@ stateDiagram-v2
 <img src="media/phone-builder.webp" width="320" alt="The game on a phone: coins and crew at the top, a water mill going up beside a stone bridge, two buttons at the bottom">
 
 On a phone the stick is born where the finger lands, so it serves either hand, upright or sideways.
-An arrow with a site's name shows where the next one is; tap it to go.
+Tap the arrow with a site’s name to walk there.
+On WebKit a quick tap can end on the arrow even after the canvas captured the pointer.
+[`jogo/toque.js`](../jogo/toque.js) listens for release on both surfaces and consumes each pointer once.
+The [WebKit check](../ferramentas/testar-marcador-webkit.mjs) follows that tap until the named site shows progress.
 Grey, sound and new village sit behind the menu button, and dropping a village you have started asks for a second tap.
 
 Cloud shadows pass over the village.

@@ -100,6 +100,16 @@ async function povoado(p) {
 const andar = (p, dt) => p.evaluate((dt) => { mundo.uni.uTempo.value += dt; mundo.relogio.andar(dt) }, dt).then(() => quadros(p, 2))
 
 const CENAS = {
+  // Keep the camera fixed for the interactive sequence on /how-it-works.
+  async guia() {
+    const p = await mundo({ limpo: true })
+    await p.evaluate(() => { mundo.nuvens.desligadas = mundo.nuvens.semSombra = true })
+    for (let camada = 0; camada < 6; camada++) {
+      await olhar(p, { alt: 38, camada })
+      await foto(p, `layer-${camada}.webp`)
+    }
+    await p.context().close()
+  },
   // The six causes, one added to the other, over the same piece of land.
   async camadas() {
     const p = await mundo({ limpo: true })

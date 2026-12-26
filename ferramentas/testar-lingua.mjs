@@ -1,6 +1,6 @@
 // Opens every page of the website in English, uses it, and looks for Portuguese among all the words that ever reach
 // the screen. Then checks that Portuguese is still there where it belongs. Run `npm run build:site` first.
-//   node ferramentas/testar-lingua.mjs [world] [builder] [village] [plants] [towers] [home] [portuguese]
+//   node ferramentas/testar-lingua.mjs [world] [builder] [village] [plants] [towers] [home] [guide] [portuguese]
 // What it saw is written to fotos/lingua.json.
 import { execFileSync, spawn } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -129,6 +129,49 @@ const CENAS = {
     await pagina.p.evaluate(vigiar)
     // The one Portuguese thing on the English home page is the button that offers Portuguese.
     await emIngles('home', pagina, ['Ler em português'])
+  },
+  async guide() {
+    for (const pt of [false, true]) {
+      const nome = pt ? 'guia' : 'guide'
+      const pagina = await abrir(pt ? '/?lang=pt' : '/', { pronto: 'footer', viewport: pt ? { width: 360, height: 740 } : { width: 1280, height: 800 } })
+      const { p, ctx, erros } = pagina
+      await p.click('a[href^="/how-it-works"]')
+      await p.waitForSelector('#camadas')
+      await p.evaluate(vigiar)
+      const titulo = await p.textContent('h1')
+      conferir(nome, 'título no idioma da capa', titulo, titulo.includes(pt ? 'moinho' : 'mill'))
+      const legendas = new Set()
+      for (let k = 0; k < 6; k++) {
+        await p.locator('#camadas button').nth(k).click()
+        const [url, foto, legenda, cabe] = await p.evaluate(async () => {
+          const img = document.querySelector('#mapa')
+          await img.decode()
+          return [document.querySelector('#explorar').href, img.src, document.querySelector('#motivo').innerText, document.documentElement.scrollWidth <= innerWidth]
+        })
+        legendas.add(legenda)
+        const parametros = new URL(url).searchParams
+        conferir(nome, 'foto, mundo e camada de acordo', url, cabe && foto.endsWith('/layer-' + k + '.webp') && new URL(url).pathname === '/world' && parametros.get('m') === '7' && parametros.get('camada') === String(k) && (parametros.get('lang') === 'pt') === pt)
+      }
+      conferir(nome, 'cada camada explica sua causa', legendas.size, legendas.size === 6 && [...legendas].some((l) => l.includes(pt ? 'correnteza' : 'current')))
+      const horarios = new Set()
+      for (const b of await p.$$('#horas button')) {
+        await b.click()
+        horarios.add(await p.evaluate(() => {
+          const img = document.querySelector('#praca')
+          return [img.style.left, img.style.top].join(' ')
+        }))
+      }
+      const noite = await p.innerText('#rotina')
+      conferir(nome, 'quatro vistas da praça, a última de noite', noite, horarios.size === 4 && noite.includes(pt ? 'dorme' : 'sleep'))
+      await p.click('a[href="#startup"]')
+      if (!pt) await emIngles(nome, pagina, ['Ler em português', 'Fonte das Hortas', 'Rio do Cervo'])
+      else {
+        await p.click('#lingua')
+        await p.waitForSelector('html[lang="en"]')
+        conferir(nome, 'troca de idioma mantém a seção', p.url(), p.url().endsWith('?lang=en#startup') && !erros.length)
+        await ctx.close()
+      }
+    }
   },
   async portuguese() {
     const ARQUIVOS = [['mundo.html', 'Outro mundo'], ['construtor.html', 'Outra vila'], ['vila.html', 'Montar de novo'], ['bancada.html', 'Carvalho'], ['torres-em-ruinas.html', 'Nova torre']]
