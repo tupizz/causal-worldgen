@@ -88,7 +88,7 @@ export function corpo(F, r, m, nivel) {
   // Below the knee the cloth also answers to the knee, so it can fall from there.
   const doPano = (k, y) => (c, s) => { const longo = !curto, w = Math.min(1, Math.max(0, (m.cintura + 0.005 - y) / ((m.cintura + 0.005 - joelho) * 0.42))), f = suave(-1, curto ? 0.6 : 1, s)
     // Short cloth folds twice: into the lap, and over the knee if it gets that far.
-    if (curto && y < naDobra + 0.002) { const q = y > naDobra - 0.002 ? 0.5 : 1; return ['joelho', 'saiaF', 'saiaT', q * f, (1 - q) * f] }
+    if (curto && y < naDobra + 0.002) { const q = Math.min(1, 0.5 + (naDobra + 0.002 - y) / 0.14); return ['joelho', 'saiaF', 'saiaT', q * f, (1 - q) * f] }
     // The row on the knee goes half with the thigh, so lap and seat turn a rounded corner.
     if (longo && Math.abs(y - (joelho - 0.012)) < 0.008) { const q = 0.4 * Math.min(1, Math.abs(f - 0.5) * 3); return [f < 0.5 ? 'saiaT' : 'saiaF', 'joelho', 'joelhoT', q, (1 - q) * f] }; return longo && y < joelho ? ['joelho', 'joelhoT', f + ((s + 1) / 2 - f) * 0.3] : ['quadril', 'saiaF', 'saiaT', 1 - w, w * f] }
   // Where the cloth is at share `k` from the waist to the hem, `mais` outside it.
@@ -140,7 +140,7 @@ export function corpo(F, r, m, nivel) {
     const cor = (c, s, g) => (sujo && nivel === 0 && Math.sin(g * 23 + c * 41) * Math.sin(g * 11) > 0.55 ? misturar(am, sujo, 0.55) : sombrear(am, Math.abs(c) > 0.5 ? 0.85 : 1 + 0.06 * Math.cos(g * 14)))
     // Ring for ring with the skirt and outside its fullest fold, so the two bend together and the skirt never comes through.
     // Each row sits level with a row of the skirt, takes its bones and hangs outside its fullest fold; past the hem it keeps the hem's.
-    const folga = curto ? 0.018 : 0.024, fundo = (yc - ate) / (yc - yb), ks = curto ? [0, ...[...(saia ? [] : [yc - 0.022]), ...vincos, naDobra - 0.035, ...(nivel ? [] : [yb])].filter((y) => y > ate + 0.015).map((y) => (yc - y) / (yc - yb)).sort((x, y) => x - y).filter((k, i, l) => !i || k - l[i - 1] > 0.05), fundo] : [...corte.filter((k) => k < fundo - 0.04 || (dobras.includes(k) && k < fundo)), ...(fundo > 1.04 ? [1] : []), fundo].filter((k, i, l) => l.indexOf(k) === i).sort((x, y) => x - y)
+    const folga = curto ? 0.018 : 0.024, fundo = (yc - ate) / (yc - yb), ks = curto ? [0, ...[...vincos, naDobra - 0.035, ...(nivel ? [] : [yb])].filter((y) => y > ate + 0.015).map((y) => (yc - y) / (yc - yb)).sort((x, y) => x - y).filter((k, i, l) => !i || k - l[i - 1] > 0.05), fundo] : [...corte.filter((k) => k < fundo - 0.04 || (dobras.includes(k) && k < fundo)), ...(fundo > 1.04 ? [1] : []), fundo].filter((k, i, l) => l.indexOf(k) === i).sort((x, y) => x - y)
     const av = ks.map((k) => { const q = pano(Math.min(1, k), folga, cor, yb, 0), fora = (saia ? 0.085 : 0.055) * (pregas ? Math.min(1, k) : 0) + (saia ? 0.12 * Math.max(0, 1 - k * 1.6) : 0); q.p[1] = lerp(yc, yb, k); q.peso = doPano(Math.min(1, k) * Math.min(1, (yc - yb) / (yc - m.H + 0.09)), q.p[1]); if (k && q.p[1] > yc - 0.025) { const h = k / corte[1], d = pano(corte[1], 0, cor, yb, 0); q.rx = Math.max(wX + 0.013, lerp(wX + 0.006, d.rx, h) + 0.006); q.rz = Math.max(wZ + 0.013, lerp(wZ + 0.006, d.rz, h) + 0.006); q.p[2] = lerp(wz, d.p[2], h); q.r = null; return q } q.rx *= 1 + fora; q.rz = q.rz * (1 + fora) + (curto ? 0.002 : 0.008); q.r = null; return q })
     av[0].rx = wX + 0.009; av[0].rz = wZ + 0.009 // tied close at the waist, under the belt
     F.parte('avental', () => F.anel(av, [12, 8, 4][nivel], { arco: [PI / 2 - 0.82, PI / 2 + 0.82] }))
