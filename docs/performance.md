@@ -1,5 +1,8 @@
 # Performance
 
+For first visits and returns, see [opening the world](startup.md).
+The budgets here describe the cost of drawing a frame once the scene is running.
+
 ## Budgets
 
 `ferramentas/orcamento.mjs` says what each part of the world may cost, seen at 1440x900 at double density on world 2.
@@ -26,7 +29,7 @@ The builder game has its own budget for a phone-sized screen at three moments of
 
 ## Time is counted against fixed work
 
-Milliseconds move with whatever else the machine is doing, so they are never compared directly.
+The cost of a frame in milliseconds changes with other activity on the machine.
 Each frame is counted in units of a fixed piece of work measured in the same page, over several short rounds.
 
 ```mermaid
