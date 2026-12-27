@@ -18,8 +18,8 @@ Explore a world generated in your browser and tap any spot to ask why it looks t
 | [How we built it][guide] | Step through six layers of a real seed, compare the same square at four hours and see how startup changed. |
 
 The pages and the engine's explanations speak English and Portuguese.
-The website opens in English. Add `?lang=pt` for [Portuguese](https://causal-worldgen.vercel.app/?lang=pt).
-The standalone files open in Portuguese and accept `?lang=en`.
+The website and the files you build open in English.
+Add `?lang=pt` for [Portuguese](https://causal-worldgen.vercel.app/?lang=pt).
 
 ## The idea
 

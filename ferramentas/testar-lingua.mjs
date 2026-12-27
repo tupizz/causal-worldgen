@@ -1,6 +1,6 @@
 // Opens every page of the website in English, uses it, and looks for Portuguese among all the words that ever reach
 // the screen. Then checks that Portuguese is still there where it belongs. Run `npm run build:site` first.
-//   node ferramentas/testar-lingua.mjs [world] [builder] [village] [plants] [towers] [home] [guide] [portuguese]
+//   node ferramentas/testar-lingua.mjs [world] [builder] [village] [plants] [towers] [home] [guide] [markup] [portuguese]
 // What it saw is written to fotos/lingua.json.
 import { execFileSync, spawn } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -116,9 +116,9 @@ const CENAS = {
     conferir('plants', 'todas as plantas', botoes.length, botoes.length > 20)
     await emIngles('plants', pagina)
   },
-  // The tower page is not on the website, so the built file is asked for English.
+  // The tower page is not on the website, so the built file is used.
   async towers() {
-    const pagina = await abrir(`file://${raiz}torres-em-ruinas.html?lang=en`), { p } = pagina
+    const pagina = await abrir(`file://${raiz}torres-em-ruinas.html`), { p } = pagina
     await p.evaluate(vigiar)
     for (let k = 0; k < 7; k++) { await p.keyboard.press('ArrowRight'); await espera(300) }
     for (const botao of ['#pausa', '#pausa', '#ritmo', '#nova']) { await p.click(botao); await espera(300) }
@@ -193,10 +193,20 @@ const CENAS = {
       }
     }
   },
+  // What a page says before its code runs: a slow connection shows this, and so does a browser without scripts.
+  async markup() {
+    const SITE_EN = ['/', '/how-it-works', '/world', '/builder', '/village', '/plants'], ARQUIVOS = ['mundo.html', 'construtor.html', 'vila.html', 'bancada.html', 'torres-em-ruinas.html']
+    for (const endereco of [...SITE_EN, ...ARQUIVOS.map((a) => `file://${raiz}${a}`)]) {
+      const pagina = await abrir(endereco, { pronto: 'body', javaScriptEnabled: false }), onde = 'markup ' + endereco.replace(`file://${raiz}`, '')
+      await pagina.p.evaluate(vigiar)
+      conferir(onde, 'publicada em inglês', await pagina.p.evaluate(() => document.documentElement.lang), (await pagina.p.evaluate(() => document.documentElement.lang)) === 'en')
+      await emIngles(onde, pagina, ['Ler em português', 'Ribeira do Lobo', 'Rio das Pedras', 'Fonte das Hortas'])
+    }
+  },
   async portuguese() {
     const ARQUIVOS = [['mundo.html', 'Outro mundo'], ['construtor.html', 'Outra vila'], ['vila.html', 'Montar de novo'], ['bancada.html', 'Carvalho'], ['torres-em-ruinas.html', 'Nova torre']]
     const SITE_PT = [['/?lang=pt', 'Construtor de vilas', 'footer'], ['/world?lang=pt', 'Outro mundo'], ['/builder?lang=pt', 'Outra vila'], ['/village?lang=pt', 'Montar de novo'], ['/plants?lang=pt', 'Carvalho', '#lista button']]
-    for (const [endereco, frase, pronto] of [...ARQUIVOS.map(([a, f]) => [`file://${raiz}${a}`, f, a === 'bancada.html' ? '#lista button' : undefined]), ...SITE_PT]) {
+    for (const [endereco, frase, pronto] of [...ARQUIVOS.map(([a, f]) => [`file://${raiz}${a}?lang=pt`, f, a === 'bancada.html' ? '#lista button' : undefined]), ...SITE_PT]) {
       const { p, ctx, erros } = await abrir(endereco, pronto ? { pronto } : {}), onde = endereco.replace(`file://${raiz}`, '')
       const [lingua, texto] = await p.evaluate(() => [document.documentElement.lang, document.body.textContent])
       conferir(onde, `em português, com "${frase}"`, lingua, lingua === 'pt-BR' && texto.includes(frase) && !erros.length)

@@ -21,7 +21,8 @@ flowchart LR
 npm run check
 ```
 
-It runs these six, which also work on their own:
+It runs these six, which also work on their own.
+Their results are printed in Portuguese, where `falhas` means failures and a line that starts with `FALHA` is one:
 
 | Command | What it checks |
 | --- | --- |
@@ -49,11 +50,12 @@ npm run test:browser
 | `node ferramentas/testar-sombra.mjs` | Reads the edges of shadows on the picture, at 1, 2 and 3 points per pixel: ropes without gaps, no grain under trees, no flicker when the view moves. The world is read at dawn, at eleven and in the late afternoon. |
 | `node ferramentas/testar-materia.mjs` | Checks that contact shade darkens without touching the light of the sun. Give it an older page and it also compares how much each one sparkles as the view slides. Then it moves the clock: clear air at midday, mist at half past six that does not hide the village, the answer that explains it, and dust that shows and settles. |
 | `node ferramentas/testar-gente.mjs` | Measures the residents where the page puts them: variety, faces, feet, hands, tools. |
-| `node ferramentas/testar-lingua.mjs` | Uses the website in English and looks for Portuguese on screen, then checks that Portuguese is there where it should be. Run `npm run build` and `npm run build:site` first. |
+| `node ferramentas/testar-lingua.mjs` | Uses the website in English and looks for Portuguese on screen, including what each page shows before its code runs. Then it checks that Portuguese is there where it should be. Run `npm run build` and `npm run build:site` first. |
 
 For just the home page, guide and language handoff, run `node ferramentas/testar-lingua.mjs home guide portuguese` after both builds.
 It follows the guide link in both languages, decodes six captures, checks the world and layer in the destination, switches the square through four hours and keeps the reader’s section when switching languages.
 It also opens world 7 and clicks the mill to compare the village name, catchment area and distance from the square with the guide.
+`node ferramentas/testar-lingua.mjs markup` reads the pages with scripts turned off, which takes a few seconds.
 The guide pictures come from `node ferramentas/fotos-docs.mjs guia` for the layers and `node ferramentas/fotos-docs.mjs horas` for the clock.
 Both use seed 7 and require Chrome and ffmpeg.
 

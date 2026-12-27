@@ -48,10 +48,9 @@ function montar(nome, titulo, texto, pt) {
 }
 montar('index', 'causal-worldgen', 'Explore a procedural world and ask why each river, road, building and person is there.', 'causal-worldgen')
 montar('how-it-works', 'How we built it | causal-worldgen', 'Follow one village from rainfall to a working mill, watch its day unfold and see how we cut pauses at startup.', 'Como fizemos | causal-worldgen')
-// A built page is published in Portuguese; on the website it is published in English, with the Portuguese title beside it.
+// A built page is already in English; here it gets the tags of the website, with the Portuguese title beside the English one.
 for (const p of paginas) {
   const arquivo = `${dist}${p.para}.html`, titulo = `${p.titulo} - causal-worldgen`
   writeFileSync(arquivo, trocar(raiz + p.de, /<title[^>]*>[^<]*<\/title>/, etiquetas(titulo, p.texto, '/' + p.para).replace('<title>', `<title data-pt="${atributo(p.pt)} - causal-worldgen">`)))
-  writeFileSync(arquivo, trocar(arquivo, /<html lang="pt-BR">/, '<html lang="en">'))
 }
 console.log('dist/ /how-it-works', paginas.map((p) => '/' + p.para).join(' '))

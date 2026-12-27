@@ -1,12 +1,12 @@
-// Which language the page speaks. `?lang=` asks for one; without it the page speaks the one it was published in,
-// which <html lang> states: Portuguese for the built files, English on the website.
+// Which language the page speaks: English, or Portuguese when the address asks for it with `?lang=pt`.
 import { falar } from '../engine/lingua.js'
 
-const pedida = new URLSearchParams(location.search).get('lang') ?? document.documentElement.lang
-export const LINGUA = pedida.toLowerCase().startsWith('en') ? 'en' : 'pt'
+export const LINGUA = new URLSearchParams(location.search).get('lang')?.toLowerCase().startsWith('pt') ? 'pt' : 'en'
 export const diz = falar(LINGUA)
 
-// The markup carries the other language beside each text: data-en or data-pt for the words, data-en-label for an aria-label.
+// The markup is in English and carries the Portuguese beside each text: data-pt for the words, data-pt-label for an aria-label.
 document.documentElement.lang = diz('pt-BR', 'en')
-for (const e of document.querySelectorAll(`[data-${LINGUA}]`)) e.textContent = e.dataset[LINGUA]
-if (diz.en) for (const e of document.querySelectorAll('[data-en-label]')) e.setAttribute('aria-label', e.dataset.enLabel)
+if (!diz.en) {
+  for (const e of document.querySelectorAll('[data-pt]')) e.textContent = e.dataset.pt
+  for (const e of document.querySelectorAll('[data-pt-label]')) e.setAttribute('aria-label', e.dataset.ptLabel)
+}
