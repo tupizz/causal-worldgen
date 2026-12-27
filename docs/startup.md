@@ -1,6 +1,6 @@
 # Getting from an empty page to a working village
 
-[Explore the six layers](https://causal-worldgen.vercel.app/how-it-works) · [Open the measured world](https://causal-worldgen.vercel.app/world?lang=pt&m=1) · [Compare the code](https://github.com/tupizz/causal-worldgen/compare/d4445fd...1025aa2)
+[Explore the six layers](https://causal-worldgen.vercel.app/how-it-works) · [Open the measured world](https://causal-worldgen.vercel.app/world?m=1) · [Compare the code](https://github.com/tupizz/causal-worldgen/compare/d4445fd...1025aa2)
 
 A visitor can steer the camera while the browser is still making houses, trees and people.
 A fast first picture means little if turning the camera then freezes the village.
