@@ -1,26 +1,26 @@
-# Como o crescimento da vila pode falhar
+# How the growth of a village can fail
 
-Lista feita antes do código.
-Cada item aponta o cenário que o procura, em `conferir-mundo.mjs` (C) ou `testar-mundo.mjs obra` (T).
+This list was made before the code.
+Each item names the scenario that looks for it, in `conferir-mundo.mjs` (C) or `testar-mundo.mjs obra` (T).
 
-1. Peça aparece sem nada embaixo ou ao lado (parede pulando fiada, telha antes do caibro, andaime no ar). C: cada peça, na ordem em que é posta, encosta no chão ou em peça já posta.
-2. Etapas fora de ordem, ou uma etapa nunca acontece. C e T: a obra inteira, do lote vazio à casa pronta.
-3. A casa pronta fica diferente da casa que a regra da vila faria. C: ao fim, todas as peças finais estão de pé, sem andaime nem enchimento cru.
-4. Material some ou nasce do nada. C e T: trazido = no monte + na mão + na obra, em qualquer instante, e o monte nunca fica negativo.
-5. Peça aparece sem ninguém ali. C: quem põe está a menos de um braço comprido da peça no momento em que ela surge.
-6. Quem trabalha teleporta entre uma tarefa e outra. C: a posição de cada pessoa é contínua no tempo.
-7. Morador atravessa parede, água, cerca ou árvore. C: amostras de todos os caminhos, inclusive com as casas novas de pé.
-8. Duas pessoas ocupam o mesmo lugar. T: distância mínima entre quem está à vista.
-9. Lote novo em cima de casa, rua, água, ponte, torre ou vila vizinha. C: mesmos testes dos lotes antigos, para os futuros.
-10. Lote futuro muda conforme a ordem das perguntas ou a sessão. C: duas engines, ordem invertida, mesmos lotes e mesma obra.
-11. O lote futuro mexe na vila que já existia. C: os lotes antigos são os mesmos.
-12. Vila sem lote livre: quebra, ou obra em lugar impossível. C: mundo com vila pequena sem lote; ninguém constrói e todos seguem a rotina.
-13. Sair de perto e voltar reinicia ou congela a obra. T: ir a 500 m, esperar, voltar.
-14. Recarregar a página perde o andamento, ou um `localStorage` recusado quebra a página. T.
-15. Duas vilas à vista: uma obra interfere na outra, ou uma não anda. T.
-16. Outro mundo ou outro ajuste herda o andamento do anterior. T.
-17. Casa terminada sem morador, sem "por quê?" ou invisível de longe. T.
-18. Ao abrir a página não se vê obra nenhuma. T: canteiro dentro da tela, sem mexer em nada.
-19. A página fica pesada. T: `fluidez`.
+1. A piece appears with nothing below or beside it (a wall that skips a course, a tile before its rafter, scaffold in the air). C: each piece, in the order it is laid, touches the ground or a piece already laid.
+2. Stages out of order, or a stage that never happens. C and T: the whole job, from the empty lot to the finished house.
+3. The finished house differs from the one the village rule would make. C: at the end every final piece is standing, with no scaffold or raw infill left.
+4. Material disappears or comes from nowhere. C and T: brought = on the heap + in hand + in the building, at any moment, and the heap never goes negative.
+5. A piece appears with nobody there. C: whoever lays it is within a long arm's reach of the piece when it appears.
+6. A worker teleports from one task to the next. C: each person's position is continuous over time.
+7. A resident goes through a wall, water, a fence or a tree. C: samples of every path, with the new houses standing too.
+8. Two people occupy the same place. T: minimum distance between the people in view.
+9. A new lot on top of a house, street, water, bridge, tower or neighbouring village. C: the same tests as the old lots, applied to the future ones.
+10. A future lot changes with the order of the questions or with the session. C: two engines, reversed order, same lots and same work.
+11. The future lot alters the village that already existed. C: the old lots are the same.
+12. A village with no free lot: it breaks, or a site appears somewhere impossible. C: a world with a small village and no lot; nobody builds and everyone keeps their routine.
+13. Moving away and coming back restarts or freezes the work. T: go 500 m away, wait, come back.
+14. Reloading the page loses the progress, or a refused `localStorage` breaks the page. T.
+15. Two villages in view: one site interferes with the other, or one does not advance. T.
+16. Another world or another setting inherits the progress of the one before. T.
+17. A finished house with no resident, with no "why?" or invisible from afar. T.
+18. No building site can be seen when the page opens. T: a site inside the screen without touching anything.
+19. The page becomes heavy. T: `fluidez`.
 
-Não cobre: toda combinação de semente e ajustes, nem aparelhos reais de celular.
+Not covered: every combination of seed and settings, and real phones.
