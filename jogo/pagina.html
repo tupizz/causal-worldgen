@@ -19,6 +19,9 @@
   .moeda { width: 13px; height: 13px; border-radius: 50%; background: #f2a81d; box-shadow: inset 0 0 0 2px #c9820a; flex: none }
   .boneco { width: 13px; height: 14px; flex: none }
   #canto { position: fixed; top: max(16px, env(safe-area-inset-top)); right: 16px; display: flex; gap: 6px }
+  /* As tall as its neighbours, with the 44 points a finger needs. */
+  #lingua { position: relative; width: 44px; padding: 0; justify-content: center; font-size: 13px; color: #5d6463 }
+  #lingua::after { content: ""; position: absolute; inset: -2px 0 }
   #acoes { position: fixed; bottom: max(20px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); display: flex; gap: 8px }
   button { font: inherit; color: inherit; border: 0; border-radius: 10px; height: 40px; padding: 0 14px; cursor: pointer; display: flex; align-items: center; gap: 9px; white-space: nowrap; background: #edf0ef; box-shadow: 0 0 0 1px rgb(44 49 49 / .1); transition: background-color .12s, transform .12s; touch-action: manipulation }
   button:hover { background: #fff }
@@ -72,9 +75,10 @@
   .toque #vila .trilho { grid-column: 1; grid-row: 2; align-self: center }
   .toque #vila span { grid-column: 2; grid-row: 2; font-size: 11px; line-height: 9px }
   .toque #menu { display: flex; flex: none; width: 48px; height: 48px; padding: 0; justify-content: center }
-  .toque #canto { display: none; position: absolute; top: 56px; right: 0; flex-direction: column; gap: 8px }
-  .toque.menu #canto { display: flex }
+  .toque #canto { position: absolute; top: 56px; right: 0; flex-direction: column; align-items: flex-end; gap: 8px }
+  .toque:not(.menu) #canto button:not(#lingua) { display: none }
   .toque #canto button { height: 48px; min-width: 150px; justify-content: center; box-shadow: 0 0 0 1px rgb(44 49 49 / .1), 0 6px 16px rgb(44 49 49 / .14) }
+  .toque #canto #lingua { width: 48px; min-width: 0 }
   .toque #obra { display: none }
   .toque button:hover { background: #edf0ef }
   .toque kbd { display: none }
@@ -116,7 +120,7 @@
 <div id="conta" class="placa"><span aria-label="Coins" data-pt-label="Moedas"><i class="moeda"></i><b id="moedas" style="font-weight:400">0</b></span><span aria-label="Builders" data-pt-label="Construtores"><svg class="boneco" viewBox="0 0 13 14" fill="currentColor"><path d="M2.4 5a4.1 4.1 0 0 1 8.2 0h.9v1.2h-10V5zM1 14c0-3.6 2.2-6 5.5-6S12 10.4 12 14z"/></svg><b id="equipe" style="font-weight:400">1</b></span></div>
 <div id="vila" class="placa"><b></b><span></span><div class="trilho"><i></i></div></div>
 <button id="menu" aria-label="Menu" aria-expanded="false"><svg viewBox="0 0 18 14" width="18" height="14" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M1 1h16M1 7h16M1 13h16"/></svg></button>
-<div id="canto"><button id="cor" data-pt="Cinza">Grey</button><button id="som" aria-pressed="true" data-pt="Som">Sound</button><button id="outra" data-pt="Outra vila">Another village</button></div>
+<div id="canto"><button id="lingua" lang="pt-BR" aria-label="Ler em português">PT</button><button id="cor" data-pt="Cinza">Grey</button><button id="som" aria-pressed="true" data-pt="Som">Sound</button><button id="outra" data-pt="Outra vila">Another village</button></div>
 </div>
 <button id="rumo" class="placa solto" hidden><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8h11M8.5 3.5 13 8l-4.500 4.500"/></svg><b style="font-weight:400"></b></button>
 <div id="acoes"><button id="ajuda"><span data-pt="Pedir ajuda">Ask for help</span><b style="font-weight:400"></b><kbd>F</kbd></button><button id="contratar"><span data-pt="Contratar">Hire</span><i class="moeda"></i><b style="font-weight:400"></b><kbd>C</kbd></button></div>

@@ -5,7 +5,7 @@ import { iluminar, FUNDO, ELEVACAO, SOL } from './luz.js'
 import { iluminarDia, revelar } from './dia.js'
 import { criarMundo } from './mundo.js'
 import { criarMundoDePecas } from './materia.js'
-import { diz } from './idioma.js'
+import { aoTrocar, diz, trazido } from './idioma.js'
 
 // The towers are named in Portuguese by the generator; English is only how they are shown.
 const TORRES_EM_INGLES = { 'Torre do lago': 'Lake tower', 'Torre partida': 'Split tower', Atalaia: 'Watchtower', 'Torre do capitão': 'Captain’s tower', Sentinela: 'Sentinel', 'Torre caída': 'Fallen tower' }
@@ -228,7 +228,13 @@ function laco(agora) {
 
 desenharIcones()
 redimensionar()
-if (url.has('semente')) nova(Number(url.get('semente')))
+if (trazido) {
+  if (trazido.avulsa === null) irPara(trazido.indice); else nova(trazido.avulsa)
+  const { quadro, giro, zoom, segurar, ritmo, foco } = trazido
+  Object.assign(estado, { quadro, giro, zoom, segurar, ritmo, foco: foco && { ...foco, chao: new THREE.Vector3(...foco.chao) } })
+  rodar(trazido.rodando)
+  enquadrar()
+} else if (url.has('semente')) nova(Number(url.get('semente')))
 else irPara(Number(url.get('torre') ?? 1) - 1)
 $('ritmo')?.setAttribute('aria-pressed', estado.ritmo === 'original')
 
@@ -254,6 +260,12 @@ if ($('ritmo')) $('ritmo').onclick = () => {
   $('ritmo').setAttribute('aria-pressed', estado.ritmo === 'original')
 }
 if ($('cor')) $('cor').onclick = () => { const v = mundo.uni.uCinza.value === 0; mundo.cinza(v); $('cor').textContent = v ? diz('Colorir', 'Colour') : diz('Cinza', 'Grey'); desenhar() }
+// The language switch brings back the same village, at the same point of the assembly and seen from the same side.
+if (trazido && mundo && trazido.cinza !== (mundo.uni.uCinza.value !== 0)) $('cor').click()
+aoTrocar(() => {
+  const { indice, avulsa, quadro, rodando, giro, zoom, segurar, ritmo, foco } = estado
+  return { indice, avulsa, quadro, rodando, giro, zoom, segurar, ritmo, foco: foco && { ...foco, chao: foco.chao.toArray() }, cinza: !!mundo && mundo.uni.uCinza.value !== 0 }
+})
 addEventListener('keydown', (e) => {
   if (e.target instanceof HTMLButtonElement && (e.key === ' ' || e.key === 'Enter')) return
   if (e.key === ' ') { e.preventDefault(); $('pausa').click() }

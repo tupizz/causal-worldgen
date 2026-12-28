@@ -11,10 +11,12 @@
   #lista::-webkit-scrollbar { display: none }
   button { flex: none; height: 44px; padding: 0 16px; border: 0; border-radius: 22px; background: #fff; color: inherit; font: inherit; box-shadow: 0 0 0 1px #0000000f, 0 2px 6px #0000000f; cursor: pointer; transition: scale .12s }
   button:active { scale: .96 }
+  #lingua { position: fixed; top: max(16px, env(safe-area-inset-top)); right: 16px; width: 44px; padding: 0; border-radius: 10px; background: #edf0ef; color: #5d6463; font: 13px Menlo, 'DejaVu Sans Mono', Consolas, monospace; box-shadow: 0 0 0 1px rgb(44 49 49 / .14) }
   button[aria-pressed=true] { background: #2b3131; color: #fff }
   button:focus-visible { outline: 2px solid #f2a81d; outline-offset: 2px }
 </style>
 <canvas id="cena"></canvas>
+<button id="lingua" lang="pt-BR" aria-label="Ler em português">PT</button>
 <nav id="lista"></nav>
 <script type="module">/*CODIGO*/</script>
 </html>

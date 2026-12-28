@@ -17,7 +17,7 @@ import { criarFloreiras } from './floreiras.js'
 import { criarEngine } from '../engine/engine.js'
 import { criarBonecos, vestir } from '../jogo/bonecos.js'
 import { criarMoradores, criarRelogio } from './moradores.js'
-import { LINGUA, diz } from '../cena/idioma.js'
+import { LINGUA, aoTrocar, diz, trazido } from '../cena/idioma.js'
 import { criarCanteiros, comNevoa } from './canteiros.js'
 import { estadoDe, casaDeNoite } from '../engine/crescer.js'
 import { criarFumaca } from '../cena/fumaca.js'
@@ -69,7 +69,10 @@ let modelos = 0, comecando = false, pergunta = null
 let pedidos = [], vivos = [], vivendo = 0, enxugando = 0
 // Start the village and textures while the page acquires its WebGL context. Replies arrive after this script.
 oficiais.escolher(proximo)
-abrirMundo(true)
+// The language switch comes back to the same place and moment; the clock is set after the world opens it by day.
+if (trazido) { Object.assign(vista, trazido.vista); Object.assign(alvo, trazido.vista) }
+abrirMundo(true, trazido && { fica: true })
+if (trazido) relogio.por(trazido.agora)
 
 // --- stage ---
 const renderer = new THREE.WebGLRenderer({ canvas: $('cena'), antialias: true, preserveDrawingBuffer: captura, powerPreference: 'high-performance' })
@@ -310,10 +313,11 @@ function criar(leva) {
   fecharCartao()
   abrirMundo(leva)
 }
-function abrirMundo(leva) {
+// `lugar` is where to begin when that is known already; otherwise the village to begin at is looked for.
+function abrirMundo(leva, lugar = null) {
   relogio.abrir()
   bruto = criarEngine(mundo)
-  comeco = leva ? null : { fica: true }
+  comeco = leva ? lugar : { fica: true }
   comecando = false
   $('semente').textContent = mundo.semente
   try { history.replaceState(null, '', `#m=${mundo.semente}${DIAIS.filter((k) => mundo.ajustes[k] !== 0.5).map((k) => `&${k}=${Math.round(mundo.ajustes[k] * 100)}`).join('')}`) } catch { /* some viewers keep the address to themselves */ }
@@ -620,8 +624,10 @@ function quadro(agora) {
   if (!captura) requestAnimationFrame(quadro)
 }
 medir()
-mostrar(+(url.get('camada') ?? 5))
-if (url.has('alt')) { vista.alt = alvo.alt = +url.get('alt') }
+mostrar(trazido?.passo ?? +(url.get('camada') ?? 5))
+if (trazido?.ajustes) $('abrir').click()
+aoTrocar(() => ({ vista: { ...alvo }, agora: relogio.agora, passo, ajustes: !$('ajustes').hidden }))
+if (url.has('alt') && !trazido) { vista.alt = alvo.alt = +url.get('alt') }
 window.mundo = { luz, poeira, secura, luzes: LUZES, contato, get hora() { return horaVista }, nuvens, bonecos, camera, vista, alvo, raio, elevacao: SE, gente: () => aVista, relogio, moradores, canteiros, mundo, uni, renderer, pedacos, obras, perguntar, mostrar, criar, figuras, cena, oficiais, get resposta() { return resposta }, get apurando() { return enxugando }, get nivel() { return nivel }, get visiveis() { return visiveis.length }, get escala() { return escala }, cheio: () => modelos === FICHAS.length && pintadas === PINTURAS && !!comeco && oficiais.ocupados <= vivendo + enxugando && !pedidos.length && nivel === quer && visiveis.length > 0 && !(nivel === 2 && semRetrato), retratos, get retratadas() { return retratadas.length }, troca: TROCA,
   ver(x, z, alt, giro) { Object.assign(alvo, { x, z }); if (alt) alvo.alt = alt; if (giro !== undefined) alvo.giro = giro; mudou = true } }
 if (captura) { const bate = () => { mudou = true; quadro(performance.now()); setTimeout(bate, 60) }; bate() } else requestAnimationFrame(quadro)
