@@ -1,54 +1,54 @@
-# Como as pessoas podem falhar
+# How people can fail
 
-Lista escrita antes do código.
-Os cenários de `testar-gente.mjs` saem daqui, e o esperado vem do pedido, não do programa.
-A lista não é completa: o que só o olho pega (parecer boneco) se confere em fotos e vídeos do `palco.mjs`.
+This list was written before the code.
+The scenarios in `testar-gente.mjs` come from it, and the expected results come from the request, not from the program.
+The list is not complete: what only the eye catches, such as a person who looks like a doll, is checked in photos and videos from `palco.mjs`.
 
-## Aparência
+## Looks
 
-1. Duas pessoas da mesma vila saem parecidas demais (mesma silhueta, cores, cabeça e chapéu).
-2. A mesma pessoa muda de cara ao sair da tela e voltar, ao recarregar ou ao trocar de detalhe.
-3. Um ofício só tem um jeito de se vestir, ou só homens, ou só mulheres.
-4. O ofício deixa de ser reconhecido: falta a peça que o identifica.
-5. Todos com o mesmo corpo: altura, largura, ombro e quadril quase iguais.
-6. Criança com barba, idoso sem sinal de idade, saia atravessando a perna.
-7. Peça solta no ar ou buraco no corpo em alguma combinação de roupa, cabelo e chapéu.
-8. O boneco de longe fica de outra cor ou outro tamanho que o de perto.
-9. Listras tremidas (moiré) no tecido por sombra de si mesmo, em qualquer distância.
+1. Two people from the same village look too much alike (same silhouette, colours, head and hat).
+2. The same person's face changes after leaving the screen and coming back, after a reload or when the level of detail changes.
+3. A trade has only one way to dress, or only men, or only women.
+4. A trade can no longer be recognised because the piece that identifies it is missing.
+5. Everyone has the same body: height, width, shoulders and hips almost equal.
+6. A child with a beard, an old person with no sign of age, a skirt that cuts through the leg.
+7. A piece floating in the air or a hole in the body in some combination of clothes, hair and hat.
+8. The figure seen from afar has a different colour or size from the one seen up close.
+9. Shimmering stripes (moiré) on cloth from its own shadow, at any distance.
 
-## Movimento
+## Movement
 
-1. O pé apoiado escorrega: andando, parando, virando, empurrado por outra pessoa.
-2. Junta pula entre dois quadros: ao começar a andar, parar, trocar de gesto, o relógio saltar, voltar à tela.
-3. Perna esticada que não alcança o chão, joelho que dobra ao contrário ou estala.
-4. O pé entra no chão inclinado ou flutua sobre ele.
-5. A passada não combina com a velocidade: patina devagar, dá passinhos correndo.
-6. Todos em passo sincronizado, no mesmo ritmo.
-7. Vira o corpo de uma vez numa esquina do caminho.
-8. Braço, mão ou carga atravessam o tronco, a cabeça ou a saia; um pé atravessa o outro.
-9. A mão não segura o que carrega: ferramenta solta, segunda mão no ar.
-10. No golpe, a ferramenta para no ar ou passa através do que trabalha.
-11. Olhos e cabeça apontam para o nada, ou a cabeça vira além do pescoço.
-12. Parado como estátua.
-13. Saia, avental, cabelo e carga rígidos, ou balançando sem parar depois que a pessoa parou.
-14. Duas pessoas no mesmo lugar no canteiro.
+1. The planted foot slides while walking, stopping, turning or being pushed by someone else.
+2. A joint jumps between two frames: when starting to walk, stopping, changing gesture, when the clock jumps, or on coming back into view.
+3. A straight leg that does not reach the ground, or a knee that bends backwards or snaps.
+4. The foot sinks into sloping ground or floats above it.
+5. The stride does not match the speed: the person skates when slow or takes tiny steps when running.
+6. Everyone walks in step, at the same pace.
+7. The body turns all at once at a corner of the path.
+8. An arm, hand or load goes through the torso, the head or the skirt, or one foot goes through the other.
+9. The hand does not hold what it carries: a loose tool, a second hand in the air.
+10. On a stroke, the tool stops in mid-air or passes through what it is working on.
+11. Eyes and head point at nothing, or the head turns further than a neck can.
+12. Standing as still as a statue.
+13. Skirt, apron, hair and load are rigid, or keep swinging after the person has stopped.
+14. Two people in the same spot at the building site.
 
-## Custo
+## Cost
 
-1. Montar o corpo de quem entra na tela trava um quadro.
-2. O tempo de CPU ou de GPU das pessoas passa do que era.
-3. A memória cresce a cada vila visitada.
+1. Building the body of someone who enters the screen holds up a frame.
+2. The CPU or GPU time spent on people goes above what it was.
+3. Memory grows with every village visited.
 
-## Cenários e limites
+## Scenarios and limits
 
-| cenário | medida | limite |
+| scenario | measure | limit |
 | --- | --- | --- |
-| andar em linha, de criança a idoso, com e sem carga | deslocamento do pé enquanto apoiado | até 1 cm |
-| andar, parar, virar 90 e 180 graus, correr | idem, e maior salto de uma junta em 1/60 s | 1 cm; 12 cm |
-| cada gesto, e cada troca gesto -> andar -> gesto | maior salto de junta em 1/60 s | 12 cm |
-| subir e descer ladeira | sola contra o chão no apoio | até 3 cm |
-| cada gesto com alvo | ferramenta ao alvo no instante do golpe | até 6 cm |
-| cada gesto e cada carga | mão à pega do objeto | até 4 cm |
-| tudo acima | mão ou antebraço dentro do tronco ou cabeça; um pé dentro do outro | até 3 cm |
-| 12 vilas de sementes diferentes | pares na mesma vila com menos de 3 diferenças visíveis | nenhum |
-| 20 e 48 pessoas na tela | CPU e GPU por quadro | até o que era antes |
+| walking in a line, from children to old people, with and without a load | how far the foot moves while planted | up to 1 cm |
+| walking, stopping, turning 90 and 180 degrees, running | the same, and the largest jump of a joint in 1/60 s | 1 cm; 12 cm |
+| every gesture, and every change gesture -> walk -> gesture | largest jump of a joint in 1/60 s | 12 cm |
+| going up and down a slope | sole against the ground while planted | up to 3 cm |
+| every gesture with a target | tool to target at the moment of the stroke | up to 6 cm |
+| every gesture and every load | hand to the grip of the object | up to 4 cm |
+| all of the above | hand or forearm inside the torso or head; one foot inside the other | up to 3 cm |
+| 12 villages from different seeds | pairs in the same village with fewer than 3 visible differences | none |
+| 20 and 48 people on screen | CPU and GPU per frame | no more than before |

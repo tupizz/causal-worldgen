@@ -46,7 +46,7 @@ function preparar() {
 async function abrir(arquivo, hora = '&hora=12', mundo = 2) {
   const p = await (await navegador.newContext({ viewport: { width: 900, height: 600 }, deviceScaleFactor: 1 })).newPage()
   p.on('pageerror', (e) => ver(false, String(e))); p.on('console', (e) => e.type() === 'error' && ver(false, e.text().slice(0, 400)))
-  await p.goto(`file://${resolve(arquivo)}?captura${hora}#m=${mundo}`); await p.waitForSelector('html[data-pronto]', { state: 'attached', timeout: 120000 })
+  await p.goto(`file://${resolve(arquivo)}?captura&lang=pt${hora}#m=${mundo}`); await p.waitForSelector('html[data-pronto]', { state: 'attached', timeout: 120000 })
   await p.evaluate(preparar)
   return p
 }

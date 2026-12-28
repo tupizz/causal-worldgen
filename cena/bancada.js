@@ -5,7 +5,7 @@ import { ESPECIES } from '../gerador/flora.js'
 import { texturaDeRuido } from './texturas.js'
 import { SOL } from './luz.js'
 import { luzesDoDia, amaciar, revelar, revelada } from './dia.js'
-import { diz } from './idioma.js'
+import { aoTrocar, diz, trazido } from './idioma.js'
 
 const NOMES = { bordo: 'Bordo', dente: 'Dente-de-leão', centaurea: 'Centáurea', seixos: 'Seixos', cogumelo: 'Cogumelos', trevo: 'Trevo', toco: 'Toco', galho: 'Galho caído', girassol: 'Girassol', carvalho: 'Carvalho', macieira: 'Macieira', betula: 'Bétula', salgueiro: 'Salgueiro', pinheiro: 'Pinheiro', cipreste: 'Cipreste', moita: 'Moita', roseira: 'Roseira', samambaia: 'Samambaia', capim: 'Capim', capimAlto: 'Capim alto', junco: 'Taboa', ninfeia: 'Ninfeia', margarida: 'Margarida', papoula: 'Papoula', lavanda: 'Lavanda', hera: 'Hera', repolho: 'Repolho', trigo: 'Trigo', tomateiro: 'Tomateiro' }
 const EN = { bordo: 'Maple', dente: 'Dandelion', centaurea: 'Cornflower', seixos: 'Pebbles', cogumelo: 'Mushrooms', trevo: 'Clover', toco: 'Stump', galho: 'Fallen branch', girassol: 'Sunflower', carvalho: 'Oak', macieira: 'Apple tree', betula: 'Birch', salgueiro: 'Willow', pinheiro: 'Pine', cipreste: 'Cypress', moita: 'Shrub', roseira: 'Rose bush', samambaia: 'Fern', capim: 'Grass', capimAlto: 'Tall grass', junco: 'Cattail', ninfeia: 'Water lily', margarida: 'Daisy', papoula: 'Poppy', lavanda: 'Lavender', hera: 'Ivy', repolho: 'Cabbage', trigo: 'Wheat', tomateiro: 'Tomato plant' }
@@ -28,17 +28,18 @@ cena.add(chao)
 const uni = { uTempo: { value: 0 }, uRelogio: { value: 0 }, uFolhas: { value: 1 }, uCinza: { value: 0 }, uSol: { value: dir }, uRuido: { value: texturaDeRuido() }, uPixel: { value: 0.005 }, uOlho: { value: new THREE.Vector4() } }, mats = materiaisDePlanta(uni)
 
 const e = { atual: null, giro: 0.5, vel: 0.25, zoom: 1, meio: 1, raio: 1 }
-function mostrar(sp) {
+function mostrar(sp, v = Math.floor(Math.random() * 9)) {
   if (e.atual) { cena.remove(e.atual.grupo); e.atual.liberar() }
   const [, , alto] = ESPECIES[sp], pequena = alto < 0.7
   // Small plants grow in a patch; trees stand alone.
-  const lista = pequena ? Array.from({ length: 7 }, (_, i) => ({ i, sp, v: i, x: i ? Math.cos(i * 1.05) * alto * 1.5 : 0, z: i ? Math.sin(i * 1.05) * alto * 1.5 : 0, giro: i * 2.3, k: 0.9 + (i % 3) * 0.1, tom: Math.sin(i * 5) * 0.7 })) : [{ i: 0, sp, v: Math.floor(Math.random() * 9), x: 0, z: 0 }]
+  const lista = pequena ? Array.from({ length: 7 }, (_, i) => ({ i, sp, v: i, x: i ? Math.cos(i * 1.05) * alto * 1.5 : 0, z: i ? Math.sin(i * 1.05) * alto * 1.5 : 0, giro: i * 2.3, k: 0.9 + (i % 3) * 0.1, tom: Math.sin(i * 5) * 0.7 })) : [{ i: 0, sp, v, x: 0, z: 0 }]
   e.atual = criarPlantas(lista, mats)
   lista.forEach((p) => e.atual.nascer(p.i, uni.uRelogio.value + p.i * 0.08))
   cena.add(e.atual.grupo)
   e.meio = alto * 0.48
   e.raio = Math.max(alto * 0.62, pequena ? alto * 2.4 : 0)
   e.zoom = 1
+  Object.assign(e, { sp, v })
   const c = sol.shadow.camera, s = e.raio * 2.6
   c.left = c.bottom = -s; c.right = c.top = s; c.near = 1; c.far = 80
   c.updateProjectionMatrix(); amaciar(sol)
@@ -86,6 +87,8 @@ function laco(t) {
   uni.uFolhas.value = e.atual.folhagem(1)
   r.render(cena, camera)
 }
-mostrar('salgueiro')
+mostrar(trazido?.sp ?? 'salgueiro', trazido?.v)
+if (trazido) Object.assign(e, { giro: trazido.giro, zoom: trazido.zoom })
+aoTrocar(() => ({ sp: e.sp, v: e.v, giro: e.giro, zoom: e.zoom }))
 requestAnimationFrame(laco)
 document.documentElement.dataset.pronto = '1'

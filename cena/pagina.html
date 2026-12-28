@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>/*TITULO*/</title>
@@ -23,8 +23,10 @@
   button:hover { color: #1d2020; background: #e0e4e3 }
   button:active { background: #d5dad9 }
   button:focus-visible { outline: 2px solid #3b3f3f; outline-offset: -2px }
+  #lingua { position: fixed; top: 16px; right: 16px; width: 44px; height: 44px; padding: 0; background: #edf0ef; border-radius: 10px; box-shadow: 0 0 0 1px rgb(44 49 49 / .14) }
+  #lingua:hover { background: #e0e4e3 }
   button[aria-pressed=true] { color: #1d2020; text-decoration: underline; text-underline-offset: 4px }
-  .captura #botoes { display: none }
+  .captura #botoes, .captura #lingua { display: none }
   .perto #pecas, .perto #nome, .perto #contador { opacity: 0 }
   .perto button { background: #edf0ef }
   @media (max-width: 700px) {
@@ -38,6 +40,7 @@
 <div id="contador"></div>
 <ul id="pecas"></ul>
 <div id="nome"></div>
+<button id="lingua" lang="pt-BR" aria-label="Ler em português">PT</button>
 <div id="botoes">/*BOTOES*/</div>
 <script>if (location.search.includes('captura')) document.documentElement.classList.add('captura')</script>
 <script type="module">/*CODIGO*/</script>

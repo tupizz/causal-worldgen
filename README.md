@@ -18,8 +18,10 @@ Explore a world generated in your browser and tap any spot to ask why it looks t
 | [How we built it][guide] | Step through six layers of a real seed, compare the same square at four hours and see how startup changed. |
 
 The pages and the engine's explanations speak English and Portuguese.
-The website opens in English. Add `?lang=pt` for [Portuguese](https://causal-worldgen.vercel.app/?lang=pt).
-The standalone files open in Portuguese and accept `?lang=en`.
+The website and the files you build open in English.
+The PT button on every page switches to Portuguese and the browser remembers the choice.
+A game in progress, the place you were looking at and the time of day carry over.
+An address with [`?lang=pt`](https://causal-worldgen.vercel.app/?lang=pt) or `?lang=en` always opens in that language.
 
 ## The idea
 
@@ -127,7 +129,7 @@ See [testing](docs/testing.md) for what each one covers.
 - The main browser suite runs in Chrome on macOS. Separate checks cover Brave and a WebKit touch path. Full Safari and Firefox coverage remains open.
 - Village and river names stay Portuguese in English too.
 - The world is seen from above at a fixed angle: there is no first-person view and nothing underground.
-- What the builder game saves and how far a village has grown stay in your browser's storage.
+- What the builder game saves, how far a village has grown and the language you chose stay in your browser's storage.
 
 ## Documentation
 

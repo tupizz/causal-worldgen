@@ -18,7 +18,7 @@
   header a { text-decoration:none }
   header a:hover { text-decoration:underline }
   header > a:first-child { margin-right:auto; font-size:17px; letter-spacing:-.045em }
-  #lingua { padding:10px; border:1px solid var(--line); border-radius:8px }
+  #lingua { min-width:44px; min-height:44px; display:grid; place-items:center; border:1px solid var(--line); border-radius:8px }
   main > section { padding:clamp(40px,5vw,76px) 0; border-bottom:1px solid var(--line) }
   .titulo { justify-content:space-between; align-items:end; margin-bottom:30px }
   h1,h2 { font:normal clamp(36px,4.3vw,60px)/1.04 Georgia,serif; letter-spacing:-.047em; text-wrap:balance }
@@ -252,7 +252,7 @@
     const img = document.getElementById('praca')
     img.style.left = i % 2 ? '-101%' : '0'
     img.style.top = i > 1 ? '-101.6%' : '0'
-    img.alt = (pt ? 'Praça da vila às ' : 'Village square at ') + hora
+    img.alt = (document.documentElement.lang === 'en' ? 'Village square at ' : 'Praça da vila às ') + hora
   })
 </script>
 </html>

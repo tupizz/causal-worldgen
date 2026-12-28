@@ -3,7 +3,7 @@ import { ELEVACAO } from '../cena/luz.js'
 import { criarMundo } from '../cena/mundo.js'
 import { gerarVila, vilaAleatoria, VILAS } from '../gerador/vila.js'
 import { OFICIOS } from '../gerador/oficios.js'
-import { diz } from '../cena/idioma.js'
+import { aoTrocar, diz, trazido } from '../cena/idioma.js'
 import { limites } from '../gerador/base.js'
 import { criarSimulacao, REGRAS } from './simulacao.js'
 import { criarBonecos } from './bonecos.js'
@@ -92,10 +92,11 @@ function retomar() {
 
 // --- saved game, only where the browser lets a page keep one ---
 const CHAVE = 'construtor-de-vilas'
+// A finished village leaves only what goes on to the next one.
+const partida = () => (j.sim.pronta ? { v: 1, pronta: true, equipe: j.sim.contratados(), moedas: j.sim.moedas } : j.sim.guardar())
 function guardar() {
   if (captura || !j.sim) return
-  // A finished village leaves only what goes on to the next one.
-  try { localStorage.setItem(CHAVE, JSON.stringify(j.sim.pronta ? { v: 1, pronta: true, equipe: j.sim.contratados(), moedas: j.sim.moedas } : j.sim.guardar())) } catch {}
+  try { localStorage.setItem(CHAVE, JSON.stringify(partida())) } catch {}
 }
 function lembrado() {
   if (captura) return null
@@ -162,7 +163,7 @@ function marcar() {
   escrever('rumo', o.nome, (n) => (el.querySelector('b').textContent = dito(n)))
   // Measuring the page forces a layout, so sizes are read only when the screen or the label changes.
   const chave = `${o.nome} ${innerWidth}x${innerHeight}`
-  if (medidas.chave !== chave) medidas = { chave, w: el.offsetWidth, h: el.offsetHeight, esq: 10, dir: innerWidth - 10, topo: $('topo').getBoundingClientRect().bottom + 46, base: $('acoes').getBoundingClientRect().top - 8 }
+  if (medidas.chave !== chave) medidas = { chave, w: el.offsetWidth, h: el.offsetHeight, esq: 10, dir: innerWidth - 10, topo: Math.max($('topo').getBoundingClientRect().bottom + 46, $('lingua').getBoundingClientRect().bottom + 8), base: $('acoes').getBoundingClientRect().top - 8 }
   porRumo(el, emTela(o.lote.x, 1.2, o.lote.z), emTela(v.x, s.mapa.altura(v.x, v.z) + 0.6, v.z), medidas)
 }
 function painel(tudo = false) {
@@ -359,7 +360,9 @@ function menu(abrir) {
 }
 $('menu').onclick = () => menu(!document.documentElement.classList.contains('menu'))
 $('contratar').onclick = contratar
-$('som').onclick = () => { som.abrir(); const l = som.alternar(); $('som').setAttribute('aria-pressed', l); $('som').textContent = l ? diz('Som', 'Sound') : diz('Sem som', 'Sound off') }
+const alternarSom = () => { const l = som.alternar(); $('som').setAttribute('aria-pressed', l); $('som').textContent = l ? diz('Som', 'Sound') : diz('Sem som', 'Sound off'); return l }
+let comSom = true
+$('som').onclick = () => { som.abrir(); comSom = alternarSom() }
 const outra = (manter) => comecar(vilaAleatoria(Math.floor(Math.random() * 1e6)), manter ? { equipe: j.sim.contratados(), moedas: j.sim.moedas } : {})
 $('cor').onclick = () => { const v = mundo.uni.uCinza.value === 0; mundo.cinza(v); $('cor').textContent = v ? diz('Colorir', 'Colour') : diz('Cinza', 'Grey') }
 if (url.has('cinza')) $('cor').textContent = diz('Colorir', 'Colour')
@@ -470,12 +473,20 @@ medir()
 if (dedo) { $('dica').hidden = true; $('alavanca').classList.add('mostra') }
 else $('dica').textContent = diz('Ande com W A S D ou clique no chão', 'Walk with W A S D or click the ground')
 {
-  const pedida = url.has('semente') ? vilaAleatoria(Number(url.get('semente'))) : url.has('vila') ? VILAS[Math.max(0, Number(url.get('vila')) - 1) % VILAS.length] : null, salvo = lembrado()
-  if (salvo?.pronta && !pedida) comecar(vilaAleatoria(Math.floor(Math.random() * 1e6)), salvo)
-  else if (salvo && !salvo.pronta && (!pedida || pedida.semente === salvo.semente)) comecar(vilaAleatoria(salvo.semente), { salvo })
+  const pedida = url.has('semente') ? vilaAleatoria(Number(url.get('semente'))) : url.has('vila') ? VILAS[Math.max(0, Number(url.get('vila')) - 1) % VILAS.length] : null, salvo = trazido?.partida ?? lembrado()
+  if (salvo?.pronta && (trazido || !pedida)) comecar(vilaAleatoria(Math.floor(Math.random() * 1e6)), salvo)
+  else if (salvo && !salvo.pronta && (trazido || !pedida || pedida.semente === salvo.semente)) comecar(vilaAleatoria(salvo.semente), { salvo })
   else comecar(pedida ?? VILAS[0])
   if (j.andou) $('alavanca').classList.remove('mostra')
 }
+// The language switch goes on with the same game, whatever village the address names, also where nothing can be saved.
+if (trazido) {
+  const { giro, zoom, vista } = trazido
+  Object.assign(j, { giro, giroAlvo: giro, zoom, vista, vistaAlvo: vista })
+  if (trazido.cinza !== (mundo.uni.uCinza.value !== 0)) $('cor').click()
+  if (!trazido.som) comSom = alternarSom()
+}
+aoTrocar(() => ({ partida: partida(), giro: j.giroAlvo, zoom: j.zoom, vista: j.vistaAlvo, cinza: mundo.uni.uCinza.value !== 0, som: comSom }))
 
 window.jogo = {
   sombraDeNuvem: mundo.sombraDeNuvem,

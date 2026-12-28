@@ -1,7 +1,8 @@
 // Builds the home page, guide, four interactive pages and their pictures into dist/.
-// The website speaks English and `?lang=pt` gives Portuguese.
+// The website opens in English; the switch on each page or `?lang=pt` gives Portuguese.
 // Run `node ferramentas/site.mjs`. SITE_URL changes the address written into the sharing tags.
 import { execFileSync } from 'node:child_process'
+import { buildSync } from 'esbuild'
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 
 const raiz = new URL('..', import.meta.url).pathname, dist = raiz + 'dist/'
@@ -40,7 +41,7 @@ execFileSync(process.execPath, [raiz + 'ferramentas/build.mjs', ...paginas.map((
 rmSync(dist, { recursive: true, force: true })
 mkdirSync(dist + 'media/assets', { recursive: true })
 for (const f of PICTURES) copyFileSync(raiz + 'docs/media/' + f, dist + 'media/' + f)
-const idioma = readFileSync(raiz + 'site/idioma.js', 'utf8')
+const idioma = buildSync({ entryPoints: [raiz + 'site/idioma.js'], bundle: true, minify: true, charset: 'utf8', format: 'iife', write: false }).outputFiles[0].text
 function montar(nome, titulo, texto, pt) {
   const html = trocar(raiz + 'site/' + nome + '.html', /<!--meta-->/, etiquetas(titulo, texto, nome === 'index' ? '/' : '/' + nome))
   if (!html.includes('<!--idioma-->')) throw new Error(nome + ': missing language switch')
@@ -48,10 +49,9 @@ function montar(nome, titulo, texto, pt) {
 }
 montar('index', 'causal-worldgen', 'Explore a procedural world and ask why each river, road, building and person is there.', 'causal-worldgen')
 montar('how-it-works', 'How we built it | causal-worldgen', 'Follow one village from rainfall to a working mill, watch its day unfold and see how we cut pauses at startup.', 'Como fizemos | causal-worldgen')
-// A built page is published in Portuguese; on the website it is published in English, with the Portuguese title beside it.
+// A built page is already in English; here it gets the tags of the website, with the Portuguese title beside the English one.
 for (const p of paginas) {
   const arquivo = `${dist}${p.para}.html`, titulo = `${p.titulo} - causal-worldgen`
   writeFileSync(arquivo, trocar(raiz + p.de, /<title[^>]*>[^<]*<\/title>/, etiquetas(titulo, p.texto, '/' + p.para).replace('<title>', `<title data-pt="${atributo(p.pt)} - causal-worldgen">`)))
-  writeFileSync(arquivo, trocar(arquivo, /<html lang="pt-BR">/, '<html lang="en">'))
 }
 console.log('dist/ /how-it-works', paginas.map((p) => '/' + p.para).join(' '))

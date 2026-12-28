@@ -18,7 +18,7 @@ async function abrirPagina(quem, busca = '', { passa = false, ...opcoes } = {}) 
   const linhas = (feitas[quem] = []), ctx = await navegador.newContext({ viewport: { width: 1280, height: 800 }, ...opcoes }), p = await ctx.newPage(), erros = []
   p.on('console', (m) => ['error', 'warning'].includes(m.type()) && erros.push(m.text())); p.on('pageerror', (e) => erros.push(String(e)))
   const pronta = () => p.waitForFunction(() => window.mundo?.cheio(), null, { timeout: 60000 }), t0 = Date.now()
-  await p.goto(`file://${raiz}mundo.html${passa ? '' : busca.startsWith('?') ? '?hora=11&' : '?hora=11'}${passa ? busca : busca.replace('?', '')}`); await p.waitForSelector('html[data-pronto]', { timeout: 60000 })
+  await p.goto(`file://${raiz}mundo.html?lang=pt${passa ? '' : '&hora=11'}${busca.replace('?', '&')}`); await p.waitForSelector('html[data-pronto]', { timeout: 60000 })
   const conferir = (o, esperado, obtido, ok = esperado === obtido) => { if (!ok) falhas++; linhas.push(`${ok ? 'ok   ' : 'FALHA'} ${quem}: ${o} | esperado: ${esperado} | obtido: ${obtido}`) }
   const ler = () => p.evaluate(() => ({ x: mundo.vista.x, z: mundo.vista.z, alt: mundo.vista.alt, giro: mundo.vista.giro, semente: mundo.mundo.semente, ajustes: { ...mundo.mundo.ajustes }, ped: mundo.pedacos.size, geo: mundo.renderer.info.memory.geometries, cartao: cartao.hidden ? null : [cartao.querySelector('h2').textContent, ...[...cartao.querySelectorAll('li')].map((l) => l.textContent)], hash: location.hash, nomes: [...document.querySelectorAll('.nome.on')].map((n) => n.textContent) }))
   // Share of the screen still showing the empty background.

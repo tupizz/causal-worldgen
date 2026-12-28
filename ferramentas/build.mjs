@@ -27,7 +27,7 @@ async function empacotar(scripts, comum) {
   const abrir = (await build({ ...comum, entryPoints: [raiz + 'ferramentas/abrir-pacote.js'], format: 'iife' })).outputFiles[0].text
   return { pacote, abrir: abrir.replaceAll('</script', '<\\/script') }
 }
-// Titles and buttons are [Portuguese, English]: the page shows the first and cena/idioma.js swaps in the second.
+// Titles and buttons are [Portuguese, English]: the page shows the second and cena/idioma.js swaps in the first for ?lang=pt.
 // node ferramentas/build.mjs [page.html ...] builds only those pages
 const so = process.argv.slice(2)
 await Promise.all(paginas.filter((p) => !so.length || so.includes(p.saida)).map(async ({ entrada, molde, saida, titulo, botoes, oficina, comprimir }) => {
@@ -36,7 +36,7 @@ await Promise.all(paginas.filter((p) => !so.length || so.includes(p.saida)).map(
   const r = await build({ ...comum, entryPoints: [raiz + entrada], format: 'esm', plugins }), codigo = seguro(r.outputFiles[0].text)
   // A published page must not carry where it was built.
   if ((motor + codigo).includes(homedir())) throw new Error(`${saida} carrega o caminho desta máquina`)
-  let pagina = readFileSync(raiz + molde, 'utf8').replace('<title>/*TITULO*/', `<title data-en="${titulo[1]}">${titulo[0]}`).replace('/*BOTOES*/', botoes.map(([id, pt, en]) => `<button id="${id}" data-en="${en}">${pt}</button>`).join(''))
+  let pagina = readFileSync(raiz + molde, 'utf8').replace('<title>/*TITULO*/', `<title data-pt="${titulo[0]}">${titulo[1]}`).replace('/*BOTOES*/', botoes.map(([id, pt, en]) => `<button id="${id}" data-pt="${pt}">${en}</button>`).join(''))
   if (oficina || comprimir) {
     const { pacote, abrir } = await empacotar([...(oficina ? [['motor', 'text/javascript', seguro(motor)]] : []), ['codigo', 'module', codigo]], comum)
     // A template either marks where the package goes or has the usual code tag, which the package replaces.

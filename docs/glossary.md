@@ -27,6 +27,7 @@ These are the names you will meet.
 | `jogo/` | game |
 | `cena/` | scene |
 | `ferramentas/` | tools |
+| `cena/idioma.js` | language |
 | `cena/ruido.js` | noise |
 | `cena/pele.js` | skin, the relief of a material |
 | `cena/contato.js` | contact |

@@ -1,53 +1,53 @@
-# Como a matéria e o ar podem falhar
+# How matter and air can fail
 
-Lista escrita antes do código.
-O esperado vem do pedido, não do programa, e a lista não é completa.
-Quase tudo aqui se confere em fotos de tamanho real de `fotos-materia.mjs`; o que dá para medir está em `testar-materia.mjs`.
+This list was written before the code.
+The expected results come from the request, not from the program, and the list is not complete.
+Almost everything here is checked in full-size photos from `fotos-materia.mjs`; what can be measured is in `testar-materia.mjs`.
 
-## Ruído
+## Noise
 
-1. O mesmo desenho se repete e o olho encontra a grade.
-2. Detalhe menor que um ponto da tela cintila quando a vista anda.
-3. Duas casas iguais saem com as mesmas manchas no mesmo lugar.
-4. O mundo muda: casas, árvores ou moradores saem do lugar porque o sorteio foi mexido.
+1. The same pattern repeats and the eye finds the grid.
+2. Detail smaller than a pixel sparkles as the view moves.
+3. Two identical houses get the same patches in the same places.
+4. The world changes: houses, trees or residents move because the random draw was touched.
 
-## Relevo
+## Relief
 
-5. O relevo aparece em blocos de 2x2 pontos ou muda de força com a distância.
-6. A luz vem do lado errado: buraco parece calombo.
-7. O relevo brilha em pontos soltos com o sol baixo.
-8. A junção entre duas faces mostra uma linha.
-9. A página demora mais para abrir porque desenha mapas demais.
+5. The relief shows up in blocks of 2x2 pixels, or its strength changes with distance.
+6. The light comes from the wrong side, so a hole looks like a bump.
+7. The relief glitters in scattered points when the sun is low.
+8. The joint between two faces shows a line.
+9. The page takes longer to open because it draws too many maps.
 
-## Sombra de contato
+## Contact shadow
 
-10. Escurece o que está no sol direto.
-11. Deixa um halo claro ou escuro em volta de quem está na frente.
-12. A mancha fica para trás quando a pessoa anda, ou pula de lugar quando a vista anda.
-13. Aparece no chão embaixo de quem está no andaime ou na ponte.
-14. Conta duas vezes: a sombra antiga em volta das casas mais a nova.
-15. Some ou aparece de repente quando a câmera sobe.
+10. It darkens what is in direct sun.
+11. It leaves a light or dark halo around whoever is in front.
+12. The patch stays behind when the person walks, or jumps when the view moves.
+13. It appears on the ground below someone who is on the scaffold or the bridge.
+14. It counts twice: the old shadow around the houses plus the new one.
+15. It disappears or appears suddenly as the camera rises.
 
-## Luz que atravessa
+## Light that passes through
 
-16. A pele parece cera, ou uma pele escura fica avermelhada ou clara demais.
-17. O pano brilha à noite ou na sombra de uma casa.
-18. O capim acende com o sol atrás da câmera.
+16. Skin looks like wax, or dark skin turns reddish or too light.
+17. Cloth glows at night or in the shadow of a house.
+18. Grass lights up with the sun behind the camera.
 
-## Neblina
+## Mist
 
-19. Há neblina ao meio-dia, ou em lugar sem motivo.
-20. Parece um véu chapado: cobre telhado e chão por igual.
-21. Mostra fatias, grão, ou uma linha dura onde encontra uma parede ou o chão.
-22. Fica parada na tela quando a vista anda.
-23. A resposta do mundo diz uma coisa e a imagem mostra outra.
-24. Esconde a vila, ou a água deixa de ser azul.
-25. O custo no celular passa de 110%.
+19. There is mist at midday, or in a place with no reason for it.
+20. It looks like a flat veil that covers roof and ground equally.
+21. It shows slices, grain, or a hard line where it meets a wall or the ground.
+22. It stays still on the screen when the view moves.
+23. The world's answer says one thing and the picture shows another.
+24. It hides the village, or the water stops being blue.
+25. Its cost on a phone goes above 110%.
 
-## Poeira
+## Dust
 
-26. Levanta em grama, chão molhado ou calçamento.
-27. Fica no ar para sempre, ou some de uma vez.
-28. Vai contra o vento da fumaça.
-29. Aparece de quem está parado, ou de obra que ninguém trabalha.
-30. Os ciscos na luz parecem neve ou sujeira na tela.
+26. It rises from grass, wet ground or paving.
+27. It stays in the air for ever, or vanishes all at once.
+28. It drifts against the wind that carries the smoke.
+29. It comes from someone standing still, or from a site where nobody is working.
+30. The specks in the light look like snow or like dirt on the screen.

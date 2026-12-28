@@ -84,6 +84,14 @@ To compress another page, set `comprimir: true` on it in `ferramentas/build.mjs`
 The build stops if a page would carry the path of your home folder.
 
 [`ferramentas/site.mjs`](../ferramentas/site.mjs) builds the four live demos and puts them in `dist/` alongside [the home page](../site/index.html) and [the interactive guide](../site/how-it-works.html).
-It inlines [the language switch](../site/idioma.js) on both reading pages and copies the selected pictures from `docs/media/`.
+It inlines [the language of the reading pages](../site/idioma.js) in both and copies the selected pictures from `docs/media/`.
 The guide uses captures of world 7, so readers can compare layers without starting WebGL.
 Its layer link passes the seed, layer and chosen language to the live renderer.
+
+## Language
+
+[`cena/idioma.js`](../cena/idioma.js) picks the language for every page and runs its PT/EN button.
+The address comes first, then the choice saved in the browser, then English.
+Switching opens the page again, because the engine and its workers write their sentences in one language.
+Each page hands over what it shows with `aoTrocar` and reads it back from `trazido`.
+That state travels in the browser's history entry, so a game in progress survives even where storage is refused.

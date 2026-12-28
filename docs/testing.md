@@ -21,7 +21,8 @@ flowchart LR
 npm run check
 ```
 
-It runs these six, which also work on their own:
+It runs these six, which also work on their own.
+Their results are printed in Portuguese, where `falhas` means failures and a line that starts with `FALHA` is one:
 
 | Command | What it checks |
 | --- | --- |
@@ -49,11 +50,24 @@ npm run test:browser
 | `node ferramentas/testar-sombra.mjs` | Reads the edges of shadows on the picture, at 1, 2 and 3 points per pixel: ropes without gaps, no grain under trees, no flicker when the view moves. The world is read at dawn, at eleven and in the late afternoon. |
 | `node ferramentas/testar-materia.mjs` | Checks that contact shade darkens without touching the light of the sun. Give it an older page and it also compares how much each one sparkles as the view slides. Then it moves the clock: clear air at midday, mist at half past six that does not hide the village, the answer that explains it, and dust that shows and settles. |
 | `node ferramentas/testar-gente.mjs` | Measures the residents where the page puts them: variety, faces, feet, hands, tools. |
-| `node ferramentas/testar-lingua.mjs` | Uses the website in English and looks for Portuguese on screen, then checks that Portuguese is there where it should be. Run `npm run build` and `npm run build:site` first. |
+| `node ferramentas/testar-lingua.mjs` | Uses the website in English and looks for Portuguese on screen, including what each page shows before its code runs. Then it checks that Portuguese is there where it should be. Run `npm run build` and `npm run build:site` first. |
 
 For just the home page, guide and language handoff, run `node ferramentas/testar-lingua.mjs home guide portuguese` after both builds.
 It follows the guide link in both languages, decodes six captures, checks the world and layer in the destination, switches the square through four hours and keeps the reader’s section when switching languages.
 It also opens world 7 and clicks the mill to compare the village name, catchment area and distance from the square with the guide.
+`node ferramentas/testar-lingua.mjs markup` reads the pages with scripts turned off, which takes a few seconds.
+
+The language button has its own parts, which run with the others or by name:
+
+| Part | What it checks |
+| --- | --- |
+| `button` | On all six pages, in both languages and at four screen sizes: the button is visible, a finger has 44 px on it, and it covers no other control. |
+| `remember` | A choice made on any page is spoken on all of them, an address with `?lang=` wins without erasing it, and going back shows the new language. |
+| `keepworld` | The switch keeps the world, place, zoom, turn, clock, layer, open settings and the rest of the address. |
+| `keepbuilder` | A switch with sites half built keeps the pieces, coins, hired builders and position, in a village the address does not name. |
+| `keepvillage`, `keepplants` | The same village at the same point of its assembly, and the same plant. |
+| `blocked` | With storage refused, every page opens in English, the switch works and the builder keeps its game. |
+
 The guide pictures come from `node ferramentas/fotos-docs.mjs guia` for the layers and `node ferramentas/fotos-docs.mjs horas` for the clock.
 Both use seed 7 and require Chrome and ffmpeg.
 
