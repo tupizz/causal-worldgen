@@ -56,6 +56,18 @@ For just the home page, guide and language handoff, run `node ferramentas/testar
 It follows the guide link in both languages, decodes six captures, checks the world and layer in the destination, switches the square through four hours and keeps the reader’s section when switching languages.
 It also opens world 7 and clicks the mill to compare the village name, catchment area and distance from the square with the guide.
 `node ferramentas/testar-lingua.mjs markup` reads the pages with scripts turned off, which takes a few seconds.
+
+The language button has its own parts, which run with the others or by name:
+
+| Part | What it checks |
+| --- | --- |
+| `button` | On all six pages, in both languages and at four screen sizes: the button is visible, a finger has 44 px on it, and it covers no other control. |
+| `remember` | A choice made on any page is spoken on all of them, an address with `?lang=` wins without erasing it, and going back shows the new language. |
+| `keepworld` | The switch keeps the world, place, zoom, turn, clock, layer, open settings and the rest of the address. |
+| `keepbuilder` | A switch with sites half built keeps the pieces, coins, hired builders and position, in a village the address does not name. |
+| `keepvillage`, `keepplants` | The same village at the same point of its assembly, and the same plant. |
+| `blocked` | With storage refused, every page opens in English, the switch works and the builder keeps its game. |
+
 The guide pictures come from `node ferramentas/fotos-docs.mjs guia` for the layers and `node ferramentas/fotos-docs.mjs horas` for the clock.
 Both use seed 7 and require Chrome and ffmpeg.
 
